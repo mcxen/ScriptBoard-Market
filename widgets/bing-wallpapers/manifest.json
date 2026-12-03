@@ -1,0 +1,17 @@
+{
+  "id": "bing-wallpapers",
+  "kind": "js",
+  "name": "必应每日壁纸",
+  "version": "1.2.0",
+  "author": "ScriptBoard 官方",
+  "category": "life",
+  "icon": "sun",
+  "description": "必应每日 4K 高清壁纸轮播卡片，自动本地缓存历史图片并可一键打开来源。",
+  "permissions": [
+    "network"
+  ],
+  "file": "widget.js",
+  "sha256": "bf7b04afa6e6fb29cc8eb09465eef0cbe5b1745f869a620bef48e2525691ba84",
+  "created_at": 1796293465046,
+  "updated_at": 1796293465046
+}
