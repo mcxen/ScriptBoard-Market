@@ -1,8 +1,23 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1796293458757,
+  "updated_at": 1796293461836,
   "widgets": [
+    {
+      "id": "year-countdown",
+      "kind": "js",
+      "name": "年度与节日倒计时",
+      "version": "1.0.0",
+      "author": "ScriptBoard 官方",
+      "category": "life",
+      "icon": "bell",
+      "description": "自动计算年度进度、月底、季末与下个周末倒计时，纯离线可用。",
+      "permissions": [],
+      "file": "widget.js",
+      "sha256": "c699aa30e1cb477fbf451e3682540a576121375c7ca0d924c6e0a49935e10200",
+      "created_at": 1796293461836,
+      "updated_at": 1796293461836
+    },
     {
       "id": "world-clock",
       "kind": "js",
