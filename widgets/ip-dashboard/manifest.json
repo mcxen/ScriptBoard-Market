@@ -1,0 +1,17 @@
+{
+  "id": "ip-dashboard",
+  "kind": "js",
+  "name": "IP 与网络看板",
+  "version": "1.1.0",
+  "author": "ScriptBoard 官方",
+  "category": "network",
+  "icon": "globe",
+  "description": "聚合出口 IPv4、地理位置属性与 6 站点 12 轮点阵连通性检测，支持一键隐私遮罩。",
+  "permissions": [
+    "network"
+  ],
+  "file": "widget.js",
+  "sha256": "3c78b224b2c2796d5cb9fbf82594d317db93798023a462259c4cfa026b099e74",
+  "created_at": 1796293452684,
+  "updated_at": 1796293452684
+}
