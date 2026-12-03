@@ -1,0 +1,26 @@
+# ScriptBoard Community Market
+
+Open, GitHub-backed widget registry for [ScriptBoard](https://github.com/mcxen/ScriptBoard) supporting both home dashboard `.js` scripts and `.bar` XML menu-bar/sidebar components.
+
+## How It Works
+
+- **Zero-Login Direct Publish**: Users publish directly from the ScriptBoard app (no login, no manual PR needed). The stateless gateway at `https://scriptboard.pages.dev/api/market/publish` validates the widget and commits it atomically into `widgets/<id>/` along with `index.json`.
+- **Transparent & Auditable**: Every published widget lives here in plain text with its `manifest.json` and source file (`widget.js` or `widget.bar`).
+- **Open Catalog**: `index.json` is always up to date and can be consumed directly by ScriptBoard or any custom client.
+
+## Directory Structure
+
+```text
+widgets/
+└── <id>/
+    ├── manifest.json
+    └── widget.js | widget.bar
+```
+
+## Validation
+
+Run locally with Node 20+:
+
+```bash
+node scripts/build-index.mjs --check
+```
