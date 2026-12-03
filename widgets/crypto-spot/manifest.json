@@ -1,0 +1,17 @@
+{
+  "id": "crypto-spot",
+  "kind": "js",
+  "name": "加密货币行情",
+  "version": "1.2.0",
+  "author": "ScriptBoard 官方",
+  "category": "finance",
+  "icon": "trending-up",
+  "description": "BTC、ETH、SOL 等主流币种实时价格线、24h 涨跌、日 K 线与资金费率。",
+  "permissions": [
+    "network"
+  ],
+  "file": "widget.js",
+  "sha256": "3628005b1dea6bef99fae799b93556a9fb5b4986f6864506e2e919fa8fe58653",
+  "created_at": 1796293449611,
+  "updated_at": 1796293449611
+}
