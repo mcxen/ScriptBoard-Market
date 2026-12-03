@@ -1,0 +1,17 @@
+{
+  "id": "aqi-neon",
+  "kind": "js",
+  "name": "空气质量霓虹条",
+  "version": "1.0.0",
+  "author": "ScriptBoard 官方",
+  "category": "life",
+  "icon": "wind",
+  "description": "用分级霓虹/分段进度条直观展示所选城市的 US AQI、PM2.5 与 PM10 等级。",
+  "permissions": [
+    "network"
+  ],
+  "file": "widget.js",
+  "sha256": "b2b06c747f4e0ebeeb556e54683501fade18c713ef72c8ef9537eb86b9115af1",
+  "created_at": 1796293455747,
+  "updated_at": 1796293455747
+}
