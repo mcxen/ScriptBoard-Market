@@ -1,0 +1,17 @@
+{
+  "id": "fx-rates",
+  "kind": "js",
+  "name": "实时汇率看板",
+  "version": "1.2.0",
+  "author": "ScriptBoard 官方",
+  "category": "finance",
+  "icon": "circle-dollar-sign",
+  "description": "10 种常见货币与人民币双向实时汇率，支持分时/7天/30天/90天面积曲线与菜单栏速览。",
+  "permissions": [
+    "network"
+  ],
+  "file": "widget.js",
+  "sha256": "2bceaa99adcbf55fe59d52942be5a327ee906c876b2019966226c7ed91d15db9",
+  "created_at": 1796293445350,
+  "updated_at": 1796293445350
+}
