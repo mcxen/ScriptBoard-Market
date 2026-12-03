@@ -1,0 +1,18 @@
+{
+  "id": "sb-weather-bar",
+  "kind": "bar",
+  "name": "天气状态栏",
+  "version": "1.0.0",
+  "author": "ScriptBoard 官方",
+  "category": "life",
+  "icon": "cloud-sun",
+  "description": "基于 Open-Meteo 的极简玻璃态菜单栏天气组件，含 12 小时趋势曲线与 6 日温度分布条。",
+  "permissions": [
+    "network",
+    "shell"
+  ],
+  "file": "widget.bar",
+  "sha256": "ecfe7c3b38dbe7ef9682f74fb2fdd70ffc3a5392350b355540e89249640f1550",
+  "created_at": 1796293468105,
+  "updated_at": 1796293468105
+}
