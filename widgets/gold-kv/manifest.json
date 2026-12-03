@@ -1,0 +1,17 @@
+{
+  "id": "gold-kv",
+  "kind": "js",
+  "name": "黄金实时看板",
+  "version": "1.2.0",
+  "author": "ScriptBoard 官方",
+  "category": "finance",
+  "icon": "coins",
+  "description": "京东金融积存金与六大品牌足金实时行情，支持首页卡片与菜单栏双面视图。",
+  "permissions": [
+    "network"
+  ],
+  "file": "widget.js",
+  "sha256": "92959b191307ed3967f47288532e4c11c59bebf2be7793dc4ee89b970cbdce66",
+  "created_at": 1796293440900,
+  "updated_at": 1796293440900
+}
