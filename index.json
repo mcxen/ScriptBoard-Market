@@ -1,8 +1,23 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1796293474251,
+  "updated_at": 1796296180396,
   "widgets": [
+    {
+      "id": "world-clock-map",
+      "kind": "bar",
+      "name": "世界时钟 · 地图版",
+      "version": "1.0.0",
+      "author": "ScriptBoard 官方",
+      "category": "life",
+      "icon": "globe",
+      "description": "菜单栏多级交互世界时钟：点击任意城市进入二级世界地图详情页（含实时昼夜晨昏线与坐标定位），支持返回与 Esc 回退。",
+      "permissions": [],
+      "file": "widget.bar",
+      "sha256": "06ed98e8d02117ef217e58cb22c1f31b64c4a6c3caa7475f0f12eec8d58e7889",
+      "created_at": 1796296180396,
+      "updated_at": 1796296180396
+    },
     {
       "id": "edge-health-glass",
       "kind": "bar",
