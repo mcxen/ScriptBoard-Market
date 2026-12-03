@@ -1,0 +1,17 @@
+{
+  "id": "edge-health-glass",
+  "kind": "bar",
+  "name": "节点健康监控",
+  "version": "1.0.0",
+  "author": "ScriptBoard 官方",
+  "category": "system",
+  "icon": "gauge",
+  "description": "Apple 原生毛玻璃风格边缘节点延迟分布与时段曲线菜单栏组件模板。",
+  "permissions": [
+    "network"
+  ],
+  "file": "widget.bar",
+  "sha256": "31e309d516843978756d00e13b3fb315ac3fead741060719e79f9fd915dfaa7a",
+  "created_at": 1796293474251,
+  "updated_at": 1796293474251
+}

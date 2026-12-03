@@ -1,0 +1,139 @@
+<bar protocol-version="0"
+     version="1.0.0"
+     id="native-glass"
+     title="Edge Health"
+     category="system"
+     icon="gauge"
+     description="Frameless Apple-native glass monitor modeled on Weather Bar with 48px light Hero typography, monotone curve, and 4px range distribution bars."
+     refresh="1m"
+     material="glass">
+  <inputs>
+    <input name="region" type="string" label="Primary Region" default="Tokyo-01" />
+  </inputs>
+  <script><![CDATA[
+    let sample = 0;
+    let lastError = "";
+
+    const REGIONS = [
+      { id: "NRT", label: "Tokyo", icon: "zap", color: "accent", lo: 12, hi: 26, tag: "0%" },
+      { id: "SGP", label: "SGP", icon: "signal", color: "accent", lo: 18, hi: 34, tag: "" },
+      { id: "FRA", label: "FRA", icon: "activity", color: "accent", lo: 24, hi: 48, tag: "1%" },
+      { id: "IAD", label: "IAD", icon: "globe", color: "accent", lo: 28, hi: 52, tag: "" },
+      { id: "SJC", label: "SJC", icon: "gauge", color: "accent", lo: 19, hi: 38, tag: "" }
+    ];
+
+    const HOURLY = [
+      { label: "Now", icon: "zap", ms: 24 },
+      { label: "09", icon: "signal", ms: 22 },
+      { label: "11", icon: "activity", ms: 25 },
+      { label: "13", icon: "activity", ms: 29 },
+      { label: "15", icon: "gauge", ms: 26 },
+      { label: "17", icon: "signal", ms: 21 },
+      { label: "19", icon: "zap", ms: 23 }
+    ];
+
+    export default {
+      async scheduled() {
+        sample++;
+        $metrix.invalidate();
+      },
+      render(env) {
+        const name = (env.inputs && env.inputs.region) || "Tokyo-01";
+        const delta = sample % 3 === 0 ? 0 : (sample % 3 === 1 ? -2 : 3);
+        const curMs = 24 + delta;
+        const refresh = () => { sample++; lastError = ""; $metrix.invalidate(); };
+
+        return {
+          tray: {
+            title: curMs + "ms",
+            icon: "lucide:gauge",
+            tooltip: name + " · Optimal (" + curMs + "ms)",
+            menu: [
+              { label: "Refresh", onClick: refresh },
+              { label: "Copy Summary", onClick: () => $metrix.copy(name + " P50 14ms / cur " + curMs + "ms") }
+            ]
+          },
+          panel: h("Column", {
+            preferredWidth: 300,
+            padding: [10, 16, 16, 16],
+            gap: 14,
+            safeArea: true,
+            shortcuts: { "CmdOrCtrl+R": refresh }
+          },
+            $ui.topBar({
+              icon: "map-pin",
+              title: name,
+              subtitle: "Global Edge",
+              loading: false,
+              externalURL: "https://example.com",
+              onRefresh: refresh
+            }),
+            $ui.staleError(lastError),
+            $ui.hero({
+              value: String(curMs),
+              unit: "ms",
+              label: "Optimal",
+              secondary: "P50 14ms / P99 42ms",
+              icon: "activity",
+              iconColor: "accent",
+              metrics: [
+                { icon: "shield-check", value: "0.0%", tooltip: "Packet loss" },
+                { icon: "radio", value: "2 ms", tooltip: "Jitter" },
+                { icon: "globe", value: "9 ms", tooltip: "DNS lookup" },
+                { icon: "lock", value: "18 ms", tooltip: "TLS handshake" }
+              ]
+            }),
+            $ui.divider(),
+            h("Column", { fillWidth: true, gap: 2 },
+              h("Row", { fillWidth: true },
+                HOURLY.map(slot =>
+                  h("Column", { grow: 1, basis: 0, alignItems: "center", gap: 5 },
+                    h("Text", { fontSize: 11, textColor: "textMuted", fontFeatures: "tnum", singleLine: true }, slot.label),
+                    h("Icon", { name: slot.icon, fontSize: 16, width: 16, height: 16, shrink: 0, textColor: "accent" }),
+                    h("Text", { fontSize: 13, fontWeight: 600, fontFeatures: "tnum", singleLine: true }, String(slot.ms + delta))
+                  )
+                )
+              ),
+              h("Chart", {
+                type: "area",
+                height: 30,
+                fillWidth: true,
+                curve: "monotone",
+                strokeWidth: 2,
+                xDomain: [-0.5, 6.5],
+                series: [{
+                  name: "Latency",
+                  color: "accent",
+                  fill: { from: 0.16, to: 0 },
+                  points: HOURLY.map((s, idx) => ({ x: idx, y: s.ms + delta }))
+                }]
+              })
+            ),
+            $ui.divider(),
+            h("Column", { fillWidth: true, gap: 2 },
+              REGIONS.map((r, i) =>
+                $ui.rangeRow({
+                  key: r.id,
+                  label: r.label,
+                  labelWidth: 46,
+                  active: i === 0,
+                  icon: r.icon,
+                  iconColor: i === 0 ? "accent" : "textMuted",
+                  low: r.lo,
+                  high: r.hi,
+                  min: 10,
+                  max: 60,
+                  lowLabel: r.lo + "ms",
+                  highLabel: r.hi + "ms",
+                  valWidth: 36,
+                  color: "accent",
+                  toColor: "cyan"
+                })
+              )
+            )
+          )
+        };
+      }
+    };
+  ]]></script>
+</bar>
