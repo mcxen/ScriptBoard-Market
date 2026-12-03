@@ -1,8 +1,25 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1796293468105,
+  "updated_at": 1796293471125,
   "widgets": [
+    {
+      "id": "sb-ping-bar",
+      "kind": "bar",
+      "name": "Ping 网络延迟监控",
+      "version": "1.2.0",
+      "author": "ScriptBoard 官方",
+      "category": "network",
+      "icon": "activity",
+      "description": "菜单栏实时 Ping 延迟、抖动、丢包率与历史趋势监测组件，支持多预设节点快速切换。",
+      "permissions": [
+        "shell"
+      ],
+      "file": "widget.bar",
+      "sha256": "ad463fd37209d3368ffe61a3a9ac98bf9d9579fb7f3bf489566e0f5bb0c8cd5c",
+      "created_at": 1796293471125,
+      "updated_at": 1796293471125
+    },
     {
       "id": "sb-weather-bar",
       "kind": "bar",
