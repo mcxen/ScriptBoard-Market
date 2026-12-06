@@ -1,0 +1,19 @@
+{
+  "id": "wifi-permit",
+  "kind": "bar",
+  "name": "Wi-Fi 通行证",
+  "version": "1.0.0",
+  "author": "mcxen",
+  "category": "system",
+  "icon": "wifi",
+  "description": "入境通行证风格的本机 Wi-Fi 信息卡：锯齿邮票边、防伪等高线底纹、中英双语网络档案与可扫码纯文本 / 连网二维码。",
+  "permissions": [
+    "shell"
+  ],
+  "file": "widget.bar",
+  "sha256": "ba63e27e9e77ebdd3d1aaebc9377ea66d16432dc68d49e39b8d531f9dd86dec1",
+  "created_at": 1796575432063,
+  "updated_at": 1796575432063,
+  "preview": "preview.png",
+  "preview_dark": "preview-dark.png"
+}
