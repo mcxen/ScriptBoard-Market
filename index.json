@@ -1,8 +1,25 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1796572815452,
+  "updated_at": 1796572821093,
   "widgets": [
+    {
+      "id": "agy-resets-card",
+      "kind": "js",
+      "name": "AgyResets · 卡片版",
+      "version": "1.0.0",
+      "author": "ScriptBoard 社区",
+      "category": "other",
+      "icon": "rotate-ccw",
+      "description": "跨端（桌面 + 移动端）追踪 Google Antigravity 中 Gemini 配额重置公告：支持 26 周热力图与可搜索公告时间线视图切换、三栏间隔统计与菜单栏托盘。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "09f3c7103e6d1ea0c565bb7765c52eb54877f7d2abe83bec622f9f8306af827f",
+      "created_at": 1796572821093,
+      "updated_at": 1796572821093
+    },
     {
       "id": "agy-resets",
       "kind": "bar",
