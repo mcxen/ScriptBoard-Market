@@ -1,8 +1,27 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1796297650856,
+  "updated_at": 1796572815452,
   "widgets": [
+    {
+      "id": "agy-resets",
+      "kind": "bar",
+      "name": "AgyResets",
+      "version": "1.0.0",
+      "author": "ScriptBoard 社区",
+      "category": "other",
+      "icon": "rotate-ccw",
+      "description": "追踪 Google Antigravity 中 Gemini 配额重置公告：毛玻璃顶栏、最近重置倒计时、累计/平均/最长间隔、26 周按重置类型着色热力图，以及可钻取的完整公告时间线与详情页。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "2166056f25771d9c63d79a1a0a787e60bbadd240afb8505e9f7cd958ae88e0cb",
+      "created_at": 1796572815452,
+      "updated_at": 1796572815452,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
     {
       "id": "world-clock-map",
       "kind": "bar",
