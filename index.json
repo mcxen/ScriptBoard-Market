@@ -1,43 +1,43 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1796712000753,
+  "updated_at": 1796712891022,
   "widgets": [
-    {
-      "id": "anime-trending",
-      "kind": "bar",
-      "name": "热度榜 · Anime Trending",
-      "version": "1.0.0",
-      "author": "mcxen",
-      "category": "life",
-      "icon": "flame",
-      "description": "AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending 排行列出热门番剧（名次/评分/热度/下一集），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.bar",
-      "sha256": "e835b0b4c87fdb16ee34bab63c89dc376b69d953e58f7af0cc9bade5b21dea40",
-      "created_at": 1796712000753,
-      "updated_at": 1796712000753,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
     {
       "id": "anime-airing",
       "kind": "bar",
       "name": "放送日历 · Anime Airing",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "author": "mcxen",
       "category": "life",
       "icon": "tv",
-      "description": "AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（标题/集数/评分/更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
+      "description": "AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（含封面、标题、集数、评分、更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
       "permissions": [
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "1e717afc21b32f246910586489f9002f5fd5d0a7e7e5acd1b6b14a1c35267ca2",
+      "sha256": "140b4d7d0465cfdcdfc1ad2b43a35475d0b027c2c84c7a24ccaffc073c1d3b13",
       "created_at": 1796711793472,
-      "updated_at": 1796711793472,
+      "updated_at": 1796712891022,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "id": "anime-trending",
+      "kind": "bar",
+      "name": "热度榜 · Anime Trending",
+      "version": "1.1.0",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "flame",
+      "description": "AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending 排行列出热门番剧（封面、名次、评分、热度、下一集），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "657c21da175dff502065f81e1f1c23cf01eb63c27a183985fb9a4caf9ff7d761",
+      "created_at": 1796712000753,
+      "updated_at": 1796712891022,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
