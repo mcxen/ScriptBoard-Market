@@ -1,8 +1,27 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1796575432063,
+  "updated_at": 1796711793472,
   "widgets": [
+    {
+      "id": "anime-airing",
+      "kind": "bar",
+      "name": "放送日历 · Anime Airing",
+      "version": "1.0.0",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "tv",
+      "description": "AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（标题/集数/评分/更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "1e717afc21b32f246910586489f9002f5fd5d0a7e7e5acd1b6b14a1c35267ca2",
+      "created_at": 1796711793472,
+      "updated_at": 1796711793472,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
     {
       "id": "wifi-permit",
       "kind": "bar",
