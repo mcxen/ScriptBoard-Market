@@ -1,0 +1,19 @@
+{
+  "id": "anime-trending",
+  "kind": "bar",
+  "name": "热度榜 · Anime Trending",
+  "version": "1.0.0",
+  "author": "mcxen",
+  "category": "life",
+  "icon": "flame",
+  "description": "AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending 排行列出热门番剧（名次/评分/热度/下一集），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
+  "permissions": [
+    "network"
+  ],
+  "file": "widget.bar",
+  "sha256": "e835b0b4c87fdb16ee34bab63c89dc376b69d953e58f7af0cc9bade5b21dea40",
+  "created_at": 1796712000753,
+  "updated_at": 1796712000753,
+  "preview": "preview.png",
+  "preview_dark": "preview-dark.png"
+}
