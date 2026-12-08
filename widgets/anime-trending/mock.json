@@ -1,0 +1,63 @@
+{
+  "https://graphql.anilist.co": {
+    "data": {
+      "Page": {
+        "media": [
+          {
+            "id": 1001,
+            "title": {
+              "english": "Overgeared",
+              "romaji": "Overgeared"
+            },
+            "coverImage": {
+              "medium": ""
+            },
+            "siteUrl": "https://anilist.co",
+            "averageScore": 78,
+            "popularity": 380000,
+            "trending": 294,
+            "episodes": 12,
+            "nextAiringEpisode": {
+              "episode": 12,
+              "airingAt": 1796715596
+            }
+          },
+          {
+            "id": 1002,
+            "title": {
+              "english": "Frieren",
+              "romaji": "Frieren"
+            },
+            "coverImage": {
+              "medium": ""
+            },
+            "siteUrl": "",
+            "averageScore": 92,
+            "popularity": 520000,
+            "trending": 169,
+            "episodes": 28,
+            "nextAiringEpisode": {
+              "episode": 28,
+              "airingAt": 1796719196
+            }
+          },
+          {
+            "id": 1003,
+            "title": {
+              "romaji": "Fool Night"
+            },
+            "coverImage": {
+              "medium": ""
+            },
+            "siteUrl": "",
+            "averageScore": 81,
+            "popularity": 120000,
+            "trending": 126,
+            "episodes": 12,
+            "nextAiringEpisode": null
+          }
+        ]
+      }
+    }
+  }
+}
