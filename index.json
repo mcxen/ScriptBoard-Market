@@ -1,8 +1,27 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1796712891022,
+  "updated_at": 1796717575220,
   "widgets": [
+    {
+      "id": "douban-daily-poster",
+      "kind": "bar",
+      "name": "豆瓣每日海报",
+      "version": "1.0.0",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "film",
+      "description": "豆瓣每日电影海报：菜单栏常驻电影海报与评分，支持豆瓣高分 Top250、冷门有趣佳片、近期热门三套片单随机推荐，可上一张/下一张/换一张，并钻取查看剧情简介与完整详情。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "3a1e1472af6ba44f403f10fef10ceb30352faed0c85aec1765ef733d49a44f79",
+      "created_at": 1796717575220,
+      "updated_at": 1796717575220,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
     {
       "id": "anime-airing",
       "kind": "bar",
