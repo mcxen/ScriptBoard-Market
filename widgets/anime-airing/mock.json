@@ -1,0 +1,78 @@
+{
+  "https://graphql.anilist.co": {
+    "data": {
+      "Page": {
+        "airingSchedules": [
+          {
+            "airingAt": 1796715388,
+            "episode": 1145,
+            "media": {
+              "id": 709,
+              "title": {
+                "english": "ONE PIECE",
+                "romaji": "ONE PIECE"
+              },
+              "coverImage": {
+                "medium": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21-ELSYx3i2gQWs.jpg"
+              },
+              "siteUrl": "https://anilist.co",
+              "popularity": 380000,
+              "averageScore": 85
+            }
+          },
+          {
+            "airingAt": 1796733388,
+            "episode": 28,
+            "media": {
+              "id": 4368,
+              "title": {
+                "english": "Frieren: Beyond Journey's End",
+                "romaji": "Frieren: Beyond Journey's End"
+              },
+              "coverImage": {
+                "medium": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx154587-c9pD7D2s9ZcQ.jpg"
+              },
+              "siteUrl": "https://anilist.co",
+              "popularity": 520000,
+              "averageScore": 92
+            }
+          },
+          {
+            "airingAt": 1796754988,
+            "episode": 159,
+            "media": {
+              "id": 3714,
+              "title": {
+                "english": "My Hero Academia",
+                "romaji": "My Hero Academia"
+              },
+              "coverImage": {
+                "medium": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx176496-9r4Qf7j7dQ7z.jpg"
+              },
+              "siteUrl": "https://anilist.co",
+              "popularity": 410000,
+              "averageScore": 78
+            }
+          },
+          {
+            "airingAt": 1796783788,
+            "episode": 47,
+            "media": {
+              "id": 2988,
+              "title": {
+                "english": "Jujutsu Kaisen",
+                "romaji": "Jujutsu Kaisen"
+              },
+              "coverImage": {
+                "medium": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx113415-bbFWG7wW8Q4y.jpg"
+              },
+              "siteUrl": "https://anilist.co",
+              "popularity": 300000,
+              "averageScore": 95
+            }
+          }
+        ]
+      }
+    }
+  }
+}
