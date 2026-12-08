@@ -1,13 +1,13 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1796717575220,
+  "updated_at": 1796719245794,
   "widgets": [
     {
       "id": "douban-daily-poster",
       "kind": "bar",
       "name": "豆瓣每日海报",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "mcxen",
       "category": "life",
       "icon": "film",
@@ -16,28 +16,9 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "3a1e1472af6ba44f403f10fef10ceb30352faed0c85aec1765ef733d49a44f79",
+      "sha256": "18af6cfda59d12acd46a074474beb7bf92610ae5f504e107328b82a0939cc915",
       "created_at": 1796717575220,
-      "updated_at": 1796717575220,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "id": "anime-airing",
-      "kind": "bar",
-      "name": "放送日历 · Anime Airing",
-      "version": "1.1.0",
-      "author": "mcxen",
-      "category": "life",
-      "icon": "tv",
-      "description": "AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（含封面、标题、集数、评分、更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.bar",
-      "sha256": "140b4d7d0465cfdcdfc1ad2b43a35475d0b027c2c84c7a24ccaffc073c1d3b13",
-      "created_at": 1796711793472,
-      "updated_at": 1796712891022,
+      "updated_at": 1796719245794,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
@@ -56,6 +37,25 @@
       "file": "widget.bar",
       "sha256": "657c21da175dff502065f81e1f1c23cf01eb63c27a183985fb9a4caf9ff7d761",
       "created_at": 1796712000753,
+      "updated_at": 1796712891022,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "id": "anime-airing",
+      "kind": "bar",
+      "name": "放送日历 · Anime Airing",
+      "version": "1.1.0",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "tv",
+      "description": "AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（含封面、标题、集数、评分、更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "140b4d7d0465cfdcdfc1ad2b43a35475d0b027c2c84c7a24ccaffc073c1d3b13",
+      "created_at": 1796711793472,
       "updated_at": 1796712891022,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"

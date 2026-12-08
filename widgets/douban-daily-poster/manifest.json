@@ -2,7 +2,7 @@
   "id": "douban-daily-poster",
   "kind": "bar",
   "name": "豆瓣每日海报",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "mcxen",
   "category": "life",
   "icon": "film",
@@ -11,9 +11,9 @@
     "network"
   ],
   "file": "widget.bar",
-  "sha256": "3a1e1472af6ba44f403f10fef10ceb30352faed0c85aec1765ef733d49a44f79",
+  "sha256": "18af6cfda59d12acd46a074474beb7bf92610ae5f504e107328b82a0939cc915",
   "created_at": 1796717575220,
-  "updated_at": 1796717575220,
+  "updated_at": 1796719245794,
   "preview": "preview.png",
   "preview_dark": "preview-dark.png"
 }
