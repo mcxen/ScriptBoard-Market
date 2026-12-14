@@ -1,13 +1,13 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1797233803653,
+  "updated_at": 1797238096612,
   "widgets": [
     {
       "id": "magpie-quotas-card",
       "kind": "js",
       "name": "Magpie 额度卡片",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "mcxen",
       "category": "dev",
       "icon": "gauge",
@@ -16,15 +16,15 @@
         "network"
       ],
       "file": "widget.js",
-      "sha256": "9037aecd4f89866aa7b938a1f737f62d3fd8f906fcc6dbaf4c469928e3a519c7",
+      "sha256": "c824339035fd713af64bbbd3e6905bc8b490522d9e6d611deec8a3055ff29b42",
       "created_at": 1797233803653,
-      "updated_at": 1797233803653
+      "updated_at": 1797238096612
     },
     {
       "id": "magpie-quotas",
       "kind": "bar",
       "name": "Magpie 额度",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "mcxen",
       "category": "dev",
       "icon": "gauge",
@@ -33,9 +33,9 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "44b77084777cea1728686265ffbf6e77b3583fb37898cc4bbbfe47b0276ff8bf",
+      "sha256": "7a6209457eabaf535f5b9af32d0af9ff100d61f8fbd1f17733095fea36f13d93",
       "created_at": 1797233796341,
-      "updated_at": 1797233796341,
+      "updated_at": 1797238096612,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
