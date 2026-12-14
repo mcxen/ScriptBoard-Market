@@ -1,0 +1,19 @@
+{
+  "id": "magpie-quotas",
+  "kind": "bar",
+  "name": "Magpie 额度",
+  "version": "1.0.0",
+  "author": "mcxen",
+  "category": "dev",
+  "icon": "gauge",
+  "description": "监控本机或远程 Magpie AI 网关的供应商订阅窗口、余额、重置倒计时、实时并发与 7 日额度趋势（基于 yetone/magpie 开源 API，支持自定义网关地址与 Bearer 密钥）。",
+  "permissions": [
+    "network"
+  ],
+  "file": "widget.bar",
+  "sha256": "44b77084777cea1728686265ffbf6e77b3583fb37898cc4bbbfe47b0276ff8bf",
+  "created_at": 1797233796341,
+  "updated_at": 1797233796341,
+  "preview": "preview.png",
+  "preview_dark": "preview-dark.png"
+}

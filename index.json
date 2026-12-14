@@ -1,8 +1,27 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1796719245794,
+  "updated_at": 1797233796341,
   "widgets": [
+    {
+      "id": "magpie-quotas",
+      "kind": "bar",
+      "name": "Magpie 额度",
+      "version": "1.0.0",
+      "author": "mcxen",
+      "category": "dev",
+      "icon": "gauge",
+      "description": "监控本机或远程 Magpie AI 网关的供应商订阅窗口、余额、重置倒计时、实时并发与 7 日额度趋势（基于 yetone/magpie 开源 API，支持自定义网关地址与 Bearer 密钥）。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "44b77084777cea1728686265ffbf6e77b3583fb37898cc4bbbfe47b0276ff8bf",
+      "created_at": 1797233796341,
+      "updated_at": 1797233796341,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
     {
       "id": "douban-daily-poster",
       "kind": "bar",
@@ -23,25 +42,6 @@
       "preview_dark": "preview-dark.png"
     },
     {
-      "id": "anime-trending",
-      "kind": "bar",
-      "name": "热度榜 · Anime Trending",
-      "version": "1.1.0",
-      "author": "mcxen",
-      "category": "life",
-      "icon": "flame",
-      "description": "AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending 排行列出热门番剧（封面、名次、评分、热度、下一集），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.bar",
-      "sha256": "657c21da175dff502065f81e1f1c23cf01eb63c27a183985fb9a4caf9ff7d761",
-      "created_at": 1796712000753,
-      "updated_at": 1796712891022,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
       "id": "anime-airing",
       "kind": "bar",
       "name": "放送日历 · Anime Airing",
@@ -56,6 +56,25 @@
       "file": "widget.bar",
       "sha256": "140b4d7d0465cfdcdfc1ad2b43a35475d0b027c2c84c7a24ccaffc073c1d3b13",
       "created_at": 1796711793472,
+      "updated_at": 1796712891022,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "id": "anime-trending",
+      "kind": "bar",
+      "name": "热度榜 · Anime Trending",
+      "version": "1.1.0",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "flame",
+      "description": "AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending 排行列出热门番剧（封面、名次、评分、热度、下一集），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "657c21da175dff502065f81e1f1c23cf01eb63c27a183985fb9a4caf9ff7d761",
+      "created_at": 1796712000753,
       "updated_at": 1796712891022,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
