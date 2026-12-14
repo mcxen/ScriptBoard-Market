@@ -1,0 +1,17 @@
+{
+  "id": "magpie-quotas-card",
+  "kind": "js",
+  "name": "Magpie 额度卡片",
+  "version": "1.0.0",
+  "author": "mcxen",
+  "category": "dev",
+  "icon": "gauge",
+  "description": "ScriptBoard 首页卡片 & 菜单栏版 Magpie 监控组件：支持额度进度条、可搜索账号明细表与网关状态三视图，支持配置任意本机或远程 Magpie 地址及 Bearer 密钥。",
+  "permissions": [
+    "network"
+  ],
+  "file": "widget.js",
+  "sha256": "9037aecd4f89866aa7b938a1f737f62d3fd8f906fcc6dbaf4c469928e3a519c7",
+  "created_at": 1797233803653,
+  "updated_at": 1797233803653
+}
