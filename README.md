@@ -1,5 +1,7 @@
 # ScriptBoard Community Market
 
+[浏览组件与安装指南](./share/) · [Open SLUM 监控](./share/open-slum.md) · [下载盯盯板](https://github.com/mcxen/ScriptBoard/releases/latest)
+
 Open, GitHub-backed widget registry for [ScriptBoard](https://github.com/mcxen/ScriptBoard) supporting both home dashboard `.js` scripts and `.bar` XML menu-bar/sidebar components.
 
 ## How It Works

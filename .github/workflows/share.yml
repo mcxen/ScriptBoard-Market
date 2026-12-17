@@ -1,0 +1,46 @@
+name: Community share images
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["widgets/**", "scripts/share/**", "media/**", ".github/workflows/share.yml"]
+
+concurrency:
+  group: community-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/build-index.mjs --check
+      - run: npm ci --ignore-scripts && npm test && npm run build
+        working-directory: scripts/share
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: scripts/share/dist
+      - name: Publish updated installation guides
+        run: |
+          git add -- share/*.md
+          if ! git diff --cached --quiet; then
+            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Refresh widget guides"
+            git push origin HEAD:main
+          fi
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

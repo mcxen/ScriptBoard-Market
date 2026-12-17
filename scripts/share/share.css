@@ -1,0 +1,67 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f6f5f1;color:#191a1c;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+body:has(dialog[open]){overflow:hidden}
+a,button{color:inherit;text-decoration:none;cursor:pointer;transition:opacity .16s}
+button,input{font:inherit;border:none;background:none;padding:0}
+a:hover,button:hover{opacity:.72}
+:focus-visible{outline:3px solid #668ed7;outline-offset:3px}
+header,main,footer{width:min(1100px,90%);margin:auto}
+header,footer,nav,.logo,nav button,.download,.caption{display:flex;align-items:center;justify-content:space-between}
+header{height:90px}
+.logo{font-weight:700;letter-spacing:-.05em;font-size:21px;gap:9px}
+.logo i{width:18px;height:18px;background:linear-gradient(#191a1c 30%,transparent 30% 43%,#191a1c 43%);clip-path:polygon(0 0,100% 0,100% 100%,54% 100%,54% 36%,41% 36%,41% 100%,0 100%)}
+nav{gap:23px;font-size:14px}
+nav button,.choices>*{padding:7px 16px;background:white;border:1px solid #16161320;border-radius:9px;gap:7px}
+main{display:grid;grid-template-columns:1.12fr 1fr;gap:7%;align-items:center;padding:22px 0 46px}
+.stage{position:relative;background:radial-gradient(#fff2 1px,transparent 1px) 0 0/19px 19px,linear-gradient(125deg,var(--base),var(--tint));border-radius:23px;min-width:0;height:clamp(512px,49vw,640px);display:grid;place-items:center;padding:34px 24px 67px;overflow:hidden;isolation:isolate}
+.stage:before,.stage:after{content:"";position:absolute;width:120%;height:88%;border-radius:100%;border:1px solid #ffffff20;transform:rotate(-34deg);z-index:-1}
+.stage:after{width:155%;height:114%}
+.stage img{position:absolute;width:auto;max-width:82%;max-height:80%;top:46%;left:50%;transform:translate(-50%,-50%);border-radius:15px;filter:drop-shadow(0 16px 25px #07162a38)}
+#cover{width:94%;max-width:94%}
+.caption{position:absolute;bottom:20px;left:24px;right:24px;font-size:13px;color:#fff}
+.caption button{border-radius:25px;border:1px solid #fff6;padding:4px 13px}
+.info{min-width:0;overflow-wrap:anywhere}
+.meta,footer{font-size:13px;color:#696863}
+.meta span{padding:0 5px;color:#99958d}
+h1{letter-spacing:-.046em;font-size:clamp(32px,3.6vw,48px);line-height:1.16;margin:15px 0 18px;font-weight:660;text-wrap:balance}
+p{margin:0;color:#555550}
+.intro{line-height:1.83;font-size:16px;text-wrap:pretty}
+.primary{display:flex;justify-content:center;gap:12px;background:var(--base);color:#fff;font-size:16px;border-radius:11px;width:100%;margin:27px 0 13px;padding:13px 12px;font-weight:550}
+.download,.guide,.more{font-size:14px}
+.download a,.guide button,.more a{color:#214f81;font-weight:550}
+.download button,summary{color:#66645c;cursor:pointer}
+.guide,.more,footer{border-top:1px solid #1916131c;margin-top:22px;padding-top:17px}
+h2{font-size:16px;letter-spacing:-.015em;margin:0 0 10px}
+.guide p{display:flex;gap:10px;margin:6px 0}
+.guide b{color:#324461;font-size:12px;font-variant-numeric:tabular-nums;line-height:23px}
+.guide button{float:right;margin-top:10px}
+summary{margin-top:10px}
+.more summary{margin-top:0}
+.more p{margin:9px 0}
+footer{margin-top:0;padding:20px 0 32px}
+dialog{width:min(390px,92%);border:0;border-radius:18px;padding:24px;color:inherit;box-shadow:0 15px 80px #08142429}
+dialog::backdrop{background:#07112366}
+form{float:right}
+form button{font-size:24px;line-height:1;width:26px}
+dialog h2{font-size:19px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.choices>*{text-align:center;font-size:14px;padding:10px 6px}
+.qr svg{width:185px;height:auto;display:block;margin:0 auto 10px}
+input{width:100%;padding:9px 10px;border-radius:6px;background:#f5f4f0;font-size:13px}
+small{display:block;text-align:center;color:#267451}
+#status:not(:empty){position:fixed;bottom:18px;left:50%;transform:translateX(-50%);padding:8px 22px;background:#151515;color:white;border-radius:20px}
+@media(max-width:780px){
+  header,main,footer{max-width:530px}
+  header{height:68px}
+  main{display:flex;flex-direction:column;gap:23px;align-items:stretch;padding:8px 0 30px}
+  .stage{height:clamp(292px,82vw,425px);border-radius:16px}
+  .stage img{max-height:81%;top:44%;border-radius:10px}
+  .caption{bottom:11px;left:16px;right:16px;font-size:12px}
+  .caption button{padding:3px 10px}
+  h1{margin:10px 0;font-size:32px}
+  .intro{font-size:14px}
+  .primary{margin:18px 0 10px}
+  footer,.meta{font-size:12px}
+  .download{font-size:13px}
+}

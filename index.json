@@ -13,7 +13,8 @@
       "icon": "activity",
       "description": "查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。",
       "permissions": [
-        "network"
+        "network",
+        "notifications"
       ],
       "file": "widget.bar",
       "sha256": "80640f71f931a04bd5afff09a11f2c7da931b20a4f8d6b017fe66256971f332f",
