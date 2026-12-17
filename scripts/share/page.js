@@ -31,7 +31,7 @@ export function page(widget, en) {
 <meta property="og:image:type" content="image/png"><meta property="og:image:alt" content="${name}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${cover}">
 <meta name="twitter:title" content="${name} · ScriptBoard"><meta name="twitter:description" content="${intro}">
-<link rel="stylesheet" href="../../share.css"><script defer src="../../share.js"></script>
+<link rel="stylesheet" href="../../share.css"><script defer src="../../share.js?v=2"></script>
 </head>
 <body data-kind="${isBar ? "bar" : "js"}" style="--base:${base};--tint:${tint};--accent:${accent}">
 <header><a class="logo" href="${guide(id)}"><i></i>ScriptBoard</a>

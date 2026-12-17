@@ -38,10 +38,7 @@ if (computerOnly) {
   }
 }
 
-async function resolveDownloads() {
-  try {
-    release ??= fetch("https://api.github.com/repos/mcxen/ScriptBoard/releases/latest").then(response => response.json());
-    const {tag_name:tag,assets} = await release;
+function setPackages({tag_name:tag,assets}) {
     if (!/^v\d+\.\d+\.\d+$/.test(tag)) return;
     const version = tag.slice(1);
     const names = {
@@ -51,8 +48,16 @@ async function resolveDownloads() {
     };
     for (const anchor of document.querySelectorAll("[data-package]")) {
       const file = names[anchor.dataset.package];
-      if (assets.some(asset => asset.name === file)) anchor.href = `https://github.com/mcxen/ScriptBoard/releases/download/${tag}/${file}`;
+      anchor.href = !assets || assets.some(asset => asset.name === file)
+        ? `https://github.com/mcxen/ScriptBoard/releases/download/${tag}/${file}`
+        : "https://github.com/mcxen/ScriptBoard/releases/latest";
     }
+}
+async function resolveDownloads() {
+  setPackages({tag_name:"v0.1.40"});
+  try {
+    release ??= fetch("https://api.github.com/repos/mcxen/ScriptBoard/releases/latest").then(response => response.json());
+    setPackages(await release);
   } catch {}
 }
 resolveDownloads();

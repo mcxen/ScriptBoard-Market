@@ -53,7 +53,7 @@ test("desktop recommendations and mobile handoff", async () => {
         return elements.get(key);
       }
     };
-    const fetch = async () => ({json: async () => ({tag_name:"v2.0.0",assets:[{name:"scriptboard-2.0.0.dmg"}]})});
+    const fetch = async () => ({json: async () => platform === "macOS" ? {tag_name:"v2.0.0",assets:[{name:"scriptboard-2.0.0.dmg"}]} : {message:"rate limited"}});
     runInNewContext(script, { document, fetch, navigator: {
       userAgent: agent, userAgentData: { platform, getHighEntropyValues: async () => ({ architecture: arch }) }
     } });
@@ -61,6 +61,7 @@ test("desktop recommendations and mobile handoff", async () => {
     if (expected) assert.equal(elements.get("#download").dataset.package, expected);
     else assert.equal(elements.get("#desktop").hidden, true);
     if (expected === "macos") assert.equal(elements.get("#download").href, "https://github.com/mcxen/ScriptBoard/releases/download/v2.0.0/scriptboard-2.0.0.dmg");
+    if (expected === "windows-arm64") assert.equal(elements.get("#download").href, "https://github.com/mcxen/ScriptBoard/releases/download/v0.1.40/scriptboard-setup-0.1.40-arm64.exe");
   }
 });
 
