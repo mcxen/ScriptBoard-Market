@@ -49,6 +49,7 @@ for (const file of ["share.css", "share.js", "NotoSansSC-OFL.txt"]) await cp(fil
 await initWasm(await readFile(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm"))));
 const font = await readFile("share-sc.ttf");
 const catalog = [];
+const entries = [];
 for (const id of await readdir(widgets)) {
   if (!validID(id)) continue;
   const src = `${widgets}/${id}`;
@@ -72,7 +73,26 @@ for (const id of await readdir(widgets)) {
   await writeFile(`${dest}/en.html`, page(widget, true));
   await writeFile(`${guides}/${id}.md`, markdown(widget, video));
   catalog.push(`- [${plain(widget.name)}](./${id}.md)`);
+  entries.push({
+    id, name: widget.name, description: widget.description || "", author: widget.author || "",
+    version: widget.version || "1.0.0", kind: widget.kind, category: widget.category || "other",
+    updatedAt: Number(widget.updated_at)||0,
+    icon: widget.icon || (widget.kind === "bar" ? "panel-top" : "layout-grid"),
+    preview: previewFile(widget) || "", href: `${origin}/w/${id}/`
+  });
 }
+entries.sort((a,b)=>b.updatedAt-a.updatedAt||a.id.localeCompare(b.id));
 await writeFile(`${guides}/README.md`, `# ScriptBoard · 组件安装指南\n\n${catalog.join("\n")}\n`);
-await writeFile(`${out}/index.html`, `<meta charset="utf-8"><a href="${repo}/tree/main/share">ScriptBoard · 组件安装指南</a>`);
+const json = JSON.stringify(entries).replace(/</g, "\\u003c").replace(/&/g, "\\u0026").replace(/>/g, "\\u003e");
+const section = (title, groups) => Object.entries(groups).map(([key,label]) =>
+  `<button type="button" class="filter${key === "all" ? " active" : ""}" data-${title === "type" ? "kind" : "category"}="${key}" aria-pressed="${key === "all"}">${label}</button>`).join("");
+const labels = {
+  zh: { eyebrow:"SCRIPTBOARD · 社区市场", title:"给看板，添一块好组件。", subtitle:"浏览、预览并安装社区制作的桌面卡片与菜单栏组件。", search:"搜索组件名称、简介或作者", all:"全部", kinds:{all:"全部类型",bar:"菜单栏 .bar",js:"桌面卡片 .js"}, category:{all:"全部分类",finance:"金融",system:"系统",network:"网络",life:"生活",dev:"开发",other:"其他"}, empty:"没有找到匹配的组件，试试其他搜索词。", install:"查看与安装", source:"浏览 GitHub 源码", count:"个组件", download:"免费获取盯盯板", sourceLabel:"开源 · 免费 · 本地运行" },
+  en: { eyebrow:"SCRIPTBOARD · COMMUNITY MARKET", title:"Make room for a good widget.", subtitle:"Discover, preview and install community made cards and menu bar widgets.", search:"Search widgets, descriptions or authors", all:"All", kinds:{all:"All types",bar:"Menu bar .bar",js:"Dashboard .js"}, category:{all:"All categories",finance:"Finance",system:"System",network:"Network",life:"Life",dev:"Developer",other:"Other"}, empty:"No matching widgets. Try a different search.", install:"Preview & install", source:"Browse on GitHub", count:"widgets", download:"Get ScriptBoard free", sourceLabel:"Open source · Free · Runs locally" }
+};
+const ui = l => `<header class="top"><a class="brand" href="${repo}"><span class="mark" aria-hidden="true">◧</span><span>ScriptBoard<small>COMMUNITY</small></span></a><a class="release" href="https://github.com/mcxen/ScriptBoard/releases/latest">${labels[l].download} ↗</a></header><main class="catalog-main"><p class="eyebrow">${labels[l].eyebrow} <span>· ${entries.length} ${labels[l].count}</span></p><h1>${labels[l].title}</h1><p class="subhead">${labels[l].subtitle}</p><label class="searchbox"><span aria-hidden="true">⌕</span><input type="search" id="search" placeholder="${labels[l].search}" autocomplete="off"><kbd>/</kbd></label><div class="filters" aria-label="${labels[l].kinds.all}">${section("type",labels[l].kinds)}<span class="filter-sep"></span>${section("category",labels[l].category)}</div><p class="results" id="results" aria-live="polite"></p><section class="grid" id="grid"></section><p class="empty" id="empty" hidden>${labels[l].empty}</p></main><footer class="bottom"><a href="${repo}">${labels[l].sourceLabel} · GitHub</a><a href="https://github.com/mcxen/ScriptBoard/releases/latest">${labels[l].download} ↗</a></footer><script type="application/json" id="catalog-data">${json}</script><script>window.CATALOG_LANGUAGE="${l}"</script><script defer src="${origin}/catalog.js?v=1"></script>`;
+await cp("catalog.css", `${out}/catalog.css`);
+await cp("catalog.js", `${out}/catalog.js`);
+await writeFile(`${out}/index.html`, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f3ef"><meta name="description" content="浏览、搜索、预览并安装 ScriptBoard 社区中的免费桌面卡片与菜单栏组件。"><meta property="og:title" content="ScriptBoard · 社区市场"><meta property="og:description" content="浏览社区组件，发现下一块桌面卡片或菜单栏组件。"><meta property="og:image" content="${origin}/w/open-slum/cover.png"><title>社区市场 · ScriptBoard</title><link rel="stylesheet" href="${origin}/catalog.css?v=1"></head><body>${ui("zh")}</body></html>`);
+await writeFile(`${out}/en.html`, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Discover and install free community made ScriptBoard widgets."><meta property="og:title" content="ScriptBoard · Community Market"><title>Community Market · ScriptBoard</title><link rel="stylesheet" href="${origin}/catalog.css?v=1"></head><body>${ui("en")}</body></html>`);
 console.log(`Generated ${catalog.length} widget guides and posters`);

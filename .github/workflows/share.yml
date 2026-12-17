@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["widgets/**", "scripts/share/**", "media/**", ".github/workflows/share.yml"]
+    paths: ["README.md", "widgets/**", "scripts/share/**", "media/**", ".github/workflows/share.yml"]
 
 concurrency:
   group: community-pages

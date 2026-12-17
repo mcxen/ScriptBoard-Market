@@ -35,7 +35,7 @@ export function page(widget, en) {
 </head>
 <body data-kind="${isBar ? "bar" : "js"}" style="--base:${base};--tint:${tint};--accent:${accent}">
 <header><a class="logo" href="${guide(id)}"><i></i>ScriptBoard</a>
-<nav><a href="${en ? "./" : "./en.html"}" lang="${en ? "zh" : "en"}">${en ? "中文" : "EN"}</a>
+<nav><a class="market-link" href="${origin}/">${tr("浏览全部组件", "Browse all widgets")}</a><a href="${en ? "./" : "./en.html"}" lang="${en ? "zh" : "en"}">${en ? "中文" : "EN"}</a>
 <button data-dialog="share"><svg viewBox="0 0 24 24" height="17" width="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V2M7 7l5-5 5 5M5 10H3v11h18V10h-2"/></svg>${tr("分享", "Share")}</button></nav></header>
 <main>
 <section class="stage">

@@ -13,6 +13,7 @@ header{height:90px}
 .logo i{width:18px;height:18px;background:linear-gradient(#191a1c 30%,transparent 30% 43%,#191a1c 43%);clip-path:polygon(0 0,100% 0,100% 100%,54% 100%,54% 36%,41% 36%,41% 100%,0 100%)}
 nav{gap:23px;font-size:14px}
 nav button,.choices>*{padding:7px 16px;background:white;border:1px solid #16161320;border-radius:9px;gap:7px}
+.market-link{font-size:14px;color:#415877}
 main{display:grid;grid-template-columns:1.12fr 1fr;gap:7%;align-items:center;padding:22px 0 46px}
 .stage{position:relative;background:radial-gradient(#fff2 1px,transparent 1px) 0 0/19px 19px,linear-gradient(125deg,var(--base),var(--tint));border-radius:23px;min-width:0;height:clamp(512px,49vw,640px);display:grid;place-items:center;padding:34px 24px 67px;overflow:hidden;isolation:isolate}
 .stage:before,.stage:after{content:"";position:absolute;width:120%;height:88%;border-radius:100%;border:1px solid #ffffff20;transform:rotate(-34deg);z-index:-1}
