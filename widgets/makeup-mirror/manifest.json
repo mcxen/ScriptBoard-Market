@@ -7,11 +7,16 @@
   "category": "life",
   "icon": "camera",
   "description": "macOS 菜单栏本机化妆镜，支持双环缩放、拖拽、回中、镜像和可配置镜面尺寸；画面仅在本机显示。",
-  "permissions": [],
+  "permissions": [
+    "camera-preview"
+  ],
   "file": "widget.bar",
   "sha256": "b06e4d331b7784658be100b80c5e55c652254073db49f5ef5d6f85451896e412",
   "created_at": 1797652953170,
   "updated_at": 1797652953170,
   "preview": "preview.png",
-  "preview_dark": "preview-dark.png"
+  "preview_dark": "preview-dark.png",
+  "platforms": [
+    "macos"
+  ]
 }
