@@ -1,0 +1,18 @@
+{
+  "id": "coolapk-reader",
+  "kind": "bar",
+  "name": "酷安阅读器",
+  "version": "1.0.0",
+  "author": "mcxen",
+  "category": "life",
+  "icon": "newspaper",
+  "description": "酷安 MenuBar 阅读器：面板看热门/快讯/数码帖子并刷新，点开进 Detail 大页读完整正文、图片与回复。游客可读公开内容，填入 Cookie 可带登录态。",
+  "permissions": [
+    "network",
+    "storage"
+  ],
+  "file": "widget.bar",
+  "sha256": "75b3c63807db611f483c73e6787f2046ec9616a30c065c607a538cf22ca10aaf",
+  "created_at": 1798112521946,
+  "updated_at": 1798112521946
+}
