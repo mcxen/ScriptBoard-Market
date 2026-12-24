@@ -7,19 +7,19 @@
       "id": "coolapk-reader",
       "kind": "bar",
       "name": "酷安阅读器",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "author": "mcxen",
       "category": "life",
       "icon": "newspaper",
-      "description": "酷安 MenuBar 阅读器：面板看热门/快讯/数码帖子并刷新，点开进 Detail 大页读完整正文、图片与回复。游客可读公开内容，填入 Cookie 可带登录态。",
+      "description": "酷安 MenuBar 阅读器：面板看热门/快讯/数码帖子并刷新，面板内直接读文章，点开进 Detail 大页读完整正文、图片网格与回复。支持 WebView 登录获取 Cookie 带登录态，也可手动填 Cookie；游客可读公开内容。",
       "permissions": [
         "network",
         "storage"
       ],
       "file": "widget.bar",
-      "sha256": "aeccf725f4126bc45907e205733922e8342547f4c3eee43f5bccbea7b0ca2162",
+      "sha256": "cdfbfcb138e289768924ee7a848a7f5316d4b048f680990eb1a9fa5937d8987e",
       "created_at": 1798112521946,
-      "updated_at": 1798112740618
+      "updated_at": 1798117132964
     },
     {
       "id": "makeup-mirror",
