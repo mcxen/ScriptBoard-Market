@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.1.1"
+     version="1.1.2"
      id="coolapk-reader"
      title="酷安阅读器"
      category="life"
@@ -82,7 +82,7 @@ c)})},calculateCodePoint:function(d){return 128>d?1:2048>d?2:65536>d?3:4},calcul
 1846949527,2295493580,3734397586,2176403920,1280348187,1908823572,3871786941,846861322,1172426758,3287448474,3383383037,1655181056,3139813346,901632758,1897031941,2986607138,3066810236,3447102507,1393639104,373351379,950779232,625454576,3124240540,4148612726,2007998917,544563296,2244738638,2330496472,2058025392,1291430526,424198748,50039436,29584100,3605783033,2429876329,2791104160,1057563949,3255363231,3075367218,3463963227,1469046755,985887462],E=[1332899944,1700884034,1701343084,1684370003,1668446532,
 1869963892];k.encodeBase64=x;k.decodeBase64=B;return k});
 
-// 酷安阅读器 ScriptBoard 组件 v1.1.1
+// 酷安阅读器 ScriptBoard 组件 v1.1.2
 // 接口模型、端点、字段映射与匿名 token 算法参考 Lniosy/coolapk-mcp (MIT)
 // 及 mcxen/qx-plugins 的 qxcoolapk 组件实现。bcryptjs 为 Apache-2.0，见 .bar 文件头。
 const API_BASE = "https://api.coolapk.com";
@@ -115,6 +115,8 @@ let replies = [];
 let loading = false;
 let detailLoading = false;
 let detailSeq = 0;
+let detailScrollEpoch = 0;
+let detailViewMode = "list";
 let lastError = "";
 let detailError = "";
 let deviceNotice = "";
@@ -472,16 +474,46 @@ function articleContentBlocks(raw) {
   });
   return out;
 }
+function isLowInfoTitle(title, author) {
+  const t = cleanText(title).replace(/\s+/g, " ").trim();
+  if (!t) return true;
+  if (/(?:的动态|的图文|的酷图|的问答|的回答|的评分|的投票|的视频|的二手|的转发|的评价|的吐槽|的分享)$/.test(t)) return true;
+  if (/^(?:动态|分享图片|转发动态|无标题|无标题帖子|暂无标题)$/.test(t)) return true;
+  if (author && (t === author || t === author + "发布" || t === author + "发表")) return true;
+  return false;
+}
+function messageSummary(rawMsg) {
+  const cleaned = cleanText(rawMsg);
+  if (!cleaned) return "";
+  const lines = cleaned.split(/\n+/).map(s => s.replace(/\s+/g, " ").trim()).filter(Boolean);
+  if (lines.length && lines[0].length >= 16) return lines[0].slice(0, 52);
+  return cleaned.replace(/\s+/g, " ").trim().slice(0, 52);
+}
+function compactNum(n) {
+  const v = Number(n) || 0;
+  if (v >= 10000) return (v / 10000).toFixed(1).replace(/\.0$/, "") + "w";
+  if (v >= 1000) return (v / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+  return String(v);
+}
 function normalizeFeed(raw) {
   if (!raw || typeof raw !== "object" || !raw.id || raw.entityType === "card") return null;
   const article = isArticleFeed(raw);
   const blocks = article ? articleContentBlocks(raw) : (Array.isArray(raw.articleBlocks) ? raw.articleBlocks : []);
+  const author = cleanText((raw.userInfo && raw.userInfo.username) || raw.username || raw.author) || "未知作者";
+  const picArr = imageUrls(raw.picArr || raw.pic || []);
+  const cover = imageUrls([raw.message_cover, raw.messageCover, raw.cover, raw.pic])[0] || "";
+  const explicitTitle = cleanText(raw.messageTitle || raw.message_title);
+  const rawTitle = cleanText(raw.title);
+  const title = (!isLowInfoTitle(explicitTitle, author) ? explicitTitle : "") ||
+    (!isLowInfoTitle(rawTitle, author) ? rawTitle : "") ||
+    messageSummary(raw.message) ||
+    (picArr.length ? "图片动态（" + picArr.length + "张）" : "无标题帖子");
   return {
     id: String(raw.id),
     uid: String((raw.userInfo && raw.userInfo.uid) || raw.uid || ""),
-    title: cleanText(raw.messageTitle || raw.message_title || raw.title) || cleanText(raw.message).slice(0, 52) || "无标题帖子",
+    title: title,
     message: String(raw.message || ""),
-    author: cleanText((raw.userInfo && raw.userInfo.username) || raw.username || raw.author) || "未知作者",
+    author: author,
     dateline: Number(raw.dateline) || 0,
     likeNum: Number(raw.likenum || raw.likeNum || 0),
     replyNum: Number(raw.replynum || raw.replyNum || 0),
@@ -490,7 +522,8 @@ function normalizeFeed(raw) {
     floor: Number(raw.rnum || raw.floor || raw.replyFloor || 0),
     isArticle: article || !!raw.isArticle,
     articleBlocks: blocks,
-    picArr: imageUrls(raw.picArr || raw.pic || [])
+    cover: cover,
+    picArr: picArr
   };
 }
 function normalizeList(raw) {
@@ -523,7 +556,9 @@ async function refreshFeeds(manual) {
   loading = false; $metrix.invalidate();
 }
 async function openPost(id, goDetail) {
-  selectedId = String(id || "");
+  const nextId = String(id || "");
+  if (nextId && nextId !== selectedId) detailScrollEpoch += 1;
+  selectedId = nextId;
   const matched = feeds.find(f => f.id === selectedId);
   detail = matched || (detail && detail.id === selectedId ? detail : null);
   replies = [];
@@ -550,10 +585,11 @@ async function openPost(id, goDetail) {
 }
 
 // --- UI 共享渲染 ---
-function feedListItems() {
+function feedListItems(forGrid) {
   let prefetched = 0;
   return feeds.map(f => {
-    const coverUrl = !f.isArticle && f.picArr[0] ? f.picArr[0] : "";
+    const firstBlockImg = (f.articleBlocks || []).find(b => b && b.type === "image" && b.url);
+    const coverUrl = f.cover || (f.picArr && f.picArr[0]) || (firstBlockImg && firstBlockImg.url) || "";
     let cover = coverUrl ? imgStore[coverUrl] : null;
     if (coverUrl && !cover) {
       if (/^data:image\//i.test(coverUrl)) {
@@ -567,16 +603,21 @@ function feedListItems() {
     } else if (coverUrl) {
       prefetched += 1;
     }
+    const tag = f.isArticle ? "长文" : (f.picArr.length ? f.picArr.length + "图" : "");
+    const baseSub = [f.author, timeLabel(f.dateline)].filter(Boolean).join(" · ");
     const it = {
       id: f.id,
       title: f.title,
-      subtitle: f.author + " · " + timeLabel(f.dateline),
-      trailing: "♥ " + f.likeNum,
-      meta: f.replyNum + "评"
+      subtitle: forGrid ? baseSub : [baseSub, tag].filter(Boolean).join(" · "),
+      trailing: "♥ " + compactNum(f.likeNum),
+      meta: compactNum(f.replyNum) + "评"
     };
     if (cover && cover.status === "ok") { it.thumb = cover.src; it.src = cover.src; }
-    if (f.isArticle) { it.badge = "长文"; it.badgeTone = "accent"; }
-    else if (f.picArr.length) { it.badge = f.picArr.length + "图"; it.badgeTone = "neutral"; }
+    if (forGrid) {
+      if (f.isArticle) { it.badge = "长文"; it.badgeTone = "accent"; }
+      else if (f.picArr.length) { it.badge = f.picArr.length + "图"; it.badgeTone = "neutral"; }
+      if (!(cover && cover.status === "ok")) it.icon = f.isArticle ? "kubai:newspaper" : "layers";
+    }
     return it;
   });
 }
@@ -644,7 +685,7 @@ function renderImageGroup(items, keyPrefix, compact) {
   if (failedUrls.length) {
     nodes.push($ui.card({ padding: [8, 12], gap: 8 },
       h("Row", { fillWidth: true, alignItems: "center", gap: 8 },
-        h("Icon", { name: "alert-triangle", size: 15, color: "warning" }),
+        h("Icon", { name: "alert-triangle", fontSize: 15, textColor: "warning" }),
         h("Column", { grow: 1, minWidth: 0, gap: 1 },
           h("Text", { fontSize: 12, fontWeight: 600, textColor: "text" }, failedUrls.length + " 张图片加载失败"),
           h("Text", { fontSize: 11, textColor: "textMuted", wrap: true }, "需要鉴权头或当前网络受限")
@@ -714,7 +755,8 @@ export default {
   render(env) {
     cookie = String((env && env.inputs && env.inputs.cookie) || "").trim();
     const auth = readAuthState();
-    const items = feedListItems();
+    const listItems = feedListItems(false);
+    const detailItems = detailViewMode === "grid" ? feedListItems(true) : listItems;
     const validSelected = feeds.some(f => f.id === selectedId) ? selectedId : "";
 
     // --- Panel: 列表 + 面板内文章视图 ---
@@ -747,10 +789,10 @@ export default {
       ),
       ...renderStatusBanners("panel"),
       lastError ? $ui.staleError(lastError) : null,
-      loading && !items.length
+      loading && !listItems.length
         ? $ui.skeleton({ variant: "list", count: 5 })
-        : $ui.list(items, {
-            key: "panel-feeds", density: "compact", dividers: true, chevron: true,
+        : $ui.list(listItems, {
+            key: "panel-feeds", density: "compact", dividers: true, chevron: true, thumbSize: 32,
             selected: validSelected, emptyIcon: "compass", emptyTitle: "暂无帖子", emptyDescription: "点右上角刷新试试",
             onSelect: id => { openPost(id, false); nav.push("article", { id: id }); }
           })
@@ -833,16 +875,17 @@ export default {
       $ui.collectionView({
         key: "detail-feed-collection",
         title: MODES[mode].label,
-        defaultView: "list",
-        items: items,
+        view: detailViewMode,
+        items: detailItems,
         selected: validSelected,
-        loading: loading && !items.length,
+        loading: loading && !detailItems.length,
         fillHeight: true,
         grid: { minColumnWidth: 136, aspectRatio: "4:3", gap: "sm", lightbox: false },
-        list: { density: "compact", dividers: true, chevron: false },
+        list: { density: "compact", dividers: true, chevron: false, thumbSize: 32 },
         emptyIcon: "compass",
         emptyTitle: "暂无帖子",
         emptyDescription: "点击右上角刷新拉取最新酷安帖子",
+        onViewChange: v => { detailViewMode = v; $metrix.invalidate(); },
         onSelect: id => openPost(id, false)
       })
     );
@@ -860,7 +903,7 @@ export default {
             })
       );
     } else {
-      const byline = [detail.author, timeLabel(detail.dateline), detail.deviceTitle].filter(Boolean).join(" · ");
+      const byline = [detail.author, timeLabel(detail.dateline)].filter(Boolean).join(" · ");
       const statItems = [
         { icon: "heart", label: "点赞", value: String(detail.likeNum) },
         { icon: "kubai:reply", label: "回复", value: String(detail.replyNum) }
@@ -868,13 +911,21 @@ export default {
       if (detail.readNum) statItems.push({ icon: "trending-up", label: "阅读", value: String(detail.readNum) });
       if (detail.deviceTitle) statItems.push({ icon: "cpu", label: "机型", value: detail.deviceTitle });
 
-      article = h("Scroll", { key: "article-scroll", fillWidth: true, fillHeight: true },
-        h("Column", { fillWidth: true, padding: [20, 26, 28, 26], gap: 14 },
-          h("Row", { fillWidth: true, gap: 8, alignItems: "center", wrap: true },
-            detail.isArticle ? $ui.badge("长文", "accent") : (detail.picArr.length ? $ui.badge(detail.picArr.length + "图", "neutral") : null),
-            h("Text", { fontSize: 12, textColor: "textMuted", grow: 1, minWidth: 0, wrap: true }, byline),
+      article = h("Scroll", { key: "article-scroll-" + detail.id + "-" + detailScrollEpoch, fillWidth: true, fillHeight: true },
+        h("Column", { fillWidth: true, padding: [18, 22, 26, 22], gap: 14 },
+          h("Row", { fillWidth: true, gap: 8, alignItems: "center", justifyContent: "space-between", wrap: true },
+            h("Row", { gap: 6, alignItems: "center", grow: 1, minWidth: 180 },
+              detail.isArticle ? $ui.badge("长文", "accent") : (detail.picArr.length ? $ui.badge(detail.picArr.length + "图", "neutral") : null),
+              h("Text", { fontSize: 12, textColor: "textMuted", grow: 1, minWidth: 0, wrap: true }, byline)
+            ),
             h("Row", { gap: 6, alignItems: "center", noShrink: true },
-              h("Button", { key: "reload", variant: "ghost", icon: "refresh-cw", onClick: () => openPost(detail.id, false) }, detailLoading ? "加载中…" : "刷新"),
+              $ui.iconButton({
+                key: "reload",
+                icon: "refresh-cw",
+                tooltip: detailLoading ? "加载中…" : "重新加载",
+                status: detailLoading ? "loading" : "",
+                onClick: () => openPost(detail.id, false)
+              }),
               h("Button", { key: "orig", variant: "soft", icon: "external-link", onClick: () => $metrix.openUrl && $metrix.openUrl("https://www.coolapk.com/feed/" + detail.id) }, "原帖")
             )
           ),
