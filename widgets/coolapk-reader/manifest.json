@@ -2,7 +2,7 @@
   "id": "coolapk-reader",
   "kind": "bar",
   "name": "酷安阅读器",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "mcxen",
   "category": "life",
   "icon": "newspaper",
@@ -12,7 +12,7 @@
     "storage"
   ],
   "file": "widget.bar",
-  "sha256": "cdfbfcb138e289768924ee7a848a7f5316d4b048f680990eb1a9fa5937d8987e",
+  "sha256": "b88f1f9f9035505c69c13583003e8f24fc5671386203c178f70c7a840c6dfd27",
   "created_at": 1798112521946,
-  "updated_at": 1798117132964
+  "updated_at": 1798168373317
 }
