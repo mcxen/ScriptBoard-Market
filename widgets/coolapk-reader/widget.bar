@@ -1,9 +1,9 @@
 <bar protocol-version="0"
-     version="1.1.0"
+     version="1.1.1"
      id="coolapk-reader"
      title="酷安阅读器"
      category="life"
-     icon="newspaper"
+     icon="kubai:newspaper"
      description="酷安 MenuBar 阅读器：面板内直接看帖与返回列表，详情大页采用 CollectionView/Gallery/CardGrid/KeyValue 等布局节点，支持长文图文块解析、鉴权图片代理、WebView 登录与手动刷新匿名设备标识。"
      surfaces="panel,detail"
      detail-layout="split"
@@ -29,7 +29,7 @@
     </credential>
   </credentials>
   <inputs>
-    <input name="cookie" type="text" label="酷安 Cookie（备选，手动登录态）" default="" help="推荐直接点「登录酷安」走 WebView 登录；如无法打开 WebView，可在此粘贴浏览器 Cookie 作为备选。" />
+    <input name="cookie" type="password" label="酷安 Cookie（备选，手动登录态）" default="" help="推荐直接点「登录酷安」走 WebView 登录；如无法打开 WebView，可在此粘贴浏览器 Cookie 作为备选。" />
   </inputs>
   <script><![CDATA[
 if (typeof setTimeout === 'undefined') { globalThis.setTimeout = function(fn) { fn(); return 0; }; globalThis.clearTimeout = function() {}; }
@@ -82,7 +82,7 @@ c)})},calculateCodePoint:function(d){return 128>d?1:2048>d?2:65536>d?3:4},calcul
 1846949527,2295493580,3734397586,2176403920,1280348187,1908823572,3871786941,846861322,1172426758,3287448474,3383383037,1655181056,3139813346,901632758,1897031941,2986607138,3066810236,3447102507,1393639104,373351379,950779232,625454576,3124240540,4148612726,2007998917,544563296,2244738638,2330496472,2058025392,1291430526,424198748,50039436,29584100,3605783033,2429876329,2791104160,1057563949,3255363231,3075367218,3463963227,1469046755,985887462],E=[1332899944,1700884034,1701343084,1684370003,1668446532,
 1869963892];k.encodeBase64=x;k.decodeBase64=B;return k});
 
-// 酷安阅读器 ScriptBoard 组件 v1.1.0
+// 酷安阅读器 ScriptBoard 组件 v1.1.1
 // 接口模型、端点、字段映射与匿名 token 算法参考 Lniosy/coolapk-mcp (MIT)
 // 及 mcxen/qx-plugins 的 qxcoolapk 组件实现。bcryptjs 为 Apache-2.0，见 .bar 文件头。
 const API_BASE = "https://api.coolapk.com";
@@ -256,7 +256,7 @@ async function triggerLogin() {
     loginNotice = "";
     lastError = "";
     detailError = "";
-    refreshFeeds(true);
+    refreshFeeds(false);
     if (selectedId) openPost(selectedId, false);
   } catch (e) {
     const msg = String(e && e.message || e);
@@ -290,7 +290,7 @@ function resetDeviceIdentity() {
   deviceNotice = "匿名设备标识已刷新。请勿连续重复操作，酷安风控限制可能仍会持续一段时间。";
   saveStore();
   $metrix.invalidate();
-  refreshFeeds(true);
+  refreshFeeds(false);
 }
 function loadStore() {
   try {
@@ -572,7 +572,7 @@ function feedListItems() {
       title: f.title,
       subtitle: f.author + " · " + timeLabel(f.dateline),
       trailing: "♥ " + f.likeNum,
-      meta: "回复 " + f.replyNum
+      meta: f.replyNum + "评"
     };
     if (cover && cover.status === "ok") { it.thumb = cover.src; it.src = cover.src; }
     if (f.isArticle) { it.badge = "长文"; it.badgeTone = "accent"; }
@@ -594,7 +594,7 @@ function renderStatusBanners(scope) {
       h("Text", { fontSize: 11.5, textColor: "textMuted", wrap: true },
         "仅在被酷安风控拦截时手动更换，不会自动轮换。请勿连续重复操作，风控窗口可能仍会持续一段时间。"),
       h("Row", { gap: 8, wrap: true },
-        h("Button", { key: scope + "-dev-ok", variant: "danger", icon: "shield-alert", onClick: resetDeviceIdentity }, "确认更换标识"),
+        h("Button", { key: scope + "-dev-ok", variant: "danger", icon: "kubai:shield-alert", onClick: resetDeviceIdentity }, "确认更换标识"),
         h("Button", { key: scope + "-dev-cancel", variant: "soft", onClick: () => { confirmDeviceReset = false; $metrix.invalidate(); } }, "取消")
       )
     ));
@@ -624,17 +624,17 @@ function renderImageGroup(items, keyPrefix, compact) {
   });
   const nodes = [];
   if (okItems.length) {
-    const single = okItems.length === 1;
+    const count = okItems.length;
     const gProps = {
       key: keyPrefix + "-gal",
       layout: "grid",
       minColumnWidth: compact ? 120 : 160,
-      aspectRatio: single ? "auto" : "4:3",
-      fit: single ? "contain" : "cover",
-      gap: "sm",
+      aspectRatio: count === 1 ? "auto" : (count >= 5 ? "1:1" : "4:3"),
+      maxItems: compact ? 6 : 9,
+      gap: compact ? "xs" : "sm",
+      captionMode: "overlay",
       lightbox: true
     };
-    if (single) gProps.columns = 1;
     nodes.push($ui.gallery(okItems, gProps));
   }
   if (pending > 0) {
@@ -642,23 +642,29 @@ function renderImageGroup(items, keyPrefix, compact) {
     nodes.push($ui.skeleton({ variant: "grid", count: cols, columns: cols, aspectRatio: "4:3", gap: "sm" }));
   }
   if (failedUrls.length) {
-    nodes.push($ui.emptyState({
-      key: keyPrefix + "-img-err",
-      icon: "image-off",
-      title: failedUrls.length + " 张图片加载失败",
-      description: "酷安图片需要鉴权头或当前网络受限",
-      actionLabel: "重试图片",
-      actionVariant: "soft",
-      compact: true,
-      bordered: true,
-      onAction: () => retryImages(failedUrls)
-    }));
+    nodes.push($ui.card({ padding: [8, 12], gap: 8 },
+      h("Row", { fillWidth: true, alignItems: "center", gap: 8 },
+        h("Icon", { name: "alert-triangle", size: 15, color: "warning" }),
+        h("Column", { grow: 1, minWidth: 0, gap: 1 },
+          h("Text", { fontSize: 12, fontWeight: 600, textColor: "text" }, failedUrls.length + " 张图片加载失败"),
+          h("Text", { fontSize: 11, textColor: "textMuted", wrap: true }, "需要鉴权头或当前网络受限")
+        ),
+        h("Button", {
+          key: keyPrefix + "-img-retry",
+          variant: "soft",
+          icon: "refresh-cw",
+          onClick: () => retryImages(failedUrls)
+        }, "重试")
+      )
+    ));
   }
   return nodes;
 }
 
 function renderArticleBody(post, keyPrefix, compact) {
   const nodes = [];
+  const bodySize = compact ? 13 : 14.5;
+  const bodyLH = compact ? 1.55 : 1.7;
   const blocks = post.isArticle && post.articleBlocks && post.articleBlocks.length ? post.articleBlocks : null;
   if (blocks) {
     let imgBatch = [], batchIdx = 0;
@@ -670,11 +676,13 @@ function renderArticleBody(post, keyPrefix, compact) {
     blocks.forEach((b, i) => {
       if (b.type === "image") { imgBatch.push({ url: b.url, alt: b.alt }); return; }
       flushImages();
-      if (b.text) nodes.push(h("Text", { key: keyPrefix + "-txt-" + i, fontSize: compact ? 13 : 14, textColor: "text", wrap: true }, b.text));
+      if (b.text) {
+        nodes.push($ui.richText(b.text, { key: keyPrefix + "-txt-" + i, fontSize: bodySize, lineHeight: bodyLH }));
+      }
     });
     flushImages();
   } else {
-    nodes.push(h("Text", { fontSize: compact ? 13 : 14, textColor: "text", wrap: true }, cleanText(post.message) || "（无正文）"));
+    nodes.push($ui.richText(cleanText(post.message) || "（无正文）", { key: keyPrefix + "-body", fontSize: bodySize, lineHeight: bodyLH }));
     if (post.picArr.length) {
       renderImageGroup(post.picArr.map(u => ({ url: u, alt: "" })), keyPrefix + "-pics", compact).forEach(n => nodes.push(n));
     }
@@ -686,14 +694,15 @@ function replyCards(limit) {
   const list = limit ? replies.slice(0, limit) : replies;
   return list.map((r, i) => {
     const isOp = !!(detail && detail.uid && r.uid && detail.uid === r.uid);
+    const metaParts = [timeLabel(r.dateline)];
+    if (r.likeNum) metaParts.push("♥ " + r.likeNum);
     const card = {
       id: r.id || ("reply-" + i),
       title: "#" + (r.floor || (i + 1)) + " " + r.author,
       description: cleanText(r.message) || "（空回复）",
-      footer: timeLabel(r.dateline) + (r.likeNum ? (" · ♥ " + r.likeNum) : "")
+      footer: metaParts.filter(Boolean).join(" · ")
     };
     if (isOp) { card.badge = "楼主"; card.badgeTone = "accent"; }
-    else if (r.likeNum) { card.badge = "♥ " + r.likeNum; card.badgeTone = "neutral"; }
     return card;
   });
 }
@@ -711,19 +720,19 @@ export default {
     // --- Panel: 列表 + 面板内文章视图 ---
     const renderPanelList = () => h("Column", { fillWidth: true, gap: 10 },
       $ui.topBar({
-        icon: "newspaper", title: "酷安",
+        icon: "kubai:newspaper", title: "酷安",
         subtitle: auth.loggedIn ? ((auth.username ? auth.username + " · " : "") + auth.sourceLabel) : "",
         badge: auth.badge, badgeTone: auth.badgeTone,
         loading: loading, onRefresh: () => refreshFeeds(true),
         actions: [
           $ui.iconButton({
-            icon: auth.loggedIn ? "user-check" : "log-in",
+            icon: auth.loggedIn ? "kubai:user-check" : "kubai:log-in",
             tooltip: auth.loggedIn ? "已登录（点击重新登录酷安）" : "登录酷安",
             status: auth.authenticating ? "loading" : "",
             onClick: triggerLogin
           }),
-          $ui.iconButton({ icon: "shield-alert", tooltip: "刷新匿名设备标识", onClick: () => { confirmDeviceReset = !confirmDeviceReset; $metrix.invalidate(); } }),
-          $ui.iconButton({ icon: "panel-right-open", tooltip: "打开详情大页", onClick: () => $metrix.openDetail() })
+          $ui.iconButton({ icon: "kubai:shield-alert", tooltip: "刷新匿名设备标识", onClick: () => { confirmDeviceReset = !confirmDeviceReset; $metrix.invalidate(); } }),
+          $ui.iconButton({ icon: "kubai:panel-right-open", tooltip: "打开详情大页", onClick: () => $metrix.openDetail() })
         ]
       }),
       h("Row", { fillWidth: true, gap: 8, alignItems: "center" },
@@ -732,7 +741,7 @@ export default {
           onChange: v => { mode = v; saveStore(); refreshFeeds(false); }
         }),
         !auth.loggedIn ? h("Button", {
-          key: "panel-login", variant: "soft", icon: "log-in", disabled: auth.authenticating,
+          key: "panel-login", variant: "soft", icon: "kubai:log-in", disabled: auth.authenticating,
           onClick: triggerLogin
         }, auth.authenticating ? "登录中…" : "登录酷安") : null
       ),
@@ -742,7 +751,7 @@ export default {
         ? $ui.skeleton({ variant: "list", count: 5 })
         : $ui.list(items, {
             key: "panel-feeds", density: "compact", dividers: true, chevron: true,
-            selected: validSelected, emptyIcon: "newspaper", emptyTitle: "暂无帖子", emptyDescription: "点右上角刷新试试",
+            selected: validSelected, emptyIcon: "compass", emptyTitle: "暂无帖子", emptyDescription: "点右上角刷新试试",
             onSelect: id => { openPost(id, false); nav.push("article", { id: id }); }
           })
     );
@@ -751,18 +760,19 @@ export default {
       if (!detail) {
         return {
           title: "帖子详情", backLabel: "列表",
-          body: $ui.emptyState({ icon: "book-open", title: "未选择帖子", compact: true })
+          body: $ui.emptyState({ icon: "layers", title: "未选择帖子", compact: true })
         };
       }
       const meta = [detail.author, timeLabel(detail.dateline), "♥ " + detail.likeNum, "回复 " + detail.replyNum].filter(Boolean).join(" · ");
       return {
-        title: detail.title,
+        title: detail.isArticle ? "长文详情" : "帖子详情",
         backLabel: "列表",
         actions: [
           $ui.iconButton({ icon: "refresh-cw", tooltip: "重新加载", onClick: () => openPost(detail.id, false) }),
-          $ui.iconButton({ icon: "panel-right-open", tooltip: "在详情大页阅读", onClick: () => $metrix.openDetail() })
+          $ui.iconButton({ icon: "kubai:panel-right-open", tooltip: "在详情大页阅读", onClick: () => $metrix.openDetail() })
         ],
         body: h("Column", { fillWidth: true, gap: 10 },
+          h("Text", { fontSize: 15, fontWeight: 600, textColor: "text", wrap: true }, detail.title),
           h("Row", { gap: 6, alignItems: "center", wrap: true },
             detail.isArticle ? $ui.badge("长文", "accent") : null,
             h("Text", { fontSize: 11.5, textColor: "textMuted", wrap: true }, meta)
@@ -770,8 +780,8 @@ export default {
           ...renderStatusBanners("panel-article"),
           detailError ? $ui.staleError(detailError) : null,
           detailError && !auth.loggedIn ? h("Row", { gap: 8, wrap: true },
-            h("Button", { key: "panel-art-login", variant: "soft", icon: "log-in", disabled: auth.authenticating, onClick: triggerLogin }, auth.authenticating ? "登录中…" : "登录酷安"),
-            h("Button", { key: "panel-art-dev", variant: "ghost", icon: "shield-alert", onClick: () => { confirmDeviceReset = !confirmDeviceReset; $metrix.invalidate(); } }, "换设备标识")
+            h("Button", { key: "panel-art-login", variant: "soft", icon: "kubai:log-in", disabled: auth.authenticating, onClick: triggerLogin }, auth.authenticating ? "登录中…" : "登录酷安"),
+            h("Button", { key: "panel-art-dev", variant: "ghost", icon: "kubai:shield-alert", onClick: () => { confirmDeviceReset = !confirmDeviceReset; $metrix.invalidate(); } }, "换设备标识")
           ) : null,
           detailLoading ? $ui.skeleton({ variant: "lines", count: 3 }) : null,
           ...renderArticleBody(detail, "panel", true),
@@ -780,7 +790,7 @@ export default {
           replies.length ? $ui.cardGrid(replyCards(5), { key: "panel-replies", columns: 1, gap: "xs", variant: "subtle" }) : null,
           $ui.divider(),
           h("Row", { gap: 8, wrap: true },
-            h("Button", { key: "panel-open-detail", variant: "primary", icon: "panel-right-open", onClick: () => $metrix.openDetail() }, "在详情大页阅读"),
+            h("Button", { key: "panel-open-detail", variant: "primary", icon: "kubai:panel-right-open", onClick: () => $metrix.openDetail() }, "在详情大页阅读"),
             h("Button", { key: "panel-open-orig", variant: "soft", icon: "external-link", onClick: () => $metrix.openUrl && $metrix.openUrl("https://www.coolapk.com/feed/" + detail.id) }, "原帖")
           )
         )
@@ -791,22 +801,33 @@ export default {
       preferredWidth: 360, padding: [10, 14, 14, 14], gap: 10, safeArea: true
     });
 
-    // --- Detail: Split 左列表（CollectionView）+ 右文章（Gallery + CardGrid + EmptyState/Skeleton） ---
+    // --- Detail: Split 左列表（CollectionView）+ 右文章（Gallery + CardGrid + KeyValue + EmptyState/Skeleton） ---
     const sidebar = h("Column", { fillWidth: true, fillHeight: true, padding: [14, 12], gap: 10 },
-      h("Row", { gap: 6, alignItems: "center", wrap: true },
-        $ui.segmented({
-          key: "detail-mode", value: mode, options: MODE_OPTIONS,
-          onChange: v => { mode = v; saveStore(); refreshFeeds(false); }
-        }),
-        h("Button", { key: "detail-refresh", variant: "soft", icon: "refresh-cw", onClick: () => refreshFeeds(true) }, loading ? "刷新中…" : "刷新"),
-        $ui.iconButton({
-          icon: auth.loggedIn ? "user-check" : "log-in",
-          tooltip: auth.loggedIn ? "已登录（点击重新登录酷安）" : "登录酷安",
-          status: auth.authenticating ? "loading" : "",
-          onClick: triggerLogin
-        }),
-        $ui.iconButton({ icon: "shield-alert", tooltip: "刷新匿名设备标识", onClick: () => { confirmDeviceReset = !confirmDeviceReset; $metrix.invalidate(); } })
-      ),
+      $ui.topBar({
+        icon: "kubai:newspaper",
+        title: "酷安",
+        badge: auth.loggedIn ? (auth.username || "已登录") : auth.badge,
+        badgeTone: auth.badgeTone,
+        loading: loading,
+        onRefresh: () => refreshFeeds(true),
+        actions: [
+          $ui.iconButton({
+            icon: auth.loggedIn ? "kubai:user-check" : "kubai:log-in",
+            tooltip: auth.loggedIn ? "已登录（点击重新登录酷安）" : "登录酷安",
+            status: auth.authenticating ? "loading" : "",
+            onClick: triggerLogin
+          }),
+          $ui.iconButton({
+            icon: "kubai:shield-alert",
+            tooltip: "刷新匿名设备标识",
+            onClick: () => { confirmDeviceReset = !confirmDeviceReset; $metrix.invalidate(); }
+          })
+        ]
+      }),
+      $ui.segmented({
+        key: "detail-mode", value: mode, options: MODE_OPTIONS, fillWidth: true,
+        onChange: v => { mode = v; saveStore(); refreshFeeds(false); }
+      }),
       ...renderStatusBanners("detail"),
       lastError ? $ui.staleError(lastError) : null,
       $ui.collectionView({
@@ -817,11 +838,11 @@ export default {
         selected: validSelected,
         loading: loading && !items.length,
         fillHeight: true,
-        grid: { minColumnWidth: 130, aspectRatio: "4:3", gap: "sm", lightbox: false },
-        list: { density: "standard", dividers: true, chevron: true },
-        emptyIcon: "newspaper",
+        grid: { minColumnWidth: 136, aspectRatio: "4:3", gap: "sm", lightbox: false },
+        list: { density: "compact", dividers: true, chevron: false },
+        emptyIcon: "compass",
         emptyTitle: "暂无帖子",
-        emptyDescription: "点击上方刷新拉取最新酷安帖子",
+        emptyDescription: "点击右上角刷新拉取最新酷安帖子",
         onSelect: id => openPost(id, false)
       })
     );
@@ -832,54 +853,57 @@ export default {
         loading
           ? $ui.skeleton({ variant: "hero" })
           : $ui.emptyState({
-              key: "detail-empty", icon: "book-open", title: "选择一篇帖子",
+              key: "detail-empty", icon: "layers", title: "选择一篇帖子",
               description: "从左侧列表点选帖子，这里会展示完整正文、长文图文块、高清图片网格与回复。",
               actionLabel: feeds.length ? "阅读第一篇" : "刷新列表",
               onAction: () => feeds.length ? openPost(feeds[0].id, false) : refreshFeeds(true)
             })
       );
     } else {
-      const kvItems = [
-        { icon: "user", label: "作者", value: detail.author },
-        { icon: "clock", label: "时间", value: timeLabel(detail.dateline) || "未知" },
+      const byline = [detail.author, timeLabel(detail.dateline), detail.deviceTitle].filter(Boolean).join(" · ");
+      const statItems = [
         { icon: "heart", label: "点赞", value: String(detail.likeNum) },
-        { icon: "message-square", label: "回复", value: String(detail.replyNum) }
+        { icon: "kubai:reply", label: "回复", value: String(detail.replyNum) }
       ];
-      if (detail.deviceTitle) kvItems.push({ icon: "smartphone", label: "机型", value: detail.deviceTitle });
-      if (detail.readNum) kvItems.push({ icon: "eye", label: "阅读", value: String(detail.readNum) });
+      if (detail.readNum) statItems.push({ icon: "trending-up", label: "阅读", value: String(detail.readNum) });
+      if (detail.deviceTitle) statItems.push({ icon: "cpu", label: "机型", value: detail.deviceTitle });
 
       article = h("Scroll", { key: "article-scroll", fillWidth: true, fillHeight: true },
-        h("Column", { fillWidth: true, padding: [20, 24], gap: 14 },
-          h("Row", { gap: 8, alignItems: "center", wrap: true },
-            detail.isArticle ? $ui.badge("长文", "accent") : null,
-            $ui.badge(auth.loggedIn ? (auth.username ? "已登录 · " + auth.username : "已登录（" + auth.sourceLabel + "）") : auth.badge, auth.badgeTone)
+        h("Column", { fillWidth: true, padding: [20, 26, 28, 26], gap: 14 },
+          h("Row", { fillWidth: true, gap: 8, alignItems: "center", wrap: true },
+            detail.isArticle ? $ui.badge("长文", "accent") : (detail.picArr.length ? $ui.badge(detail.picArr.length + "图", "neutral") : null),
+            h("Text", { fontSize: 12, textColor: "textMuted", grow: 1, minWidth: 0, wrap: true }, byline),
+            h("Row", { gap: 6, alignItems: "center", noShrink: true },
+              h("Button", { key: "reload", variant: "ghost", icon: "refresh-cw", onClick: () => openPost(detail.id, false) }, detailLoading ? "加载中…" : "刷新"),
+              h("Button", { key: "orig", variant: "soft", icon: "external-link", onClick: () => $metrix.openUrl && $metrix.openUrl("https://www.coolapk.com/feed/" + detail.id) }, "原帖")
+            )
           ),
-          h("Text", { fontSize: 22, fontWeight: 600, textColor: "text", wrap: true }, detail.title),
-          $ui.keyValue(kvItems, { layout: "grid", columns: 3, density: "compact", bordered: true }),
-          h("Row", { gap: 8, wrap: true },
-            h("Button", { key: "orig", variant: "soft", icon: "external-link", onClick: () => $metrix.openUrl && $metrix.openUrl("https://www.coolapk.com/feed/" + detail.id) }, "打开原帖"),
-            h("Button", { key: "reload", variant: "soft", icon: "refresh-cw", onClick: () => openPost(detail.id, false) }, detailLoading ? "加载中…" : "重新加载"),
-            h("Button", {
-              key: "detail-login", variant: auth.loggedIn ? "ghost" : "soft",
-              icon: auth.loggedIn ? "user-check" : "log-in", disabled: auth.authenticating,
-              onClick: triggerLogin
-            }, auth.authenticating ? "登录中…" : (auth.loggedIn ? "重新登录" : "登录酷安")),
-            h("Button", { key: "reset-dev", variant: "ghost", icon: "shield-alert", onClick: () => { confirmDeviceReset = !confirmDeviceReset; $metrix.invalidate(); } }, "刷新匿名设备标识")
-          ),
+          h("Text", { fontSize: 21, fontWeight: 650, lineHeight: 1.35, textColor: "text", wrap: true }, detail.title),
+          $ui.keyValue(statItems, { layout: "grid", columns: Math.min(4, statItems.length), minColumnWidth: 110, density: "compact", bordered: true }),
           ...renderStatusBanners("article"),
           detailError ? $ui.staleError(detailError) : null,
+          detailError && !auth.loggedIn ? h("Row", { gap: 8, wrap: true },
+            h("Button", {
+              key: "detail-login", variant: "soft", icon: "kubai:log-in", disabled: auth.authenticating,
+              onClick: triggerLogin
+            }, auth.authenticating ? "登录中…" : "登录酷安"),
+            h("Button", { key: "reset-dev", variant: "ghost", icon: "kubai:shield-alert", onClick: () => { confirmDeviceReset = !confirmDeviceReset; $metrix.invalidate(); } }, "刷新匿名设备标识")
+          ) : null,
           $ui.divider(),
           detailLoading ? $ui.skeleton({ variant: "lines", count: 4 }) : null,
           ...renderArticleBody(detail, "detail", false),
           $ui.divider(),
-          h("Text", { fontSize: 15, fontWeight: 600, textColor: "text" }, "回复（" + replies.length + "）"),
+          h("Row", { fillWidth: true, alignItems: "center", gap: 8 },
+            h("Text", { fontSize: 15, fontWeight: 600, textColor: "text" }, "回复"),
+            $ui.badge(String(replies.length), "neutral")
+          ),
           detailLoading && !replies.length
             ? $ui.skeleton({ variant: "list", count: 3 })
             : replies.length
               ? $ui.cardGrid(replyCards(), { key: "detail-replies", columns: 1, gap: "sm", variant: "card" })
               : $ui.emptyState({
-                  icon: "message-square", title: "暂无回复", compact: true,
-                  description: detailError ? "当前详情或回复受酷安风控限制，可点击「登录酷安」或在设置填入 Cookie 后重试" : "这篇帖子暂时还没有评论"
+                  icon: "info", title: "暂无回复", compact: true,
+                  description: detailError ? "当前详情或回复受酷安风控限制，可点击左侧「登录酷安」或在设置填入 Cookie 后重试" : "这篇帖子暂时还没有评论"
                 })
         )
       );
@@ -897,7 +921,7 @@ export default {
     return {
       tray: {
         title: feeds.length ? "酷安 · " + MODES[mode].label : "酷安",
-        icon: "lucide:newspaper",
+        icon: "kubai:newspaper",
         tooltip: detail ? detail.title : "酷安阅读器"
       },
       panel: panel,
@@ -905,5 +929,5 @@ export default {
     };
   }
 };
-  ]]></script>
+]]></script>
 </bar>
