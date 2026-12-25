@@ -1,8 +1,28 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798112744088,
+  "updated_at": 1798195963768,
   "widgets": [
+    {
+      "id": "weather-pastel-cards",
+      "kind": "bar",
+      "name": "晴彩天气",
+      "version": "1.1.0",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "cloud-sun",
+      "description": "浅色圆角色块与底层水印图标风格的菜单栏天气组件：含紧凑面板（暖色主卡、2×2 柔彩指标块、晴空蓝/草木绿亮点卡、逐时/5日切换）与横向宽屏 Detail 仪表盘（24小时多指标趋势曲线、4列横向指标条与7日预报），基于 Open-Meteo 实时数据。",
+      "permissions": [
+        "network",
+        "storage"
+      ],
+      "file": "widget.bar",
+      "sha256": "bea5ecb395d5f8d174b2e55f21bed22e305084b88e054c39d9d5c05a05bdfab8",
+      "created_at": 1798195963768,
+      "updated_at": 1798195963768,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
     {
       "id": "coolapk-reader",
       "kind": "bar",
