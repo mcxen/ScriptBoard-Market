@@ -2,7 +2,7 @@
   "id": "fx-rates",
   "kind": "js",
   "name": "实时汇率看板",
-  "version": "1.2.0",
+  "version": "2.0.1",
   "author": "ScriptBoard 官方",
   "category": "finance",
   "icon": "circle-dollar-sign",
@@ -11,7 +11,7 @@
     "network"
   ],
   "file": "widget.js",
-  "sha256": "2bceaa99adcbf55fe59d52942be5a327ee906c876b2019966226c7ed91d15db9",
+  "sha256": "0bf156ce5a4053b6cf7e1e8fc38f1afcff0dcf24da678c3439638ee9ed12ef78",
   "created_at": 1796293445350,
-  "updated_at": 1796293445350
+  "updated_at": 1798379203382
 }

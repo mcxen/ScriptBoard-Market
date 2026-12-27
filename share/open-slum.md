@@ -20,6 +20,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/open-slum/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/open-slum/preview-dark.png" width="310" alt="Preview">
 
-mcxen · v1.0.0 · [查看组件源码](../widgets/open-slum/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/open-slum/en.html)
+mcxen · v1.1.0 · [查看组件源码](../widgets/open-slum/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/open-slum/en.html)
 
 </details>

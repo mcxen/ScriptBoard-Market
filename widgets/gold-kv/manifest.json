@@ -2,7 +2,7 @@
   "id": "gold-kv",
   "kind": "js",
   "name": "黄金实时看板",
-  "version": "1.2.0",
+  "version": "2.1.1",
   "author": "ScriptBoard 官方",
   "category": "finance",
   "icon": "coins",
@@ -11,7 +11,7 @@
     "network"
   ],
   "file": "widget.js",
-  "sha256": "92959b191307ed3967f47288532e4c11c59bebf2be7793dc4ee89b970cbdce66",
+  "sha256": "01d62718df1a5fa6af58a8eb58e63dee184c9b3e5ac2ecd2fe9df0c3c16e90c3",
   "created_at": 1796293440900,
-  "updated_at": 1796293440900
+  "updated_at": 1798379203384
 }

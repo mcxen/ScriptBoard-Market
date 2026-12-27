@@ -1,8 +1,133 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798195963768,
+  "updated_at": 1798379203387,
   "widgets": [
+    {
+      "id": "world-clock-map",
+      "kind": "bar",
+      "name": "世界时钟 · 地图版",
+      "version": "1.2.1",
+      "author": "ScriptBoard 官方",
+      "category": "life",
+      "icon": "globe",
+      "description": "极简毛玻璃多级交互世界时钟：点击任意城市进入二级世界地图页（Natural Earth 1:110m 点阵/轮廓双风格、实时昼夜晨昏线与坐标定位），支持返回与 Esc 回退。",
+      "permissions": [],
+      "file": "widget.bar",
+      "sha256": "49f90ccb0243787dba3e125c5e264421ba56e6c9c8b7e657ca0b53cca4359c8a",
+      "created_at": 1796296180396,
+      "updated_at": 1798379203387
+    },
+    {
+      "id": "open-slum",
+      "kind": "bar",
+      "name": "Open SLUM 监控",
+      "version": "1.1.0",
+      "author": "mcxen",
+      "category": "network",
+      "icon": "activity",
+      "description": "查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。",
+      "permissions": [
+        "network",
+        "notifications"
+      ],
+      "file": "widget.bar",
+      "sha256": "20c35e54317b997df18081557ccc916995deeb217aafe318fd630229ea17bc95",
+      "created_at": 1797472555606,
+      "updated_at": 1798379203386,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "id": "anime-airing",
+      "kind": "bar",
+      "name": "放送日历 · Anime Airing",
+      "version": "1.1.1",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "tv",
+      "description": "AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（含封面、标题、集数、评分、更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "dc80ad76969d9b2686c97172c5de1c1ffca18f957dbc4ec720e3e2532c2d00bb",
+      "created_at": 1796711793472,
+      "updated_at": 1798379203385,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "id": "gold-kv",
+      "kind": "js",
+      "name": "黄金实时看板",
+      "version": "2.1.1",
+      "author": "ScriptBoard 官方",
+      "category": "finance",
+      "icon": "coins",
+      "description": "京东金融积存金与六大品牌足金实时行情，支持首页卡片与菜单栏双面视图。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "01d62718df1a5fa6af58a8eb58e63dee184c9b3e5ac2ecd2fe9df0c3c16e90c3",
+      "created_at": 1796293440900,
+      "updated_at": 1798379203384
+    },
+    {
+      "id": "aqi-neon",
+      "kind": "js",
+      "name": "空气质量霓虹条",
+      "version": "1.1.1",
+      "author": "ScriptBoard 官方",
+      "category": "life",
+      "icon": "wind",
+      "description": "用分级霓虹/分段进度条直观展示所选城市的 US AQI、PM2.5 与 PM10 等级。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "2b54d64e156b2398e7e68d13e90fe4a82b7ef4a36d43ab8122c044404ad510bc",
+      "created_at": 1796293455747,
+      "updated_at": 1798379203383
+    },
+    {
+      "id": "fx-rates",
+      "kind": "js",
+      "name": "实时汇率看板",
+      "version": "2.0.1",
+      "author": "ScriptBoard 官方",
+      "category": "finance",
+      "icon": "circle-dollar-sign",
+      "description": "10 种常见货币与人民币双向实时汇率，支持分时/7天/30天/90天面积曲线与菜单栏速览。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "0bf156ce5a4053b6cf7e1e8fc38f1afcff0dcf24da678c3439638ee9ed12ef78",
+      "created_at": 1796293445350,
+      "updated_at": 1798379203382
+    },
+    {
+      "id": "coolapk-reader",
+      "kind": "bar",
+      "name": "酷安阅读器",
+      "version": "1.1.3",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "newspaper",
+      "description": "酷安 MenuBar 阅读器：面板看热门/快讯/数码帖子并刷新，面板内直接读文章，点开进 Detail 大页读完整正文、图片网格与回复。支持 WebView 登录获取 Cookie 带登录态，也可手动填 Cookie；游客可读公开内容。",
+      "permissions": [
+        "network",
+        "storage"
+      ],
+      "file": "widget.bar",
+      "sha256": "4dacbd0fc8b67bad496d7008abfe46f5c0dcad7171996dfb43c45bd5ace8e173",
+      "created_at": 1798112521946,
+      "updated_at": 1798379203381,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
     {
       "id": "weather-pastel-cards",
       "kind": "bar",
@@ -22,24 +147,6 @@
       "updated_at": 1798195963768,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
-    },
-    {
-      "id": "coolapk-reader",
-      "kind": "bar",
-      "name": "酷安阅读器",
-      "version": "1.1.2",
-      "author": "mcxen",
-      "category": "life",
-      "icon": "newspaper",
-      "description": "酷安 MenuBar 阅读器：面板看热门/快讯/数码帖子并刷新，面板内直接读文章，点开进 Detail 大页读完整正文、图片网格与回复。支持 WebView 登录获取 Cookie 带登录态，也可手动填 Cookie；游客可读公开内容。",
-      "permissions": [
-        "network",
-        "storage"
-      ],
-      "file": "widget.bar",
-      "sha256": "e41d7005d68531a74c61e49dc62c12df071a010bf02e4b674cb466bb4dd43b4f",
-      "created_at": 1798112521946,
-      "updated_at": 1798171797762
     },
     {
       "id": "makeup-mirror",
@@ -62,26 +169,6 @@
       "platforms": [
         "macos"
       ]
-    },
-    {
-      "id": "open-slum",
-      "kind": "bar",
-      "name": "Open SLUM 监控",
-      "version": "1.0.0",
-      "author": "mcxen",
-      "category": "network",
-      "icon": "activity",
-      "description": "查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。",
-      "permissions": [
-        "network",
-        "notifications"
-      ],
-      "file": "widget.bar",
-      "sha256": "80640f71f931a04bd5afff09a11f2c7da931b20a4f8d6b017fe66256971f332f",
-      "created_at": 1797472555606,
-      "updated_at": 1797472555606,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
     },
     {
       "id": "magpie-quotas",
@@ -135,25 +222,6 @@
       "sha256": "18af6cfda59d12acd46a074474beb7bf92610ae5f504e107328b82a0939cc915",
       "created_at": 1796717575220,
       "updated_at": 1796719245794,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "id": "anime-airing",
-      "kind": "bar",
-      "name": "放送日历 · Anime Airing",
-      "version": "1.1.0",
-      "author": "mcxen",
-      "category": "life",
-      "icon": "tv",
-      "description": "AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（含封面、标题、集数、评分、更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.bar",
-      "sha256": "140b4d7d0465cfdcdfc1ad2b43a35475d0b027c2c84c7a24ccaffc073c1d3b13",
-      "created_at": 1796711793472,
-      "updated_at": 1796712891022,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
@@ -230,21 +298,6 @@
       "updated_at": 1796572815452,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
-    },
-    {
-      "id": "world-clock-map",
-      "kind": "bar",
-      "name": "世界时钟 · 地图版",
-      "version": "1.2.0",
-      "author": "ScriptBoard 官方",
-      "category": "life",
-      "icon": "globe",
-      "description": "极简毛玻璃多级交互世界时钟：点击任意城市进入二级世界地图页（Natural Earth 1:110m 点阵/轮廓双风格、实时昼夜晨昏线与坐标定位），支持返回与 Esc 回退。",
-      "permissions": [],
-      "file": "widget.bar",
-      "sha256": "152dab9124b13ebe9ea2529db370b5ca9196aa88e23f5d8ed7d154718cc6e425",
-      "created_at": 1796296180396,
-      "updated_at": 1796297650856
     },
     {
       "id": "edge-health-glass",
@@ -346,23 +399,6 @@
       "updated_at": 1796293458757
     },
     {
-      "id": "aqi-neon",
-      "kind": "js",
-      "name": "空气质量霓虹条",
-      "version": "1.0.0",
-      "author": "ScriptBoard 官方",
-      "category": "life",
-      "icon": "wind",
-      "description": "用分级霓虹/分段进度条直观展示所选城市的 US AQI、PM2.5 与 PM10 等级。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "b2b06c747f4e0ebeeb556e54683501fade18c713ef72c8ef9537eb86b9115af1",
-      "created_at": 1796293455747,
-      "updated_at": 1796293455747
-    },
-    {
       "id": "ip-dashboard",
       "kind": "js",
       "name": "IP 与网络看板",
@@ -395,40 +431,6 @@
       "sha256": "3628005b1dea6bef99fae799b93556a9fb5b4986f6864506e2e919fa8fe58653",
       "created_at": 1796293449611,
       "updated_at": 1796293449611
-    },
-    {
-      "id": "fx-rates",
-      "kind": "js",
-      "name": "实时汇率看板",
-      "version": "1.2.0",
-      "author": "ScriptBoard 官方",
-      "category": "finance",
-      "icon": "circle-dollar-sign",
-      "description": "10 种常见货币与人民币双向实时汇率，支持分时/7天/30天/90天面积曲线与菜单栏速览。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "2bceaa99adcbf55fe59d52942be5a327ee906c876b2019966226c7ed91d15db9",
-      "created_at": 1796293445350,
-      "updated_at": 1796293445350
-    },
-    {
-      "id": "gold-kv",
-      "kind": "js",
-      "name": "黄金实时看板",
-      "version": "1.2.0",
-      "author": "ScriptBoard 官方",
-      "category": "finance",
-      "icon": "coins",
-      "description": "京东金融积存金与六大品牌足金实时行情，支持首页卡片与菜单栏双面视图。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "92959b191307ed3967f47288532e4c11c59bebf2be7793dc4ee89b970cbdce66",
-      "created_at": 1796293440900,
-      "updated_at": 1796293440900
     }
   ]
 }

@@ -1,9 +1,18 @@
 // 实时汇率看板：支持 10 种常见货币与人民币（CNY）双向实时汇率、分时/7天/30天/90天面积曲线、
 // 参考基线、统计指标、卡片快捷切币按钮及菜单栏（Menubar）多币种速览。
 // 数据源：Yahoo Finance 实时分时与日线（免 key，30s 轮询）+ open.er-api / Frankfurter 多级容灾回退。
-// Language: meta({lang}) and render(ctx) both get lang ("zh" or "en").
-let EN = false;
-const t = (zh, en) => (EN ? en : zh);
+// Language: meta(ctx) and render(ctx) both receive ctx.lang and ctx.t(zh, en)
+// from the host. Resolve t per invocation so no module-level language state
+// is shared across realms / concurrent renders.
+function tOf(ctx) {
+  if (ctx && typeof ctx.t === "function") return ctx.t;
+  const lang = ctx && ctx.lang;
+  return function fallbackT(zh, en) {
+    const z = zh == null ? "" : String(zh);
+    const e = en == null ? "" : String(en);
+    return /^zh/i.test(String(lang || "zh")) ? z : e || z;
+  };
+}
 
 const CURRENCIES = [
   { code: "USD", zh: "美元", en: "US Dollar", unit: 1 },
@@ -30,14 +39,14 @@ function currencyMeta(code) {
 }
 
 export function meta(a) {
-  EN = !!a && a.lang === "en";
+  const t = tOf(a);
   return {
     name: t("实时汇率", "Live FX"),
     description: t(
       "CNY 与常见货币实时汇率、分时/历史曲线与菜单栏多币种速览",
       "Real-time CNY exchange rates, intraday & historical curves, and menu bar tracker"
     ),
-    version: "2.0.0",
+    version: "2.0.1",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "dollar-sign",
@@ -193,7 +202,7 @@ function parseBasketCNY(src) {
   return Object.keys(out).length > 0 ? out : null;
 }
 
-function sampleUSD() {
+function sampleUSD(t) {
   const values = [];
   const labels = [];
   for (let i = 0; i < 30; i++) {
@@ -218,35 +227,33 @@ function decimalsFor(v) {
   return 5;
 }
 
-function fmtRate(v) {
-  return v.toFixed(decimalsFor(v));
-}
-
-function fmtTrayRate(v) {
-  if (v >= 100) return v.toFixed(1);
-  if (v >= 10) return v.toFixed(2);
-  if (v >= 0.1) return v.toFixed(3);
-  return v.toFixed(4);
-}
-
 function signed(n, digits) {
   const s = n.toFixed(digits);
   return n >= 0 ? "+" + s : s;
 }
 
 export function render(ctx) {
-  EN = ctx.lang === "en";
+  const t = tOf(ctx);
+  const fmt = (ctx && ctx.format) || {};
   const base = BASES.includes(ctx.vars && ctx.vars.base) ? ctx.vars.base : "USD";
   const cm = currencyMeta(base);
   const range = (ctx.view && ctx.view.range) != null ? ctx.view.range : 1;
   const dir = (ctx.view && ctx.view.dir) || 0; // 0: FX -> CNY, 1: CNY -> FX
   const tz = ctx.tzOffset || 0;
 
+  // Host number formatter (grouping disabled for compact FX quotes); fall
+  // back to the local toFixed implementation outside the host sandbox.
+  const fmtRate = (v) =>
+    fmt.number ? fmt.number(v, { decimals: decimalsFor(v), grouping: false }) : v.toFixed(decimalsFor(v));
+  const fmtTrayRate = (v) => {
+    const d = v >= 100 ? 1 : v >= 10 ? 2 : v >= 0.1 ? 3 : 4;
+    return fmt.number ? fmt.number(v, { decimals: d, grouping: false }) : v.toFixed(d);
+  };
+
   const intra = parseYahooChart(ctx.sources && ctx.sources.intraday, true, tz);
   const daily =
     parseYahooChart(ctx.sources && ctx.sources.daily, false, tz) ||
-    parseFrankfurterSeries(ctx.sources && ctx.sources.daily) ||
-    parseFrankfurterSeries(ctx.sources && ctx.sources.fx);
+    parseFrankfurterSeries(ctx.sources && ctx.sources.daily);
   const spotFallback = parseSpotFallback(ctx.sources && ctx.sources.intraday);
   const basket = parseBasketCNY(ctx.sources && ctx.sources.basket);
 
@@ -308,7 +315,7 @@ export function render(ctx) {
     const errSrc = (ctx.sources && (ctx.sources.intraday || ctx.sources.daily)) || {};
     const why = errSrc.error ? String(errSrc.error) : t("无数据", "no data");
     if (base === "USD") {
-      const s = sampleUSD();
+      const s = sampleUSD(t);
       spotCNY = s.spot;
       prevCNY = s.prevClose;
       dayHighCNY = s.dayHigh;
@@ -380,7 +387,13 @@ export function render(ctx) {
     convHint = "100 CNY = " + (spot * 100).toFixed(2) + " " + base;
   }
 
-  const timeTag = marketTime > 0 ? " · " + fmtHM(marketTime, tz) : "";
+  const timeTag =
+    marketTime > 0
+      ? " · " +
+        (fmt.time
+          ? fmt.time(marketTime * 1000, { offset: tz, seconds: false })
+          : fmtHM(marketTime, tz))
+      : "";
   const sub =
     t(cm.zh, cm.en) +
     " · " +

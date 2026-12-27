@@ -3,9 +3,17 @@
 // - 金投网（api.jijinhao.com）6 大品牌实时门市足金价（周大福/周生生/老凤祥/金至尊/老庙/周六福）
 // - 周大福官方（api2.ctfmall.com）足金饰品、投资金条、工艺金条与换购/回收价
 // 支持首页卡片与菜单栏（Menubar）双能力。
-// Language: meta({lang}) and render(ctx) both get lang ("zh" or "en").
-let EN = false;
-const t = (zh, en) => (EN ? en : zh);
+// Language: meta(ctx) and render(ctx) receive ctx.lang and ctx.t(zh, en).
+// Resolve t per invocation; no module-level language state.
+function tOf(ctx) {
+  if (ctx && typeof ctx.t === "function") return ctx.t;
+  const lang = ctx && ctx.lang;
+  return function fallbackT(zh, en) {
+    const z = zh == null ? "" : String(zh);
+    const e = en == null ? "" : String(en);
+    return /^zh/i.test(String(lang || "zh")) ? z : e || z;
+  };
+}
 
 const JIJINHAO_BRANDS = [
   { code: "JO_42660", zh: "周大福", en: "Chow Tai Fook" },
@@ -17,7 +25,7 @@ const JIJINHAO_BRANDS = [
 ];
 
 export function meta(a) {
-  EN = !!a && a.lang === "en";
+  const t = tOf(a);
   const codes = JIJINHAO_BRANDS.map((b) => b.code).join(",");
   return {
     name: t("门市金价", "Store gold"),
@@ -25,7 +33,7 @@ export function meta(a) {
       "京东金融秒级实时金价、周大福官方牌价与金投网品牌门市金价",
       "JD Finance live gold, Chow Tai Fook official prices & brand store quotes"
     ),
-    version: "2.1.0",
+    version: "2.1.1",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "coins",
@@ -94,7 +102,7 @@ function parseJD(src) {
   };
 }
 
-function parseJijinhao(src) {
+function parseJijinhao(src, t) {
   if (!src || src.error) return [];
   const out = [];
   for (let i = 0; i < JIJINHAO_BRANDS.length; i++) {
@@ -131,31 +139,9 @@ function parseCTF(src) {
   };
 }
 
-function parseLegacyGold(src) {
-  if (!src || src.error) return { rows: [], spot: 0, date: "" };
-  const list = src.stores || [];
-  const rows = [];
-  for (let i = 0; i < list.length; i++) {
-    const it = list[i];
-    if (!it) continue;
-    const v = num(it.price);
-    const name = String(it.brand || it.bank || it.type || "");
-    if (v > 0 && name) rows.push({ name: name, v: v, chg: 0, time: 0 });
-  }
-  let spot = 0;
-  const metals = src.metals || [];
-  for (let i = 0; i < metals.length; i++) {
-    const m = metals[i];
-    if (m && (m.name === "今日金价" || m.name === "黄金价格")) {
-      spot = num(m.sell_price || m.today_price);
-      break;
-    }
-  }
-  return { rows: rows, spot: spot, date: String(src.date || "") };
-}
-
 export function render(ctx) {
-  EN = ctx.lang === "en";
+  const t = tOf(ctx);
+  const fmt = (ctx && ctx.format) || {};
   const tz = ctx.tzOffset || 0;
   const title = t("门市金价看板 · 元/克", "Store gold board · CNY/g");
 
@@ -163,16 +149,11 @@ export function render(ctx) {
   const jdms = parseJD(ctx.sources && ctx.sources.jdms);
   const liveJD = jd || jdms;
   const ctf = parseCTF(ctx.sources && ctx.sources.ctf);
-  let storeRows = parseJijinhao(ctx.sources && ctx.sources.stores);
+  let storeRows = parseJijinhao(ctx.sources && ctx.sources.stores, t);
 
   // If jijinhao failed but CTF official succeeded, still show CTF store price.
   if (storeRows.length === 0 && ctf && ctf.jewelry > 0) {
     storeRows = [{ name: t("周大福（官方）", "Chow Tai Fook"), v: ctf.jewelry, chg: 0, time: 0 }];
-  }
-  // Legacy mock compatibility (ctx.sources.gold).
-  const legacy = parseLegacyGold(ctx.sources && ctx.sources.gold);
-  if (storeRows.length === 0 && legacy.rows.length > 0) {
-    storeRows = legacy.rows;
   }
 
   if (!liveJD && !ctf && storeRows.length === 0) {
@@ -202,7 +183,10 @@ export function render(ctx) {
   }
 
   const kind = (ctx.view && ctx.view.kind) || 0;
-  const spot = liveJD ? liveJD.price : legacy.spot;
+  // Spot reference used for store-row diff badges; without a live JD quote
+  // there is no independent spot, so diff badges are omitted (previously the
+  // never-declared ctx.sources.gold legacy mock always yielded 0 here).
+  const spot = liveJD ? liveJD.price : 0;
   const kv = [];
   let kindName = t("金店", "Stores");
 
@@ -326,12 +310,13 @@ export function render(ctx) {
 
   const lines = [];
   if (liveJD && liveJD.time > 0) {
-    lines.push(t("京东实时 · ", "JD live · ") + fmtHMS(liveJD.time, tz));
+    const hms = fmt.time
+      ? fmt.time(liveJD.time, { offset: tz, seconds: true })
+      : fmtHMS(liveJD.time, tz);
+    lines.push(t("京东实时 · ", "JD live · ") + hms);
   }
   if (ctf && ctf.updated) {
     lines.push(t("周大福官方 · ", "CTF official · ") + ctf.updated);
-  } else if (legacy.date) {
-    lines.push(legacy.date + " · " + kindName);
   }
 
   const stats = [];
@@ -354,14 +339,20 @@ export function render(ctx) {
   }
 
   const bigNum = liveJD ? liveJD.price : storeRows.length > 0 ? storeRows[0].v : ctf.jewelry;
-  const bigStr = bigNum.toFixed(2);
+  const bigStr = fmt.number
+    ? fmt.number(bigNum, { decimals: 2, grouping: false })
+    : bigNum.toFixed(2);
   const subStr = liveJD
     ? t("京东金融实时", "JD Finance live") +
       (liveJD.rate ? " · " + liveJD.rate : "") +
       (liveJD.amt ? " (" + liveJD.amt + ")" : "")
     : (storeRows.length > 0 ? storeRows[0].name : t("周大福官方", "CTF Official")) + " · " + kindName;
 
-  const trayVal = liveJD ? liveJD.price.toFixed(2) : spot > 0 ? spot.toFixed(0) : bigNum.toFixed(0);
+  const trayVal = liveJD
+    ? (fmt.number ? fmt.number(liveJD.price, { decimals: 2, grouping: false }) : liveJD.price.toFixed(2))
+    : spot > 0
+      ? (fmt.number ? fmt.number(spot, { decimals: 0, grouping: false }) : spot.toFixed(0))
+      : (fmt.number ? fmt.number(bigNum, { decimals: 0, grouping: false }) : bigNum.toFixed(0));
   const menu = [];
   if (jd) {
     menu.push({ label: t("京东浙商  ¥", "JD Zheshang  ¥") + jd.price.toFixed(2) + (jd.rate ? "  " + jd.rate : "") });

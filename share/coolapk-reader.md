@@ -16,8 +16,8 @@
 <details>
 <summary>预览与来源 · Preview and source</summary>
 
+<img src="https://b.xpai.uk/ScriptBoard-Market/w/coolapk-reader/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/coolapk-reader/preview-dark.png" width="310" alt="Preview">
 
-
-mcxen · v1.1.2 · [查看组件源码](../widgets/coolapk-reader/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/coolapk-reader/en.html)
+mcxen · v1.1.3 · [查看组件源码](../widgets/coolapk-reader/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/coolapk-reader/en.html)
 
 </details>

@@ -1,8 +1,16 @@
 // 空气质量霓虹条：复制自空气质量，改用独立霓虹/分段进度条直出 US AQI、PM2.5、PM10，
 // 并按空气质量等级自动切换绿 / 黄 / 橙 / 红霓虹色，无多余图表与详情控件。
-// Language: meta({lang}) and render(ctx) both get lang ("zh" or "en").
-let EN = false;
-const t = (zh, en) => (EN ? en : zh);
+// Language: meta(ctx) and render(ctx) receive ctx.lang and ctx.t(zh, en).
+// Resolve t per invocation; no module-level language state.
+function tOf(ctx) {
+  if (ctx && typeof ctx.t === "function") return ctx.t;
+  const lang = ctx && ctx.lang;
+  return function fallbackT(zh, en) {
+    const z = zh == null ? "" : String(zh);
+    const e = en == null ? "" : String(en);
+    return /^zh/i.test(String(lang || "zh")) ? z : e || z;
+  };
+}
 
 const CITIES = [
   { value: "latitude=31.23&longitude=121.47", zh: "上海", en: "Shanghai" },
@@ -14,14 +22,26 @@ const CITIES = [
 ];
 
 export function meta(a) {
-  EN = !!a && a.lang === "en";
+  const t = tOf(a);
   return {
     name: t("空气质量", "Air quality"),
     description: t("用进度条展示所选城市的 US AQI、PM2.5 与 PM10 等级", "Progress bars for US AQI, PM2.5 and PM10"),
-    version: "1.1.0",
+    version: "1.1.1",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "wind",
+    // ctx.view values are numeric (engine.View is map[string]float64), so the
+    // style dim uses numeric option values: 0 = neon (default), 1 = segmented.
+    dims: [
+      {
+        key: "style",
+        label: t("进度条样式", "Bar style"),
+        options: [
+          { value: 0, label: t("霓虹", "Neon") },
+          { value: 1, label: t("分段", "Segmented") },
+        ],
+      },
+    ],
     vars: [
       {
         key: "city",
@@ -41,7 +61,7 @@ function num(x) {
   return n === n ? n : 0;
 }
 
-function levelInfo(aqi) {
+function levelInfo(aqi, t) {
   if (aqi <= 50) return { label: t("优", "Good"), color: "#00F5D4", to: "#22C55E" };
   if (aqi <= 100) return { label: t("良", "Moderate"), color: "#38BDF8", to: "#00F5D4" };
   if (aqi <= 150) return { label: t("轻度污染", "Sensitive"), color: "#F59E0B", to: "#FB923C" };
@@ -56,7 +76,8 @@ function pmColor(v, good, warn) {
 }
 
 export function render(ctx) {
-  EN = ctx.lang === "en";
+  const t = tOf(ctx);
+  const fmt = (ctx && ctx.format) || {};
   const city = CITIES.find((c) => c.value === (ctx.vars && ctx.vars.city)) || CITIES[0];
   const place = t(city.zh, city.en);
   const title = t(place + "空气 · 霓虹指标", place + " air · neon");
@@ -87,10 +108,12 @@ export function render(ctx) {
     };
   }
 
-  const lv = levelInfo(aqi);
+  const lv = levelInfo(aqi, t);
   const c25 = pmColor(pm25, 35, 75);
   const c10 = pmColor(pm10, 50, 150);
-  const style = (ctx.view && ctx.view.style) === 1 ? "segmented" : "neon";
+  // Numeric dim value: 1 = segmented, anything else (incl. unset) = neon.
+  const style = (ctx.view && Number(ctx.view.style) === 1) ? "segmented" : "neon";
+  const aqiText = fmt.number ? fmt.number(Math.round(aqi), 0) : String(Math.round(aqi));
   const items = [];
   if (aqi > 0) {
     items.push({ name: "US AQI", value: Math.round(aqi), max: 300, unit: "", color: lv.color, to: lv.to });
@@ -105,7 +128,7 @@ export function render(ctx) {
   return {
     title: title,
     icon: "wind",
-    big: aqi > 0 ? "AQI " + Math.round(aqi) : pm25.toFixed(1),
+    big: aqi > 0 ? "AQI " + aqiText : pm25.toFixed(1),
     sub: place + " · " + lv.label,
     lines: cur.time ? [String(cur.time).replace("T", " ")] : [],
     progressBar: {

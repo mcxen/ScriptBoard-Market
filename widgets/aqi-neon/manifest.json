@@ -2,7 +2,7 @@
   "id": "aqi-neon",
   "kind": "js",
   "name": "空气质量霓虹条",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "author": "ScriptBoard 官方",
   "category": "life",
   "icon": "wind",
@@ -11,7 +11,7 @@
     "network"
   ],
   "file": "widget.js",
-  "sha256": "b2b06c747f4e0ebeeb556e54683501fade18c713ef72c8ef9537eb86b9115af1",
+  "sha256": "2b54d64e156b2398e7e68d13e90fe4a82b7ef4a36d43ab8122c044404ad510bc",
   "created_at": 1796293455747,
-  "updated_at": 1796293455747
+  "updated_at": 1798379203383
 }

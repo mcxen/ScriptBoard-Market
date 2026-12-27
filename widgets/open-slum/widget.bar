@@ -1,10 +1,11 @@
-<bar protocol-version="0" version="1.0.0" id="open-slum"
+<bar protocol-version="0" version="1.1.0" id="open-slum"
      title="Open SLUM 监控" category="network" icon="activity"
      description="查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。"
      homepage="https://open-slum.org/" refresh="10m" material="glass">
   <permissions>
     <network origin="https://open-slum.org" />
     <notifications />
+    <storage />
   </permissions>
   <inputs>
     <input name="groups" type="string" label="关注分组 / Groups" default=""
@@ -19,7 +20,9 @@
   </inputs>
   <script><![CDATA[
     const HOME = "https://open-slum.org/";
-    const CACHE = "slum-v1";
+    const CACHE = "slum-v1";                       // v1.0.0 raw JSON cache key
+    const RES_STORAGE_KEY = "sb_resource_v1";      // $metrix.resource namespace
+    const RES_KEY = RES_STORAGE_KEY + ":slum";     // full persisted key
     const nav = $ui.createNav("overview");
     const states = {
       UP: ["已验证", "Verified", "success"],
@@ -30,14 +33,25 @@
       COLLECTING: ["采集中", "Collecting", "textFaint"],
       UNKNOWN: ["未知", "Unknown", "textFaint"]
     };
-    let snapshot = null;
-    let loading = false;
-    let failure = "";
+    // Latest env from scheduled/render; the resource fetch wrapper needs it
+    // for notification side effects without issuing a second request.
+    let lastEnv = null;
     let alertError = false;
-    try {
-      const saved = JSON.parse($metrix.storage.get(CACHE) || "null");
-      if (saved && saved.time && Array.isArray(saved.groups) && saved.groups.length) snapshot = saved;
-    } catch (_) {}
+
+    // One-time migration of the v1.0.0 raw cache ({time,groups}) into the
+    // resource envelope ({data,updatedAt}); the legacy key is never deleted.
+    (function migrateLegacyCache() {
+      try {
+        const existing = $metrix.storage.getJSON(RES_KEY, null);
+        if (existing && existing.data) return;
+        const raw = $metrix.storage.get(CACHE, "");
+        if (!raw) return;
+        const old = JSON.parse(raw);
+        if (old && old.time && Array.isArray(old.groups) && old.groups.length) {
+          $metrix.storage.setJSON(RES_KEY, { data: old, updatedAt: old.time });
+        }
+      } catch (_) { /* corrupt legacy cache is ignored */ }
+    })();
 
     function state(value) {
       const key = value.trim().toUpperCase();
@@ -97,9 +111,9 @@
     }
 
     async function notifyChanges(previous, next, env) {
-      if (!env.inputs.alerts || !previous || stale(previous) || stale(next) || next.time <= previous.time) return;
+      if (!env || !env.inputs || !env.inputs.alerts || !previous || stale(previous) || stale(next) || next.time <= previous.time) return;
       const changes = [];
-      const en = env.lang === "en";
+      const en = !/^zh/i.test($metrix.lang || env.lang || "zh");
       for (const group of selected(next, env.inputs)) {
         const old = previous.groups.find(entry => entry.id === group.id);
         if (!old) continue;
@@ -123,31 +137,58 @@
       }
     }
 
-    async function refresh(env) {
-      if (loading || env.offline) return;
-      loading = true;
-      $metrix.invalidate();
-      try {
-        const response = await fetch(HOME, { headers: {
-          Accept: "text/html",
-          "User-Agent": "Mozilla/5.0 (compatible; ScriptBoard/1.0; +https://github.com/mcxen/ScriptBoard)"
-        } });
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        const next = parsePage(await response.text());
-        const previous = snapshot;
-        if (previous && next.time < previous.time) throw new Error("SLUM timestamp");
-        snapshot = next;
-        failure = "";
-        if (!previous || next.time !== previous.time) {
-          try { $metrix.storage.set(CACHE, JSON.stringify(next)); } catch (_) {}
-          await notifyChanges(previous, next, env);
-        }
-      } catch (error) {
-        failure = String(error.message || error).slice(0, 100);
-      } finally {
-        loading = false;
-        $metrix.invalidate();
+    // Resource fetch: HTML text -> parsed structured snapshot. The parsed
+    // object (not raw HTML) is persisted by $metrix.resource so restores never
+    // re-parse. Notification side effects live here so an in-flight deduped
+    // request triggers them exactly once.
+    async function fetchSlum() {
+      const response = await fetch(HOME, { headers: {
+        Accept: "text/html",
+        "User-Agent": "Mozilla/5.0 (compatible; ScriptBoard/1.0; +https://github.com/mcxen/ScriptBoard)"
+      } });
+      if (!response.ok) {
+        const error = new Error("HTTP " + response.status);
+        error.status = response.status;
+        throw error;
       }
+      const html = await response.text();
+      const next = parsePage(html);
+      const previous = resource ? resource.data : null;
+      if (previous && next.time < previous.time) throw new Error("SLUM timestamp");
+      // Keep the v1.0.0 raw key warm for downgrade/rollback compatibility.
+      try { $metrix.storage.set(CACHE, JSON.stringify(next)); } catch (_) {}
+      if (previous && next.time !== previous.time && lastEnv) {
+        await notifyChanges(previous, next, lastEnv);
+      }
+      return next;
+    }
+
+    // SWR controller: same-key singleton, in-flight de-dupe, stale data kept
+    // on error (error exposed on controller), JSON persistence via storage.
+    // Lazily created so static fabric checks that evaluate the module without
+    // the full bar $metrix do not touch $metrix.resource at import time.
+    let resource = null;
+    function getResource() {
+      if (!resource) {
+        resource = $metrix.resource("slum", {
+          fetch: fetchSlum,
+          ttl: 10 * 60000,
+          minInterval: 0,
+          storageKey: RES_STORAGE_KEY
+        });
+      }
+      return resource;
+    }
+
+    async function refresh(env, force) {
+      if (env) lastEnv = env;
+      if (env && env.offline) return;
+      const ctrl = getResource();
+      try {
+        if (force) await ctrl.refresh(true);
+        else await ctrl.load();
+      } catch (_) { /* resource resolves controller and stores error */ }
+      $metrix.invalidate();
     }
 
     function text(value, size, color, props) {
@@ -163,15 +204,24 @@
 
     function timestamp(time) {
       const date = new Date(time);
-      const pad = value => String(value).padStart(2, "0");
+      const pad = value => ($metrix.format && typeof $metrix.format.pad2 === "function")
+        ? $metrix.format.pad2(value)
+        : String(value).padStart(2, "0");
       return pad(date.getMonth() + 1) + "/" + pad(date.getDate()) + "  " + pad(date.getHours()) + ":" + pad(date.getMinutes());
     }
 
     export default {
-      scheduled: refresh,
+      scheduled(env) { return refresh(env, false); },
       render(env) {
-        const en = env.lang === "en";
-        const tr = (zh, english) => en ? english : zh;
+        if (env) lastEnv = env;
+        // Read live language on every render so SetLang re-translates the
+        // persistent realm without recreating the component.
+        const tr = (zh, english) => $metrix.t(zh, english);
+        const en = !/^zh/i.test($metrix.lang || (env && env.lang) || "zh");
+        const ctrl = getResource();
+        const snapshot = ctrl.data;
+        const loading = ctrl.loading;
+        const failure = ctrl.error ? String(ctrl.error.message || ctrl.error) : "";
         const groups = snapshot ? selected(snapshot, env.inputs) : [];
         const domains = groups.reduce((all, group) => all.concat(group.domains), []);
         const count = domains.filter(reachable).length;
@@ -182,7 +232,7 @@
           failure === "SLUM timestamp" ? tr("来源时间早于缓存", "Older source timestamp") :
           failure || (snapshot && stale(snapshot) ? tr("来源超过 30 分钟未更新", "Source over 30 min old") : "");
         const tray = env.inputs.tray === "issues" ? String(issues) : ratio;
-        const refreshNow = () => refresh(env);
+        const refreshNow = () => refresh(env, true);
         const warning = problem && snapshot ? $ui.staleError(tr("旧数据 · ", "Stale · ") + problem) : null;
         const note = tr("受保护表示可达，内容未经验证。", "Protected sites respond, but content is unverified.");
         const time = snapshot ? timestamp(snapshot.time) : "";
