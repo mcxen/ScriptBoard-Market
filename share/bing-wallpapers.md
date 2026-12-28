@@ -18,6 +18,6 @@
 
 
 
-ScriptBoard 官方 · v1.2.1 · [查看组件源码](../widgets/bing-wallpapers/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/bing-wallpapers/en.html)
+ScriptBoard 官方 · v1.2.2 · [查看组件源码](../widgets/bing-wallpapers/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/bing-wallpapers/en.html)
 
 </details>

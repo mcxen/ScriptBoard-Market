@@ -4,14 +4,41 @@
 // falls back to fixed UTC offsets when the host is old or the zone is unknown.
 
 // Per-render language helper (the JS sandbox keeps a fresh realm per run, but
-// resolving lang on every call keeps meta/render consistent). Only Chinese is
-// localized; every other language (en/ja/ru/...) falls back to English.
-function isZhLang(lang) {
-  return /^zh/i.test(String(lang || ""));
+// resolving lang on every call keeps meta/render consistent). zh/en/ja/ru are
+// localized; any other language falls back to English.
+function langCode(lang) {
+  const l = String(lang || "");
+  if (/^zh/i.test(l)) return "zh";
+  if (/^ja/i.test(l)) return "ja";
+  if (/^ru/i.test(l)) return "ru";
+  return "en";
 }
 function tOf(ctx) {
-  const zh = isZhLang(ctx && ctx.lang);
-  return (zhText, enText) => (zh ? zhText : enText);
+  const lang = langCode(ctx && ctx.lang);
+  return (zhText, enText, jaText, ruText) =>
+    lang === "zh" ? zhText
+    : lang === "ja" ? (jaText || enText)
+    : lang === "ru" ? (ruText || enText)
+    : enText;
+}
+
+const WD_ZH = ["日", "一", "二", "三", "四", "五", "六"];
+const WD_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WD_JA = ["日", "月", "火", "水", "木", "金", "土"];
+const WD_RU = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// Local civil date parts from an epoch ms + east-positive offset seconds.
+function localDateParts(nowMs, offSec) {
+  const d = new Date(nowMs + (offSec || 0) * 1000);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), wd: d.getUTCDay() };
+}
+
+function formatLocalDate(p, lang) {
+  if (lang === "zh") return p.m + "月" + p.d + "日 周" + WD_ZH[p.wd];
+  if (lang === "ja") return p.m + "月" + p.d + "日(" + WD_JA[p.wd] + ")";
+  if (lang === "ru") return WD_RU[p.wd] + ", " + pad(p.d) + "." + pad(p.m) + "." + p.y;
+  return WD_EN[p.wd] + ", " + MON_EN[p.m - 1] + " " + p.d;
 }
 
 function pad(n) {
@@ -104,9 +131,14 @@ export function formatOffsetMinutes(offsetMin) {
 export function meta(a) {
   const t = tOf(a || {});
   return {
-    name: t("世界时钟", "World clock"),
-    description: t("支持世界多时区、指针表盘与数字大表，离线可用", "World time zones, analog dial and digital clock, offline"),
-    version: "1.2.1",
+    name: t("世界时钟", "World clock", "世界時計", "Мировые часы"),
+    description: t(
+      "支持世界多时区、指针表盘与数字大表，离线可用",
+      "World time zones, analog dial and digital clock, offline",
+      "世界のタイムゾーン、アナログ文字盤、デジタル時計をオフラインで利用",
+      "Мировые часовые пояса, аналоговый циферблат и цифровые часы, офлайн"
+    ),
+    version: "1.2.2",
     platforms: ["desktop", "mobile"],
     needs: [],
     icon: "calendar-days",
@@ -117,11 +149,11 @@ export function meta(a) {
     dims: [
       {
         key: "style",
-        label: t("表盘样式", "Clock style"),
+        label: t("表盘样式", "Clock style", "文字盤スタイル", "Стиль циферблата"),
         options: [
-          { value: 0, label: t("世界时钟", "World") },
-          { value: 1, label: t("模拟指针", "Analog") },
-          { value: 2, label: t("数字大表", "Digital") },
+          { value: 0, label: t("世界时钟", "World", "ワールド", "Мировые") },
+          { value: 1, label: t("模拟指针", "Analog", "アナログ", "Аналог") },
+          { value: 2, label: t("数字大表", "Digital", "デジタル", "Цифровые") },
         ],
       },
     ],
@@ -130,24 +162,27 @@ export function meta(a) {
 
 export function render(ctx) {
   ctx = ctx || {};
+  const lang = langCode(ctx.lang);
   const t = tOf(ctx);
   const modes = ["world", "analog", "digital"];
   const rawStyle = Number(ctx.view && ctx.view.style);
   const idx = rawStyle === 1 || rawStyle === 2 ? rawStyle : 0;
   const style = modes[idx];
   const nowMs = typeof ctx.now === "number" && isFinite(ctx.now) ? ctx.now : Date.now();
-  const hhmm = localHHMM(nowMs, localOffsetSeconds(ctx, nowMs));
+  const offSec = localOffsetSeconds(ctx, nowMs);
+  const hhmm = localHHMM(nowMs, offSec);
+  const today = formatLocalDate(localDateParts(nowMs, offSec), lang);
 
   // fixed offset hours are the legacy fallback (also used when the host has
   // no IANA bridge); iana is the real zone name for DST-aware resolution.
   // Kolkata is included to exercise half-hour offsets (UTC+5:30).
   const cityDefs = [
-    { label: t("北京 / 上海", "Shanghai"), fixedOffsetMin: 480, iana: "Asia/Shanghai" },
-    { label: t("东京", "Tokyo"), fixedOffsetMin: 540, iana: "Asia/Tokyo" },
-    { label: t("加尔各答", "Kolkata"), fixedOffsetMin: 330, iana: "Asia/Kolkata" },
-    { label: t("伦敦", "London"), fixedOffsetMin: 0, iana: "Europe/London" },
-    { label: t("纽约", "New York"), fixedOffsetMin: -300, iana: "America/New_York" },
-    { label: t("旧金山", "San Francisco"), fixedOffsetMin: -480, iana: "America/Los_Angeles" },
+    { label: t("北京 / 上海", "Shanghai", "上海", "Шанхай"), fixedOffsetMin: 480, iana: "Asia/Shanghai" },
+    { label: t("东京", "Tokyo", "東京", "Токио"), fixedOffsetMin: 540, iana: "Asia/Tokyo" },
+    { label: t("加尔各答", "Kolkata", "コルカタ", "Калькутта"), fixedOffsetMin: 330, iana: "Asia/Kolkata" },
+    { label: t("伦敦", "London", "ロンドン", "Лондон"), fixedOffsetMin: 0, iana: "Europe/London" },
+    { label: t("纽约", "New York", "ニューヨーク", "Нью-Йорк"), fixedOffsetMin: -300, iana: "America/New_York" },
+    { label: t("旧金山", "San Francisco", "サンフランシスコ", "Сан-Франциско"), fixedOffsetMin: -480, iana: "America/Los_Angeles" },
   ];
 
   const hasZoned = typeof ctx.zonedTime === "function";
@@ -165,22 +200,22 @@ export function render(ctx) {
   });
 
   return {
-    title: t("世界时钟", "World clock"),
+    title: t("世界时钟", "World clock", "世界時計", "Мировые часы"),
     icon: "calendar-days",
     big: hhmm,
-    sub: "",
+    sub: today,
     lines: [],
     menubar: {
       title: hhmm,
-      tooltip: t("本地时间 ", "Local time ") + hhmm,
+      tooltip: t("本地时间 ", "Local time ", "ローカル時刻 ", "Местное время ") + hhmm,
       mono: true,
       click: "open",
       icon: "ring",
     },
     menu: [
-      { label: t("复制当前时间", "Copy time"), action: "copy_headline" },
+      { label: t("复制当前时间", "Copy time", "時刻をコピー", "Копировать время"), action: "copy_headline" },
       { separator: true },
-      { label: t("打开设置", "Open Settings"), action: "settings" },
+      { label: t("打开设置", "Open Settings", "設定を開く", "Открыть настройки"), action: "settings" },
     ],
     chart: {
       type: "clock",

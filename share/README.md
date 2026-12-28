@@ -2,8 +2,8 @@
 
 - [AgyResets](./agy-resets.md)
 - [AgyResets · 卡片版](./agy-resets-card.md)
-- [放送日历 · Anime Airing](./anime-airing.md)
-- [热度榜 · Anime Trending](./anime-trending.md)
+- [放送日历 Anime Airing](./anime-airing.md)
+- [热度榜 Anime Trending](./anime-trending.md)
 - [空气质量霓虹条](./aqi-neon.md)
 - [必应每日壁纸](./bing-wallpapers.md)
 - [酷安阅读器](./coolapk-reader.md)

@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.0.3"
+     version="1.0.4"
      id="douban-daily-poster"
      title="豆瓣每日海报"
      category="life"
@@ -210,6 +210,19 @@
       if (p === "fun") return tr("有趣", "Hidden Gems");
       if (p === "hot") return tr("热门", "Trending");
       return tr("全部", "All");
+    }
+
+    // Honor strings come from Douban (Chinese); localize the known catalog
+    // labels in English mode while preserving any trailing rank.
+    function localizeHonor(h) {
+      if (!h || isEN() === false) return h;
+      return String(h)
+        .replace(/豆瓣电影\s*Top\s*250/gi, "Douban Top 250")
+        .replace(/一周口碑电影榜/g, "Weekly Best")
+        .replace(/高分反转电影榜/g, "Top Courtroom Drama")
+        .replace(/冷门佳片/g, "Hidden Gem")
+        .replace(/近期热门/g, "Trending")
+        .replace(/豆瓣高分/g, "Douban Top");
     }
 
     function normalizeCoverURL(item) {
@@ -594,33 +607,39 @@
       if (!m && movies.length > 0 && list.length === 0) {
         // A pool filter matched nothing (even if the network also failed):
         // the actionable message is to switch pools, not "no catalog".
-        children.push($ui.empty({
-          icon: "film",
-          title: tr("该片单暂时没有影片", "No movies in this pool yet"),
-          subtitle: lastError || tr("可切换上方片单，或重试刷新豆瓣片单。", "Switch pools above, or retry the Douban catalog."),
-          actionLabel: tr("重试", "Retry"),
-          onAction: function () { fetchCatalog(false); }
-        }));
+        children.push(h("Column", { grow: 1, fillWidth: true, justifyContent: "center" },
+          $ui.empty({
+            icon: "film",
+            title: tr("该片单暂时没有影片", "No movies in this pool yet"),
+            subtitle: lastError || tr("可切换上方片单，或重试刷新豆瓣片单。", "Switch pools above, or retry the Douban catalog."),
+            actionLabel: tr("重试", "Retry"),
+            onAction: function () { fetchCatalog(false); }
+          })
+        ));
         return h("Column", { fillWidth: true, gap: 12 }, ...children);
       }
 
       if (lastError && !m) {
-        children.push($ui.empty({
-          icon: "film",
-          title: tr("暂无法加载豆瓣片单", "Unable to load Douban catalog"),
-          subtitle: lastError,
-          actionLabel: tr("重试", "Retry"),
-          onAction: function () { fetchCatalog(false); }
-        }));
+        children.push(h("Column", { grow: 1, fillWidth: true, justifyContent: "center" },
+          $ui.empty({
+            icon: "film",
+            title: tr("暂无法加载豆瓣片单", "Unable to load Douban catalog"),
+            subtitle: lastError,
+            actionLabel: tr("重试", "Retry"),
+            onAction: function () { fetchCatalog(false); }
+          })
+        ));
         return h("Column", { fillWidth: true, gap: 12 }, ...children);
       }
 
       if (!m) {
-        children.push($ui.empty({
-          icon: "film",
-          title: loading ? tr("正在获取今日电影海报…", "Fetching today's poster…") : tr("暂无电影数据", "No movies yet"),
-          subtitle: tr("来源：豆瓣电影 Top250 / 冷门佳片 / 近期热门", "Source: Douban Top 250 / Gems / Trending")
-        }));
+        children.push(h("Column", { grow: 1, fillWidth: true, justifyContent: "center" },
+          $ui.empty({
+            icon: "film",
+            title: loading ? tr("正在获取今日电影海报…", "Fetching today's poster…") : tr("暂无电影数据", "No movies yet"),
+            subtitle: tr("来源：豆瓣电影 Top250 / 冷门佳片 / 近期热门", "Source: Douban Top 250 / Gems / Trending")
+          })
+        ));
         return h("Column", { fillWidth: true, gap: 12 }, ...children);
       }
 
@@ -646,6 +665,8 @@
             fit: "cover",
             borderWidth: 1,
             borderColor: "borderSubtle",
+            placeholderStatus: true,
+            alt: m.title,
             onClick: function () {
               ensureMovieDetail(m);
               nav.push("detail", { id: m.id });
@@ -658,20 +679,23 @@
               textColor: "text",
               maxLines: 2
             }, m.title),
-            h("Row", { alignItems: "center", gap: 6 },
-              h("Icon", { name: "star", fontSize: 15, textColor: "warning" }),
-              h("Text", {
-                fontSize: 30,
-                fontWeight: 300,
-                letterSpacing: -1.2,
-                fontFeatures: "tnum",
-                textColor: "warning"
-              }, scoreText),
+            h("Column", { gap: 2, shrink: 1, minWidth: 0 },
+              h("Row", { alignItems: "center", gap: 6 },
+                h("Icon", { name: "star", fontSize: 15, textColor: "warning" }),
+                h("Text", {
+                  fontSize: 30,
+                  fontWeight: 300,
+                  letterSpacing: -1.2,
+                  fontFeatures: "tnum",
+                  textColor: "warning"
+                }, scoreText)
+              ),
               votesText ? h("Text", {
-                fontSize: 11,
+                fontSize: 10.5,
                 fontFeatures: "tnum",
                 textColor: "textMuted",
-                padding: [6, 0, 0, 0]
+                maxLines: 1,
+                padding: [0, 0, 0, 21]
               }, votesText) : null
             ),
             metaLine ? h("Text", {
@@ -680,7 +704,7 @@
               maxLines: 2
             }, metaLine) : null,
             h("Row", { gap: 6, wrap: true },
-              m.honor ? $ui.badge(m.honor, m.pool === "top" ? "warning" : (m.pool === "hot" ? "danger" : "accent")) : null
+              m.honor ? $ui.badge(localizeHonor(m.honor), m.pool === "top" ? "warning" : (m.pool === "hot" ? "danger" : "accent")) : null
             ),
             m.quote ? h("Text", {
               fontSize: 11.5,
@@ -709,6 +733,9 @@
         )
       );
 
+      // Pin the playback/footer row to the bottom of the stable-height panel
+      // so short synopses do not leave a dead void under the controls.
+      children.push(h("Spacer", { grow: 1 }));
       children.push($ui.divider());
 
       children.push(
@@ -795,18 +822,22 @@
             radius: 10,
             fit: "cover",
             borderWidth: 1,
-            borderColor: "borderSubtle"
+            borderColor: "borderSubtle",
+            placeholderStatus: true,
+            alt: m.title
           }),
           h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 6 },
             h("Text", { fontSize: 16, fontWeight: 650, textColor: "text", maxLines: 2 }, m.title),
             m.originalTitle && m.originalTitle !== m.title ? h("Text", { fontSize: 11.5, textColor: "textFaint", maxLines: 1 }, m.originalTitle) : null,
-            h("Row", { alignItems: "center", gap: 6 },
-              h("Icon", { name: "star", fontSize: 15, textColor: "warning" }),
-              h("Text", { fontSize: 28, fontWeight: 300, letterSpacing: -1, fontFeatures: "tnum", textColor: "warning" }, scoreText),
-              votesText ? h("Text", { fontSize: 11, fontFeatures: "tnum", textColor: "textMuted", padding: [5, 0, 0, 0] }, votesText) : null
+            h("Column", { gap: 2, shrink: 1, minWidth: 0 },
+              h("Row", { alignItems: "center", gap: 6 },
+                h("Icon", { name: "star", fontSize: 15, textColor: "warning" }),
+                h("Text", { fontSize: 28, fontWeight: 300, letterSpacing: -1, fontFeatures: "tnum", textColor: "warning" }, scoreText)
+              ),
+              votesText ? h("Text", { fontSize: 10.5, fontFeatures: "tnum", textColor: "textMuted", maxLines: 1, padding: [0, 0, 0, 21] }, votesText) : null
             ),
             h("Row", { gap: 6, wrap: true },
-              m.honor ? $ui.badge(m.honor, m.pool === "top" ? "warning" : (m.pool === "hot" ? "danger" : "accent")) : null
+              m.honor ? $ui.badge(localizeHonor(m.honor), m.pool === "top" ? "warning" : (m.pool === "hot" ? "danger" : "accent")) : null
             )
           )
         ),
@@ -833,6 +864,7 @@
         )
       );
 
+      bodyItems.push(h("Spacer", { grow: 1 }));
       bodyItems.push($ui.divider());
       bodyItems.push(
         h("Row", { fillWidth: true, alignItems: "center", gap: 8 },
@@ -919,11 +951,12 @@
             detail: function () { return renderDetailPage(); }
           }, {
             preferredWidth: 336,
-            preferredHeight: 464,
+            preferredHeight: 440,
             stableSize: true,
             padding: [10, 16, 16, 16],
             gap: 11,
-            safeArea: true
+            safeArea: true,
+            containerProps: { fillHeight: true }
           })
         };
       }

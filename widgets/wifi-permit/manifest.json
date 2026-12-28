@@ -2,7 +2,7 @@
   "id": "wifi-permit",
   "kind": "bar",
   "name": "Wi-Fi 通行证",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": "mcxen",
   "category": "system",
   "icon": "wifi",
@@ -12,9 +12,9 @@
     "storage"
   ],
   "file": "widget.bar",
-  "sha256": "6d9fed6418351303e4e2af16495addca555694ca03919aac995131234311ea13",
+  "sha256": "c7664fe6563e16c6e3318be16b4457dedf0e5db893c010f6519df1badeb86f64",
   "created_at": 1796575432063,
-  "updated_at": 1798443609998,
+  "updated_at": 1798446910475,
   "preview": "preview.png",
   "preview_dark": "preview-dark.png"
 }

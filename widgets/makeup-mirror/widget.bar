@@ -1,4 +1,4 @@
-<bar protocol-version="0" version="1.0.2" id="sb-mirror" title="化妆镜"
+<bar protocol-version="0" version="1.0.3" id="sb-mirror" title="化妆镜"
      category="life" icon="kubai:mirror" platforms="macos" material="glass"
      surfaces="panel,detail" detail-layout="centered"
      description="菜单栏原生化妆镜的启动入口说明面板：点击菜单栏镜子图标开启本机相机，相机预览由宿主原生窗口呈现，并非面板内缩放/拖拽画布。/ Entry panel for the native menu-bar makeup mirror: click the mirror icon in the menu bar to start the local camera; the preview is rendered by a native host window, not an in-panel canvas.">
@@ -19,7 +19,8 @@
         const L = ({
           zh: {
             title: "化妆镜",
-            hint: "点击菜单栏的镜子图标开启本机相机。关闭面板即停止预览。",
+            hint: "点击菜单栏镜子图标开启本机相机，画面在宿主原生窗口中呈现；关闭面板即停止预览。",
+            sizeLine: "当前尺寸 {size}，可在组件设置中调整",
             note: "本面板仅为启动入口：相机画面由宿主原生窗口呈现，不提供面板内缩放、拖拽或镜像画布。",
             detailBtn: "使用说明与隐私",
             usageTitle: "使用方式",
@@ -31,7 +32,8 @@
           },
           en: {
             title: "Makeup Mirror",
-            hint: "Click the mirror in the Mac menu bar to start the local camera. Closing the panel stops it.",
+            hint: "Click the mirror icon in the menu bar to start the local camera. The preview opens in a native host window; closing the panel stops it.",
+            sizeLine: "Current size {size}. Change it in component settings.",
             note: "This panel is only the launch entry. The camera view opens in a native host window; there is no in-panel zoom, drag or mirror canvas.",
             detailBtn: "Usage & privacy",
             usageTitle: "How to use",
@@ -43,7 +45,8 @@
           },
           ja: {
             title: "メイクミラー",
-            hint: "メニューバーの鏡をクリックしてカメラを起動します。閉じると停止します。",
+            hint: "メニューバーの鏡アイコンをクリックすると、ネイティブウィンドウでカメラが起動します。パネルを閉じると停止します。",
+            sizeLine: "現在のサイズ {size}。コンポーネント設定で変更できます。",
             note: "このパネルは起動入口のみです。カメラ映像はホストのネイティブウィンドウに表示され、パネル内での拡大・ドラッグ・反転はできません。",
             detailBtn: "使い方とプライバシー",
             usageTitle: "使い方",
@@ -55,7 +58,8 @@
           },
           ru: {
             title: "Зеркало",
-            hint: "Нажмите на зеркало в строке меню, чтобы включить камеру. Закройте панель, чтобы выключить её.",
+            hint: "Нажмите значок зеркала в строке меню: камера откроется в нативном окне хоста. Закрытие панели останавливает предпросмотр.",
+            sizeLine: "Текущий размер {size}. Изменяется в настройках компонента.",
             note: "Эта панель — только точка входа: изображение камеры открывается в нативном окне хоста; масштабирование, перетаскивание и отражение внутри панели не поддерживаются.",
             detailBtn: "Как пользоваться и конфиденциальность",
             usageTitle: "Как пользоваться",
@@ -67,7 +71,8 @@
           }
         })[lang] || ({
           title: "Makeup Mirror",
-          hint: "Click the mirror in the Mac menu bar to start the local camera. Closing the panel stops it.",
+          hint: "Click the mirror icon in the menu bar to start the local camera. The preview opens in a native host window; closing the panel stops it.",
+          sizeLine: "Current size {size}. Change it in component settings.",
           note: "This panel is only the launch entry. The camera view opens in a native host window; there is no in-panel zoom, drag or mirror canvas.",
           detailBtn: "Usage & privacy",
           usageTitle: "How to use",
@@ -89,11 +94,20 @@
           } catch (e) { /* detail surface unsupported */ }
         };
 
-        const panel = h("Column", { padding: 18, gap: 12, preferredWidth: 320 },
+        const sizeMap = {
+          "340x256": "340 × 256",
+          "400x320": "400 × 320",
+          "480x384": "480 × 384"
+        };
+        const sizeRaw = (env && env.inputs && env.inputs.mirrorSize) || "400x320";
+        const sizeText = sizeMap[sizeRaw] || sizeMap["400x320"];
+        const sizeLine = L.sizeLine.replace("{size}", sizeText);
+
+        const panel = h("Column", { padding: 18, gap: 11, preferredWidth: 320 },
           h("Icon", { name: "kubai:mirror", size: 28 }),
           h("Text", { fontSize: 16, fontWeight: 600 }, L.title),
-          h("Text", { fontSize: 13, textColor: "textMuted" }, L.hint),
-          h("Text", { fontSize: 11, textColor: "textFaint", lineHeight: 1.5 }, L.note),
+          h("Text", { fontSize: 13, textColor: "textMuted", lineHeight: 1.55 }, L.hint),
+          h("Text", { fontSize: 11, textColor: "textFaint", fontFeatures: "tnum" }, sizeLine),
           h("Button", {
             key: "open-detail",
             variant: "ghost",

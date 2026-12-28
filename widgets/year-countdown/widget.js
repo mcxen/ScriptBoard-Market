@@ -17,7 +17,7 @@ export function meta(a) {
       "年間の進捗カウントダウンと直近の節目一覧（オフライン対応）",
       "Обратный отсчёт года и ближайшие вехи, офлайн"
     ),
-    version: "1.0.1",
+    version: "1.0.2",
     platforms: ["desktop", "mobile"],
     needs: [],
     icon: "bell",
@@ -37,6 +37,22 @@ export function meta(a) {
 
 function pad(n) {
   return (n < 10 ? "0" : "") + n;
+}
+
+const WD_ZH = ["日", "一", "二", "三", "四", "五", "六"];
+const WD_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WD_JA = ["日", "月", "火", "水", "木", "金", "土"];
+const WD_RU = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// Local today line (east-positive offset seconds), used as the year-view caption.
+function localDateLine(nowMs, offSec, lang) {
+  const d = new Date(nowMs + (offSec || 0) * 1000);
+  const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, day = d.getUTCDate(), wd = d.getUTCDay();
+  if (lang === "zh") return y + "-" + pad(m) + "-" + pad(day) + " 周" + WD_ZH[wd];
+  if (lang === "ja") return y + "/" + pad(m) + "/" + pad(day) + "(" + WD_JA[wd] + ")";
+  if (lang === "ru") return WD_RU[wd] + ", " + pad(day) + "." + pad(m) + "." + y;
+  return WD_EN[wd] + ", " + MON_EN[m - 1] + " " + day + ", " + y;
 }
 
 // Local UTC offset in seconds (east positive). ctx.tzOffset is injected by new
@@ -141,7 +157,7 @@ export function render(ctx) {
     title: title,
     icon: "bell",
     big: bigDays,
-    sub: "",
+    sub: localDateLine(nowMs, off, LANG),
     lines: [],
     chart: {
       type: "countdown",

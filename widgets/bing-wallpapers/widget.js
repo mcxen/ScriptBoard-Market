@@ -10,7 +10,7 @@ export function meta(a) {
   return {
     name: t("必应壁纸", "Bing wallpapers"),
     description: t("必应每日图片，可以翻看、收集和打开来源", "Bing's daily pictures: browse, keep, open the source"),
-    version: "1.2.1",
+    version: "1.2.2",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "sun",
@@ -53,27 +53,43 @@ export function render(ctx) {
       icon: "sun",
       big: "--",
       sub: t("未能取到图片：", "Could not fetch pictures: ") + why,
-      lines: [],
+      lines: [t("请检查网络后刷新", "Check the network and refresh")],
       chart: null,
       images: [],
+      layout: { title: "show" },
     };
   }
   const seen = {};
   const images = [];
   for (const i of src) {
+    // Defensive: a malformed feed may contain null/string entries.
+    if (!i || typeof i !== "object") continue;
     const id = idOf(i);
     if (!id || seen[id] || !i.urlbase) continue;
     seen[id] = true;
     const page = i.copyrightlink ? "https://www.bing.com" + i.copyrightlink : "";
     images.push({
       url: "https://www.bing.com" + i.urlbase + "_1920x1080.jpg",
-      caption: [dateOf(i), titleOf(i)].filter((x) => x).join(" · "),
+      caption: [dateOf(i), titleOf(i)].filter((x) => x).join("  "),
       source: page,
     });
   }
   const total = images.length;
-  const idx = total > 0 ? (((ctx.page || 0) % total) + total) % total : 0;
-  const cur = total > 0 ? images[idx] : null;
+  if (total === 0) {
+    // A successful feed that yielded no usable images must not show a naked 0.
+    return {
+      title: title,
+      icon: "sun",
+      big: "--",
+      sub: t("暂无可展示的壁纸", "No wallpapers available right now"),
+      lines: [t("Bing 图片源可能暂时不可用，稍后刷新试试", "The Bing feed may be temporarily unavailable; refresh later")],
+      chart: null,
+      images: [],
+      layout: { title: "show" },
+    };
+  }
+  const idx = (((ctx.page || 0) % total) + total) % total;
+  const cur = images[idx];
   const actions = [];
   if (cur) {
     actions.push({ id: "save", label: t("保存", "Save"), icon: "download", action: "save_image" });
@@ -89,18 +105,19 @@ export function render(ctx) {
     title: title,
     icon: "sun",
     big: String(total),
-    sub: t("每日一图 · 拖拽或点击翻看", "Daily pictures · swipe or click to browse"),
+    sub: t("共 " + total + " 张每日壁纸，拖拽或点击翻看", total + " daily pictures, swipe or click to browse"),
     lines: [],
     chart: null,
     images: images,
-    pager: total > 0 ? {
+    pager: {
       total: total,
       index: idx,
       label: cur.caption,
       showProgress: true,
       drag: true,
       wrap: true,
-    } : null,
+    },
     actions: actions,
+    layout: { title: "show" },
   };
 }

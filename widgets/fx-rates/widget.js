@@ -46,7 +46,7 @@ export function meta(a) {
       "CNY 与常见货币实时汇率、分时/历史曲线与菜单栏多币种速览",
       "Real-time CNY exchange rates, intraday & historical curves, and menu bar tracker"
     ),
-    version: "2.0.2",
+    version: "2.0.3",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "dollar-sign",
@@ -216,6 +216,15 @@ function signed(n, digits) {
   return n >= 0 ? "+" + s : s;
 }
 
+function localizeFxError(t, e) {
+  const s = String((e && e.message) || e || "");
+  if (/timeout|deadline|timed out/i.test(s)) return t("请求超时，请稍后重试", "Request timed out; try again later");
+  if (/network|fetch|offline|connection|dial|dns|resolve/i.test(s)) return t("网络不可用，请检查连接", "Network unavailable; check the connection");
+  if (/^5\d\d|HTTP 5\d\d|status 5\d\d/i.test(s)) return t("汇率服务暂时不可用（5xx）", "FX service unavailable (5xx)");
+  if (/^4\d\d|HTTP 4\d\d|status 4\d\d/i.test(s)) return t("汇率服务拒绝了请求（4xx）", "FX service rejected the request (4xx)");
+  return s || t("未知错误", "Unknown error");
+}
+
 export function render(ctx) {
   const t = tOf(ctx);
   const fmt = (ctx && ctx.format) || {};
@@ -290,7 +299,11 @@ export function render(ctx) {
     let sum = 0;
     for (let i = 0; i < seriesValues.length; i++) sum += seriesValues[i];
     refValCNY = sum / seriesValues.length;
-    modeLabel = range === 1 ? t("近 7 天", "7D") : t("近 " + n + " 天", n + "D");
+    // Label the span actually returned (Yahoo/Frankfurter may give fewer
+    // points than the requested 90 days), never the requested window.
+    modeLabel = range === 1
+      ? t("近 7 天", "7D")
+      : t("近 " + seriesValues.length + " 天", seriesValues.length + "D");
   } else if (intra && intra.values.length >= 2) {
     seriesLabels = intra.labels;
     seriesValues = intra.values;
@@ -314,7 +327,7 @@ export function render(ctx) {
   // the real reason and keep the menubar + switcher usable.
   if (spotCNY <= 0) {
     const errSrc = (ctx.sources && (ctx.sources.intraday || ctx.sources.daily || ctx.sources.basket)) || {};
-    const why = errSrc.error ? String(errSrc.error) : t("无数据", "no data");
+    const why = errSrc.error ? localizeFxError(t, errSrc.error) : t("无数据", "no data");
     const pairTitle = dir === 0 ? base + " / CNY" : "CNY / " + base;
     const errMsg = t("未能取到实时汇率：", "Could not fetch live rate: ") + why;
     return {
@@ -338,8 +351,10 @@ export function render(ctx) {
     };
   }
 
-  // A basket-only fallback gives a spot quote but no series: say so honestly.
-  if (seriesValues.length === 0) {
+  // A basket-only fallback gives a spot quote but no series: say so honestly
+  // and do not fabricate a 0.00% change or high/low range.
+  const referenceOnly = seriesValues.length === 0;
+  if (referenceOnly) {
     modeLabel = t("参考汇率", "Reference rate");
   }
 
@@ -360,10 +375,13 @@ export function render(ctx) {
   if (lo <= 0) lo = spot;
 
   const baseRef = range === 1 && prev > 0 ? prev : pts.length > 0 ? pts[0] : spot;
-  const delta = spot - baseRef;
-  const pct = baseRef > 0 ? (delta / baseRef) * 100 : 0;
+  const delta = referenceOnly ? 0 : spot - baseRef;
+  const pct = !referenceOnly && baseRef > 0 ? (delta / baseRef) * 100 : 0;
   const up = delta >= 0;
-  const curveColor = up ? "#2A7B62" : "#C2410C";
+  // Semantic up/down hues stay distinguishable on both themes; the signed
+  // numbers and +/- text carry the meaning, not color alone.
+  const dark = !!(ctx && ctx.dark);
+  const curveColor = up ? (dark ? "#4ADE80" : "#2A7B62") : (dark ? "#FB923C" : "#C2410C");
 
   const pair = dir === 0 ? base + " / CNY" : "CNY / " + base;
   const title = pair + " · " + modeLabel;
@@ -388,25 +406,28 @@ export function render(ctx) {
           ? fmt.time(marketTime * 1000, { offset: tz, seconds: false })
           : fmtHM(marketTime, tz))
       : "";
-  const sub =
-    t(cm.zh, cm.en) +
-    " · " +
-    signed(pct, 2) +
-    "% (" +
-    signed(delta, decimalsFor(spot)) +
-    ")" +
-    timeTag;
+  const changeText = signed(pct, 2) + "% (" + signed(delta, decimalsFor(spot)) + ")";
+  const sub = referenceOnly
+    ? t(cm.zh, cm.en) + " · " + modeLabel + timeTag
+    : t(cm.zh, cm.en) + " · " + changeText + timeTag;
 
-  const stats = [
-    { label: range === 1 ? t("日内最高", "Day high") : t("区间最高", "High"), value: fmtRate(hi) },
-    { label: range === 1 ? t("日内最低", "Day low") : t("区间最低", "Low"), value: fmtRate(lo) },
-    {
-      label: range === 1 ? t("今日涨跌", "Today") : t("区间涨跌", "Change"),
-      value: signed(pct, 2) + "%",
-      tone: up ? "up" : "down",
-    },
-    { label: t("快捷换算", "Convert"), value: convHint },
-  ];
+  const stats = referenceOnly
+    ? [
+        { label: range === 1 ? t("日内最高", "Day high") : t("区间最高", "High"), value: "--" },
+        { label: range === 1 ? t("日内最低", "Day low") : t("区间最低", "Low"), value: "--" },
+        { label: range === 1 ? t("今日涨跌", "Today") : t("区间涨跌", "Change"), value: "--" },
+        { label: t("快捷换算", "Convert"), value: convHint },
+      ]
+    : [
+        { label: range === 1 ? t("日内最高", "Day high") : t("区间最高", "High"), value: fmtRate(hi) },
+        { label: range === 1 ? t("日内最低", "Day low") : t("区间最低", "Low"), value: fmtRate(lo) },
+        {
+          label: range === 1 ? t("今日涨跌", "Today") : t("区间涨跌", "Change"),
+          value: signed(pct, 2) + "%",
+          tone: up ? "up" : "down",
+        },
+        { label: t("快捷换算", "Convert"), value: convHint },
+      ];
 
   // Build chart with the main curve (cards shade line charts as an area) plus
   // a dashed reference baseline. "line" is the registered JS chart type;
@@ -433,8 +454,11 @@ export function render(ctx) {
   }
 
   // Build rich Menubar dropdown menu with live CNY basket overview + quick switchers.
+  const headline = referenceOnly
+    ? pair + "  " + bigStr + "  · " + modeLabel
+    : pair + "  " + bigStr + "  (" + signed(pct, 2) + "%)";
   const menu = [
-    { label: pair + "  " + bigStr + "  (" + signed(pct, 2) + "%)" },
+    { label: headline },
     { label: convHint },
   ];
   if (basket) {
@@ -476,7 +500,9 @@ export function render(ctx) {
     stats: stats,
     menubar: {
       title: (dir === 0 ? base : "CNY") + " " + fmtTrayRate(spot),
-      tooltip: pair + " " + bigStr + " (" + signed(pct, 2) + "%) · " + convHint,
+      tooltip: referenceOnly
+        ? pair + " " + bigStr + " · " + modeLabel + " · " + convHint
+        : pair + " " + bigStr + " (" + signed(pct, 2) + "%) · " + convHint,
       mono: true,
       click: "menu",
       icon: "dot",

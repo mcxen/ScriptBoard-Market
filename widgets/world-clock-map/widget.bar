@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.4.0"
+     version="1.4.1"
      id="world-clock-map"
      title="世界时钟 · 地图"
      category="life"
@@ -47,6 +47,7 @@
     }
     function navPush(route, params) { try { if (nav && nav.push) nav.push(route, params); } catch (_) {} }
     function navReplace(route, params) { try { if (nav && nav.replace) nav.replace(route, params); } catch (_) {} }
+    function navPop() { try { if (nav && nav.pop) nav.pop(); } catch (_) {} }
     function uiNavStack(routes, opts) {
       if (ui && typeof ui.navStack === "function") return ui.navStack(nav, routes, opts);
       const o = opts || {};
@@ -317,18 +318,33 @@
                     const p = zoneParts(c, nowMs);
                     const phase = formatDayPhase(p.hour);
                     const diff = formatDiffHours(c, nowMs, p.offsetMinutes);
-                    const sub = regionName(c) + " · " + formatOffsetLabel(p.offsetMinutes) + abbrSuffix(p) + " · " + diff;
-                    return uiNavRow({
+                    // Compact subtitle for ~260 DIP rows: drop the redundant
+                    // zone abbreviation (CST/JST) since the UTC offset is shown.
+                    const sub = regionName(c) + " · " + formatOffsetLabel(p.offsetMinutes) + " · " + diff;
+                    const active = c.id === pinnedId;
+                    // Custom row (instead of native ListRow) so the subtitle can
+                    // wrap to two lines at ~260 DIP without ellipsizing the offset.
+                    return h("Row", {
                       key: c.id,
-                      icon: phase.icon,
-                      iconPlain: true,
-                      iconColor: phase.color,
-                      title: cityName(c),
-                      subtitle: sub,
-                      value: formatClock(p, false),
-                      active: c.id === pinnedId,
+                      fillWidth: true,
+                      alignItems: "center",
+                      gap: 9,
+                      padding: [7, 9],
+                      radius: 9,
+                      background: active ? "accentSurface" : "transparent",
+                      hover: active ? undefined : { background: "surfaceHover" },
+                      pressed: active ? undefined : { background: "surfacePressed" },
                       onClick: () => { copied = false; navPush("map", { id: c.id }); }
-                    });
+                    },
+                      h("Box", { width: 18, height: 18, shrink: 0, alignItems: "center", justify: "center" },
+                        h("Icon", { name: phase.icon, size: 15, textColor: phase.color })),
+                      h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 1 },
+                        h("Text", { fontSize: 12.5, fontWeight: active ? 650 : 550, textColor: "text", singleLine: true, shrink: 1 }, cityName(c)),
+                        h("Text", { fontSize: 10.5, textColor: "textMuted", wrap: true }, sub)
+                      ),
+                      h("Text", { fontSize: 11.5, fontWeight: 600, fontFeatures: "tnum", textColor: "textMuted", singleLine: true, shrink: 0 }, formatClock(p, false)),
+                      h("Icon", { name: "chevron-right", size: 14, textColor: "textFaint", shrink: 0 })
+                    );
                   })
                 )
               )
@@ -350,34 +366,53 @@
                 setTimeout(() => { copied = false; invalidate(); }, 1400);
               };
 
+              const mapActions = [
+                uiIconButton({
+                  key: "toggleMapStyle",
+                  icon: "layers",
+                  color: mapStyle === "vector" ? "accent" : "textMuted",
+                  tooltip: mapStyle === "dots" ? tr("切换为矢量轮廓地图", "Switch to vector map") : tr("切换为点阵世界地图", "Switch to dot map"),
+                  onClick: toggleMapStyle
+                }),
+                uiIconButton({
+                  key: "pinCity",
+                  icon: "pin",
+                  color: isPinned ? "accent" : "textMuted",
+                  background: isPinned ? "accentSurface" : "",
+                  tooltip: isPinned ? tr("当前菜单栏主时钟", "Current menu bar clock") : tr("设为菜单栏主时钟", "Set as menu bar clock"),
+                  onClick: () => setPinned(city.id)
+                }),
+                uiIconButton({
+                  key: "copyTime",
+                  icon: "copy",
+                  status: copied ? "ok" : "",
+                  tooltip: tr("复制当地时间", "Copy local time"),
+                  onClick: copyTime
+                })
+              ];
+
               return {
-                title: cityName(city),
-                subtitle: regionName(city),
-                backLabel: tr("返回", "Back"),
-                actions: [
-                  uiIconButton({
-                    key: "toggleMapStyle",
-                    icon: "layers",
-                    color: mapStyle === "vector" ? "accent" : "textMuted",
-                    tooltip: mapStyle === "dots" ? tr("切换为矢量轮廓地图", "Switch to vector map") : tr("切换为点阵世界地图", "Switch to dot map"),
-                    onClick: toggleMapStyle
-                  }),
-                  uiIconButton({
-                    key: "pinCity",
-                    icon: "pin",
-                    color: isPinned ? "accent" : "textMuted",
-                    background: isPinned ? "accentSurface" : "",
-                    tooltip: isPinned ? tr("当前菜单栏主时钟", "Current menu bar clock") : tr("设为菜单栏主时钟", "Set as menu bar clock"),
-                    onClick: () => setPinned(city.id)
-                  }),
-                  uiIconButton({
-                    key: "copyTime",
-                    icon: "copy",
-                    status: copied ? "ok" : "",
-                    tooltip: tr("复制当地时间", "Copy local time"),
-                    onClick: copyTime
-                  })
-                ],
+                showNavBar: false,
+                header: h("Column", { fillWidth: true, gap: 6 },
+                  h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
+                    h("Row", {
+                      key: "navBack",
+                      width: 26, height: 26,
+                      alignItems: "center", justify: "center",
+                      radius: 6,
+                      hover: { background: "surfaceHover" },
+                      pressed: { background: "surfacePressed" },
+                      tooltip: tr("返回", "Back"),
+                      onClick: navPop
+                    }, h("Icon", { name: "chevron-left", fontSize: 15, textColor: "textMuted" })),
+                    h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 0 },
+                      h("Text", { fontSize: 13, fontWeight: 650, textColor: "text", singleLine: true, shrink: 1 }, cityName(city)),
+                      h("Text", { fontSize: 10.5, textColor: "textMuted", singleLine: true, shrink: 1 }, regionName(city))
+                    ),
+                    ...mapActions
+                  ),
+                  uiDivider()
+                ),
                 body: [
                   uiHero({
                     value: formatClock(p, false),

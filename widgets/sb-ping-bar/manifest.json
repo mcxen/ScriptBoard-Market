@@ -2,7 +2,7 @@
   "id": "sb-ping-bar",
   "kind": "bar",
   "name": "Ping 网络延迟监控",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "author": "ScriptBoard 官方",
   "category": "network",
   "icon": "activity",
@@ -11,7 +11,7 @@
     "shell"
   ],
   "file": "widget.bar",
-  "sha256": "2194365058d0e3ab33f48e868edae1a531565bd6f9cdbf7aecfb01a488ec1d61",
+  "sha256": "5d13e233fbc01854a9cfb13fd668629e1e37429fdef651705c89eb557945c5f7",
   "created_at": 1796293471125,
-  "updated_at": 1798443609998
+  "updated_at": 1798446910475
 }

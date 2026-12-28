@@ -1,4 +1,4 @@
-<bar protocol-version="0" version="1.1.1" id="anime-trending" title="热度榜 · Anime Trending"
+<bar protocol-version="0" version="1.1.2" id="anime-trending" title="热度榜 Anime Trending"
      category="life" icon="trending-up" material="glass"
      description="AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending 排行列出热门番剧（封面、名次、评分、热度、下一集），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。"
      refresh="30m">
@@ -11,6 +11,15 @@
     const ENDPOINT = "https://graphql.anilist.co";
     const nav = $ui.createNav("list");
     const CACHE_KEY = "anime-trending:cache:v1";
+    const COVER_KEY = "anime-trending:covers:v1";
+    let coverCache = {};
+    try {
+      const savedCovers = $metrix.storage.getJSON(COVER_KEY, null);
+      if (savedCovers && typeof savedCovers === "object") coverCache = savedCovers;
+    } catch (e) { /* cover cache is best-effort */ }
+    function persistCovers(){
+      try { $metrix.storage.setJSON(COVER_KEY, coverCache); } catch (e) { /* ignore */ }
+    }
 
     let shows = [];     // ranked [{rank,id,title,cover,dataUrl,score,pop,trending,eps,nextEp,nextAt,siteUrl}]
     let loading = false;
@@ -45,6 +54,21 @@
       if (m > 0) return { done:false, text:tr(m + "分", m + "m") };
       return { done:false, text:tr("即将更新", "soon") };
     }
+    function fmtCompact(n){
+      n = Number(n) || 0;
+      if ($metrix.format && typeof $metrix.format.compact === "function"){
+        try { return $metrix.format.compact(n, { lang: activeLang, decimals: 1 }); } catch (e) { /* fall through */ }
+      }
+      const zh = String(activeLang || "zh").indexOf("zh") === 0;
+      if (zh){
+        if (n >= 1e8) return (n / 1e8).toFixed(1) + "亿";
+        if (n >= 1e4) return (n / 1e4).toFixed(1) + "万";
+      } else {
+        if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+        if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+      }
+      return String(n);
+    }
 
     // Persist metadata only (remote cover URLs); base64 cover data URLs are
     // memory-only to keep the KV payload small.
@@ -68,8 +92,10 @@
         }
         if (saved && Array.isArray(saved.shows)) {
           shows = saved.shows.map(function(s, i){
+            const cover = s.cover || "";
             return {
-              rank: s.rank || (i + 1), id:s.id, title:s.title, cover:s.cover || "", dataUrl:"",
+              rank: s.rank || (i + 1), id:s.id, title:s.title, cover:cover,
+              dataUrl: coverCache[cover] || "",
               score:s.score || 0, pop:s.pop || 0, trending:s.trending || 0,
               eps:s.eps || 0, nextEp:s.nextEp || 0, nextAt:s.nextAt || 0, siteUrl:s.siteUrl || ""
             };
@@ -94,11 +120,15 @@
     }
     async function coverToDataUrl(url){
       if (!url) return "";
+      if (coverCache[url]) return coverCache[url];
       try {
         const res = await fetch(url);
         if (!res.ok) return "";
         const buf = await res.arrayBuffer();
-        return "data:image/jpeg;base64," + bytesToBase64(new Uint8Array(buf));
+        const dataUrl = "data:image/jpeg;base64," + bytesToBase64(new Uint8Array(buf));
+        coverCache[url] = dataUrl;
+        persistCovers();
+        return dataUrl;
       } catch (e) { return ""; }
     }
 
@@ -125,7 +155,7 @@
             id: m.id,
             title: tt.english || tt.romaji || ("Anime " + m.id),
             cover: (m.coverImage||{}).medium || "",
-            dataUrl: cached[m.id] || "",
+            dataUrl: cached[m.id] || coverCache[(m.coverImage||{}).medium || ""] || "",
             score: m.averageScore || 0,
             pop: m.popularity || 0,
             trending: m.trending || 0,
@@ -155,20 +185,39 @@
       return h("Box", { width: cx, height: cy, radius: 8, background: "surfaceSubtle" });
     }
 
+    function metaText(text, opts){
+      return h("Text", Object.assign({
+        fontSize: 11, textColor: "textMuted", singleLine: true, fontFeatures: ["tnum"]
+      }, opts || {}), text);
+    }
+
     function showRow(s){
-      const sub = "★" + s.score + " · " + tr("热度", "Trending") + " " + s.trending +
-        (s.nextEp ? (" · EP" + s.nextEp + " " + countdown(s.nextAt * 1000).text) : "");
+      const cd = s.nextEp ? countdown(s.nextAt * 1000) : null;
       return h("Row", {
           key: "tr-" + s.id,
-          fillWidth: true, gap: 11, padding: [7, 8], radius: 10,
+          fillWidth: true, gap: 11, padding: [6, 8], radius: 10,
           onClick: function(){ nav.push("detail", { id: s.id }); }
         },
         coverBox(s, 42, 58),
-        h("Column", { fillWidth: true, gap: 3 },
+        h("Column", { fillWidth: true, gap: 2 },
           h("Text", { fontSize: 13, fontWeight: 600, singleLine: true }, s.title),
-          h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true }, sub)
+          h("Row", { gap: 8, alignItems: "center" },
+            s.score ? metaText("★ " + s.score) : null,
+            metaText(tr("热度", "Trending") + " " + s.trending)
+          ),
+          // Omit the third meta line entirely when no next episode is known;
+          // repeating "no info" on every row adds noise without signal.
+          s.nextEp
+            ? h("Row", { gap: 8, alignItems: "center" },
+                metaText("EP" + s.nextEp),
+                metaText(cd.text)
+              )
+            : null
         ),
-        h("Text", { fontSize: 12, fontWeight: 700, textColor: "accent", shrink: 0 }, "#" + s.rank)
+        h("Text", {
+          fontSize: 13, fontWeight: 700, textColor: "accent", shrink: 0,
+          fontFeatures: ["tnum"]
+        }, "#" + s.rank)
       );
     }
 
@@ -178,21 +227,36 @@
       rows.push($ui.topBar({
         icon: "trending-up",
         title: tr("本季热度榜", "Trending This Season"),
+        // Keep the header subtitle short: the No.1 row directly below already
+        // shows the full title, and a long subtitle would ellipsize the title.
         subtitle: top
-          ? (tr("榜首 · ", "No.1 · ") + top.title)
-          : tr("暂无数据", "No data")
+          ? tr("榜首", "No.1")
+          : (loading ? tr("正在加载…", "Loading…") : tr("暂无数据", "No data")),
+        loading: loading,
+        onRefresh: function(){ refreshData(); }
       }));
       rows.push($ui.divider());
       if (lastError && shows.length) {
         rows.push($ui.staleError(tr("刷新失败，显示缓存数据：", "Refresh failed, showing cached data: ") + lastError));
       } else if (lastError) {
-        rows.push(h("Text", { fontSize: 12, textColor: "danger" }, tr("抓取失败：", "Fetch failed: ") + lastError));
-      }
-      if (!shows.length && !lastError) {
-        rows.push(h("Text", { fontSize: 12, textColor: "textMuted" }, loading ? tr("加载中…", "Loading…") : tr("暂无数据", "No data")));
+        rows.push($ui.empty({
+          icon: "alert-circle",
+          title: tr("热度榜获取失败", "Failed to load trending list"),
+          subtitle: lastError,
+          actionLabel: tr("重试", "Retry"),
+          onAction: function(){ refreshData(); }
+        }));
+      } else if (loading && !shows.length) {
+        rows.push($ui.skeleton("list", 6));
+      } else if (!shows.length) {
+        rows.push($ui.empty({
+          icon: "trending-up",
+          title: tr("暂无热度数据", "No trending data yet"),
+          subtitle: tr("榜单来自 AniList，刷新后自动同步", "Ranking from AniList, synced on refresh")
+        }));
       }
       shows.forEach(function(s){ rows.push(showRow(s)); });
-      return h("Column", { fillWidth: true, gap: 4 }, rows);
+      return h("Column", { fillWidth: true, gap: 3 }, rows);
     }
 
     function renderDetail(params){
@@ -210,25 +274,33 @@
       }
       return {
         title: s.title,
-        subtitle: "#" + s.rank + " · " + tr("热度", "Trending") + " " + s.trending,
+        subtitle: "#" + s.rank,
         backLabel: tr("返回", "Back"),
         actions: actions,
         body: h("Column", { fillWidth: true, gap: 12 },
           h("Row", { gap: 12, fillWidth: true },
             coverBox(s, 84, 118),
             h("Column", { fillWidth: true, gap: 6, justify: "center" },
-              h("Text", { fontSize: 22, fontWeight: 700, textColor: "accent" }, s.score ? (s.score + "") : "—"),
+              h("Text", {
+                fontSize: 30, fontWeight: 300, letterSpacing: -0.5,
+                textColor: "text", fontFeatures: ["tnum"]
+              }, s.score ? (s.score + "") : "—"),
               h("Text", { fontSize: 12, textColor: "textMuted" }, tr("综合评分", "Average score")),
-              h("Text", { fontSize: 12, textColor: "textMuted", singleLine: true },
-                s.nextEp ? ("EP" + s.nextEp + " · " + cd.text + " " + tr("后更新", "left")) : tr("暂无更新信息", "No upcoming episode"))
+              s.nextEp
+                ? h("Row", { gap: 8, alignItems: "center" },
+                    h("Text", { fontSize: 12, textColor: "textMuted", fontFeatures: ["tnum"] }, "EP" + s.nextEp),
+                    h("Text", { fontSize: 12, textColor: "textMuted", fontFeatures: ["tnum"] },
+                      cd.text + tr("后更新", " left"))
+                  )
+                : h("Text", { fontSize: 12, textColor: "textMuted" }, tr("暂无更新信息", "No upcoming episode"))
             )
           ),
           $ui.divider(),
-          $ui.statGrid([
-            { label: tr("热度", "Trending"), value: String(s.trending) },
-            { label: tr("关注", "Popularity"), value: String(s.pop) },
-            { label: tr("集数", "Episodes"), value: s.eps ? String(s.eps) : "—" }
-          ])
+          h("Column", { fillWidth: true, gap: 2 },
+            $ui.kv(tr("热度", "Trending"), String(s.trending)),
+            $ui.kv(tr("关注", "Popularity"), fmtCompact(s.pop)),
+            $ui.kv(tr("集数", "Episodes"), s.eps ? String(s.eps) : "—")
+          )
         )
       };
     }

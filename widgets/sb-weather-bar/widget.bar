@@ -1,4 +1,4 @@
-<bar protocol-version="0" version="1.0.1" id="sb-weather" title="天气 Weather"
+<bar protocol-version="0" version="1.0.2" id="sb-weather" title="天气 Weather"
      category="weather" icon="cloud.sun" description="Current conditions, 12-hour and 6-day forecasts for any city, via Open-Meteo. 基于 Open-Meteo 的天气状态栏。"
      license="MIT" homepage="https://open-meteo.com/" refresh="15m" material="glass">
   <permissions>
@@ -396,13 +396,20 @@
     }
 
     function headerRow(place, fallbackName, onRefresh) {
+      // Two-line title block keeps long city/region names from squeezing the
+      // action buttons at compact panel widths (~260 DIP).
       return h(
         "Row",
-        { alignItems: "center", gap: 6, height: 26 },
+        { fillWidth: true, alignItems: "center", gap: 6 },
         iconNode(GLYPHS.pin, 13, "textMuted"),
-        h("Text", { fontSize: 13, fontWeight: 600, singleLine: true }, place ? place.name : fallbackName || T("appName")),
-        place && place.region ? mutedText(place.region, { singleLine: true, shrink: 1 }) : null,
-        h("Spacer"),
+        h(
+          "Column",
+          { grow: 1, shrink: 1, gap: 1 },
+          h("Text", { fontSize: 13, fontWeight: 600, singleLine: true, shrink: 1 }, place ? place.name : fallbackName || T("appName")),
+          place && place.region
+            ? mutedText(place.region, { fontSize: 10.5, singleLine: true, shrink: 1 })
+            : null
+        ),
         actionBtn(GLYPHS.external, T("attribution"), () => {
           if ($metrix && typeof $metrix.openURL === "function") $metrix.openURL("https://open-meteo.com/");
         }),
@@ -414,9 +421,9 @@
       const cond = conditionFor(d.code, d.day);
       const today = d.days[0];
       const metric = (svgStr, val, tip) =>
-        h("Row", { gap: 4, alignItems: "center", tooltip: tip },
+        h("Row", { gap: 4, alignItems: "center", tooltip: tip, shrink: 0 },
           iconNode(svgStr, 12, "textMuted"),
-          h("Text", { fontSize: 12, fontWeight: 500, fontFeatures: "tnum" }, val)
+          h("Text", { fontSize: 12, fontWeight: 500, fontFeatures: "tnum", singleLine: true }, val)
         );
       return h(
         "Column",
@@ -439,7 +446,7 @@
         ),
         h(
           "Row",
-          { gap: 14 },
+          { gap: [6, 12], wrap: true },
           metric(GLYPHS.feels, fmtDeg(d.feels), T("feelsLike")),
           metric(GLYPHS.wind, Math.round(d.wind) + " " + (d.imperial ? "mph" : "km/h"), T("wind")),
           metric(GLYPHS.humidity, Math.round(d.humidity) + "%", T("humidity")),

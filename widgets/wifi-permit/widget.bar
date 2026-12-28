@@ -1,4 +1,4 @@
-<bar protocol-version="0" version="1.0.2" id="wifi-permit" title="Wi-Fi 通行证"
+<bar protocol-version="0" version="1.0.3" id="wifi-permit" title="Wi-Fi 通行证"
      category="system" icon="wifi"
      description="入境通行证风格的本机 Wi-Fi 信息卡：仅展示 net-wifi 真实探测数据，桥不可用或命令失败时显示可读错误与重试，绝不回退假 IP/MAC/信号；中英双语，访客密码仅存内存、不落盘。"
      refresh="60s" material="glass">
@@ -119,7 +119,7 @@
         qrPreview: "扫码将获得的纯文本内容",
         ssidSetting: "自定义 SSID（留空则自动读取本机）",
         passSetting: "访客连网密码（仅本次会话内存使用，用于 WIFI QR 模式，不会保存）",
-        passPlaceholder: "可选，不读取系统钥匙串，也不写入本地存储",
+        passPlaceholder: "可选，不读取钥匙串，不写入存储",
         showPass: "显示", hidePass: "隐藏",
         save: "保存设置",
         toggleCode: "切换码制"
@@ -162,7 +162,7 @@
         qrPreview: "Plain-text payload encoded in the QR code",
         ssidSetting: "Custom SSID (leave empty to read from this device)",
         passSetting: "Guest Wi-Fi password (session memory only, for WIFI QR mode; never saved)",
-        passPlaceholder: "Optional. Keychain is not read and the password is not stored.",
+        passPlaceholder: "Optional; session-only, never stored.",
         showPass: "Show", hidePass: "Hide",
         save: "Save settings",
         toggleCode: "Toggle code"
@@ -334,19 +334,22 @@
     }
 
     function permitRow(zh, en, val, emphasize) {
-      return h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
+      return h("Row", { fillWidth: true, alignItems: "center", gap: 8 },
         h("Column", { shrink: 0, gap: 0 },
           h("Text", { fontSize: 10.5, fontWeight: 600, textColor: "text", singleLine: true }, zh),
           h("Text", { fontSize: 10, fontFamily: "mono", textColor: "textMuted", singleLine: true }, en)
         ),
-        h("Spacer"),
         h("Text", {
+          grow: 1,
+          shrink: 1,
+          minWidth: 0,
+          textAlign: "end",
           fontSize: emphasize ? 13 : 11,
           fontWeight: emphasize ? 700 : 600,
           fontFamily: "mono",
           fontFeatures: "tnum",
           textColor: "text",
-          singleLine: true
+          wrap: true
         }, val)
       );
     }
@@ -456,14 +459,15 @@
                 h("Row", {
                   key: "qrToggle",
                   alignItems: "center",
+                  justify: "center",
+                  width: 22,
                   height: 22,
-                  padding: [0, 6],
                   radius: 5,
                   hover: { background: "surfaceHover" },
                   pressed: { background: "surfacePressed" },
-                  tooltip: tr.qrToggleTooltip,
+                  tooltip: tr.qrToggleTooltip + " (" + (qrMode === "text" ? tr.qrText : tr.qrWifi) + ")",
                   onClick: toggleQrMode
-                }, h("Text", { fontSize: 10.5, fontFamily: "mono", fontWeight: 600, textColor: "textMuted", singleLine: true }, qrMode === "text" ? tr.qrText : tr.qrWifi)),
+                }, h("Icon", { name: "qr-code", fontSize: 13, textColor: "textMuted" })),
                 h("Row", {
                   key: "copyBtn",
                   alignItems: "center",
@@ -539,11 +543,11 @@
                         padding: [9, 10, 0, 10],
                         gap: 6
                       },
-                        // Authority header
+                        // Authority header (wraps on very narrow panels)
                         h("Column", { fillWidth: true, alignItems: "center", gap: 1 },
-                          h("Text", { fontSize: 10.5, fontWeight: 700, fontFamily: "mono", letterSpacing: 0.4, textColor: "text", align: "center", singleLine: true },
+                          h("Text", { fontSize: 10, fontWeight: 700, fontFamily: "mono", letterSpacing: 0.2, textColor: "text", align: "center", wrap: true },
                             "LOCAL AREA NETWORK AUTHORITY"),
-                          h("Text", { fontSize: 10, fontWeight: 600, fontFamily: "mono", letterSpacing: 0.4, textColor: "textMuted", align: "center", singleLine: true },
+                          h("Text", { fontSize: 9.5, fontWeight: 600, fontFamily: "mono", letterSpacing: 0.2, textColor: "textMuted", align: "center", wrap: true },
                             "IEEE 802.11 WIRELESS TERRITORY")
                         ),
 
@@ -593,55 +597,73 @@
                         background: "text",
                         padding: [9, 10, 9, 10],
                         gap: 10,
-                        alignItems: "center"
+                        alignItems: "center",
+                        wrap: true
                       },
-                        h("Column", { grow: 1, gap: 8 },
+                        h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 8 },
                           h("Row", { alignItems: "center", gap: 6 },
-                            h("Icon", { name: "wifi", fontSize: 18, textColor: "surface" }),
-                            h("Column", { gap: 1 },
-                              h("Text", { fontSize: 10, fontWeight: 700, fontFamily: "mono", letterSpacing: 0.5, textColor: "surface", singleLine: true },
+                            h("Icon", { name: "wifi", fontSize: 18, textColor: "surface", shrink: 0 }),
+                            h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 1 },
+                              h("Text", { fontSize: 10, fontWeight: 700, fontFamily: "mono", letterSpacing: 0.5, textColor: "surface", wrap: true },
                                 qrMode === "text" ? tr.scanText : tr.scanJoin),
-                              h("Text", { fontSize: 10, fontFamily: "mono", textColor: "textFaint", singleLine: true },
+                              h("Text", { fontSize: 10, fontFamily: "mono", textColor: "textFaint", wrap: true },
                                 [info.phy, info.txRate === null ? "" : info.txRate + "M"].filter(Boolean).join(" · ") || "—")
                             )
                           ),
                           h("Column", { gap: 1 },
                             h("Text", { fontSize: 10, fontFamily: "mono", letterSpacing: 0.6, textColor: "textFaint", singleLine: true },
                               tr.deviceMac),
-                            h("Text", { fontSize: 10.5, fontWeight: 700, fontFamily: "mono", fontFeatures: "tnum", textColor: "surface", singleLine: true },
+                            h("Text", { fontSize: 10.5, fontWeight: 700, fontFamily: "mono", fontFeatures: "tnum", textColor: "surface", wrap: true },
                               dash(info.mac)),
                             h("Text", { fontSize: 10, fontFamily: "mono", textColor: "textFaint", singleLine: true },
                               dash(info.host))
                           )
                         ),
-                        uiQrCode({
-                          value: qrPayload,
-                          size: 94,
-                          invert: true,
-                          quietZone: 1,
-                          ec: "L",
-                          fg: "surface",
-                          bg: "text",
-                          onClick: toggleQrMode
-                        })
+                        h("Box", { shrink: 0 },
+                          uiQrCode({
+                            value: qrPayload,
+                            size: 80,
+                            invert: true,
+                            quietZone: 1,
+                            ec: "L",
+                            fg: "surface",
+                            bg: "text",
+                            onClick: toggleQrMode
+                          })
+                        )
                       )
                     )
                   )
                 ),
 
             detail: () => ({
-              title: tr.detailTitle,
-              subtitle: qrMode === "text" ? tr.detailSubText : tr.detailSubWifi,
-              backLabel: tr.backLabel,
-              actions: [
-                uiIconButton({
-                  key: "copyQrBtn",
-                  icon: copied ? "check" : "copy",
-                  color: copied ? "success" : "textMuted",
-                  tooltip: tr.copyQr,
-                  onClick: () => { copyText(qrPayload); copied = true; invalidate(); }
-                })
-              ],
+              showNavBar: false,
+              header: h("Column", { fillWidth: true, gap: 6 },
+                h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
+                  h("Row", {
+                    key: "navBack",
+                    width: 26, height: 26,
+                    alignItems: "center", justify: "center",
+                    radius: 6,
+                    hover: { background: "surfaceHover" },
+                    pressed: { background: "surfacePressed" },
+                    tooltip: tr.backLabel,
+                    onClick: navPop
+                  }, h("Icon", { name: "chevron-left", fontSize: 15, textColor: "textMuted" })),
+                  h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 0 },
+                    h("Text", { fontSize: 13, fontWeight: 650, textColor: "text", singleLine: true, shrink: 1 }, tr.detailTitle),
+                    h("Text", { fontSize: 10.5, textColor: "textMuted", singleLine: true, shrink: 1 }, qrMode === "text" ? tr.detailSubText : tr.detailSubWifi)
+                  ),
+                  uiIconButton({
+                    key: "copyQrBtn",
+                    icon: copied ? "check" : "copy",
+                    color: copied ? "success" : "textMuted",
+                    tooltip: tr.copyQr,
+                    onClick: () => { copyText(qrPayload); copied = true; invalidate(); }
+                  })
+                ),
+                uiDivider()
+              ),
               body: [
                 h("Column", { fillWidth: true, gap: 6 },
                   h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, tr.qrPreview),
@@ -666,26 +688,30 @@
                     onChange: (v) => { draftSsid = String(v || ""); }
                   }),
                   h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, tr.passSetting),
-                  h("Row", { fillWidth: true, gap: 8, alignItems: "center" },
+                  h("Column", { fillWidth: true, gap: 6 },
                     h("Input", {
                       key: "passInput",
-                      grow: 1,
+                      fillWidth: true,
                       type: showPass ? "text" : "password",
                       value: draftPass,
                       placeholder: tr.passPlaceholder,
                       onChange: (v) => { draftPass = String(v || ""); }
                     }),
-                    h("Button", {
-                      key: "togglePass",
-                      variant: "soft",
-                      onClick: () => { showPass = !showPass; invalidate(); }
-                    }, showPass ? tr.hidePass : tr.showPass)
+                    h("Row", { fillWidth: true, justifyContent: "flex-end" },
+                      h("Button", {
+                        key: "togglePass",
+                        variant: "soft",
+                        shrink: 0,
+                        onClick: () => { showPass = !showPass; invalidate(); }
+                      }, showPass ? tr.hidePass : tr.showPass)
+                    )
                   ),
-                  h("Row", { fillWidth: true, gap: 8, padding: [4, 0, 0, 0] },
+                  h("Row", { fillWidth: true, gap: 8, padding: [4, 0, 0, 0], wrap: true },
                     h("Button", {
                       key: "saveSettings",
                       variant: "primary",
                       grow: 1,
+                      minWidth: 140,
                       onClick: () => {
                         customSsid = draftSsid.trim();
                         // Only non-sensitive preferences are persisted.
@@ -697,6 +723,7 @@
                     h("Button", {
                       key: "toggleCode",
                       variant: "soft",
+                      shrink: 0,
                       onClick: toggleQrMode
                     }, tr.toggleCode)
                   )

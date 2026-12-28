@@ -18,6 +18,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/agy-resets/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/agy-resets/preview-dark.png" width="310" alt="Preview">
 
-ScriptBoard 社区 · v1.0.1 · [查看组件源码](../widgets/agy-resets/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/agy-resets/en.html)
+ScriptBoard 社区 · v1.0.2 · [查看组件源码](../widgets/agy-resets/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/agy-resets/en.html)
 
 </details>

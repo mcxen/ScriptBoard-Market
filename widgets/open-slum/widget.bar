@@ -1,4 +1,4 @@
-<bar protocol-version="0" version="1.2.0" id="open-slum"
+<bar protocol-version="0" version="1.3.0" id="open-slum"
      title="Open SLUM 监控" category="network" icon="activity"
      description="查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。"
      homepage="https://open-slum.org/" refresh="10m" material="glass">
@@ -126,14 +126,14 @@
           if (!before) continue;
           const recovered = incident(before) && reachable(domain);
           if ((reachable(before) && incident(domain)) || recovered) {
-            changes.push(domain.name + " · " + (recovered ? (en ? "Recovered" : "恢复可达") : states[domain.status][en ? 1 : 0]));
+            changes.push(domain.name + (en ? ": " : "：") + (recovered ? (en ? "Recovered" : "恢复可达") : states[domain.status][en ? 1 : 0]));
           }
         }
       }
       if (changes.length) {
         try {
           await $metrix.notify({
-            id: "slum-incidents", title: "Open SLUM · " + changes.length + (en ? (changes.length === 1 ? " change" : " changes") : " 项变化"),
+            id: "slum-incidents", title: "Open SLUM" + (en ? ": " : "：") + changes.length + (en ? (changes.length === 1 ? " change" : " changes") : " 项变化"),
             body: changes.slice(0, 3).join("\n") + (changes.length > 3 ? "\n…" : "")
           });
           alertError = false;
@@ -236,7 +236,7 @@
     export function data() {
       return {
         id: "open-slum",
-        version: "1.2.0",
+        version: "1.3.0",
         description: "将 Open SLUM 原始 HTML 监控网页规范化为结构化站点状态与异常告警流",
         operations: {
           snapshot: {
@@ -367,20 +367,42 @@
         const count = domains.filter(reachable).length;
         const issues = domains.filter(incident).length;
         const ratio = count + "/" + domains.length;
-        const problem = env.offline ? tr("离线模式", "Offline") :
-          failure === "SLUM HTML" ? tr("站点数据不完整", "Incomplete status page") :
-          failure === "SLUM timestamp" ? tr("来源时间早于缓存", "Older source timestamp") :
-          failure || (snapshot && stale(snapshot) ? tr("来源超过 30 分钟未更新", "Source over 30 min old") : "");
+        // Distinguish three situations so the banner never calls fresh cached
+        // data "stale": offline, fetch/parse failure with cache, and old cache.
+        const staleNow = !!(snapshot && stale(snapshot));
+        let problem = "";
+        let banner = "";
+        if (env.offline) {
+          problem = tr("离线模式，无法更新站点状态", "Offline mode; status cannot be refreshed");
+          if (snapshot) banner = tr("离线模式，显示上次缓存数据", "Offline; showing the last cached snapshot");
+        } else if (failure === "SLUM HTML") {
+          problem = tr("站点返回内容不完整，暂时无法解析", "The status page is incomplete and could not be parsed");
+          if (snapshot) banner = tr("更新失败：站点内容不完整，仍显示缓存数据", "Refresh failed: incomplete status page; showing cached data");
+        } else if (failure === "SLUM timestamp") {
+          problem = tr("来源时间早于本地缓存，已保留旧数据", "Source timestamp is older than cache; cached data kept");
+          if (snapshot) banner = tr("来源时间异常，仍显示缓存数据", "Unexpected source timestamp; showing cached data");
+        } else if (failure) {
+          const code = String(failure);
+          problem = tr("站点暂时不可用（", "Source unavailable (") + code + "）";
+          if (snapshot) banner = tr("刷新失败（", "Refresh failed (") + code + tr("），正在显示缓存数据", "); showing cached data");
+        } else if (staleNow) {
+          banner = tr("来源超过 30 分钟未更新", "Source has not updated for over 30 minutes");
+        }
         const tray = inputs.tray === "issues" ? String(issues) : ratio;
         const refreshNow = () => refresh(env, true);
-        const warning = problem && snapshot ? $ui.staleError(tr("旧数据 · ", "Stale · ") + problem) : null;
+        const warning = banner ? $ui.staleError(banner) : null;
         const note = tr("受保护表示可达，内容未经验证。", "Protected sites respond, but content is unverified.");
         const time = snapshot ? timestamp(snapshot.time) : "";
-        const summary = tr("可达域名", "Reachable") + " " + ratio + "  ·  " + tr("异常 ", "Issues ") + issues;
+        const summary = tr("可达 ", "Reachable ") + ratio + "，" + tr("异常 ", "Issues ") + issues;
 
         function groupRow(group) {
           const status = group.status;
-          const value = group.domains.filter(reachable).length + "/" + group.domains.length;
+          const reachableCount = group.domains.filter(reachable).length;
+          const value = reachableCount + "/" + group.domains.length;
+          const groupIssues = group.domains.filter(incident).length;
+          const valueTone = groupIssues > 0
+            ? (status === "DOWN" || status === "TIMEOUT" ? "danger" : "warning")
+            : "textMuted";
           return h("Row", {
             key: group.id, fillWidth: true, height: 34, gap: 9, alignItems: "center",
             hover: { background: "surfaceHover" }, radius: 6,
@@ -388,7 +410,7 @@
           },
             h("Box", { width: 6, height: 6, radius: 3, background: states[status][2] }),
             text(group.name, 13, "text", { grow: 1, shrink: 1, fontWeight: 500 }),
-            text(value, 12, "textMuted"),
+            text(value, 12, valueTone),
             text(status === "UP" ? tr("正常", "Up") : states[status][en ? 1 : 0], 12,
               status === "UP" ? "textMuted" : states[status][2], { width: en ? 65 : 44, textAlign: "right" }),
             h("Icon", { name: "chevron-right", width: 12, height: 12, fontSize: 12, textColor: "textFaint" })
@@ -402,9 +424,13 @@
             loading, onRefresh: refreshNow, refreshTip: tr("刷新", "Refresh")
           });
           if (!domains.length) {
+            const available = snapshot
+              ? tr("可用分组：", "Available groups: ") +
+                snapshot.groups.map(group => group.id).join(en ? ", " : "、")
+              : "";
             return { header, body: [
               snapshot ? $ui.empty({ title: tr("没有匹配的分组", "No matching groups"),
-                subtitle: snapshot.groups.map(group => group.id).join(", ") }) :
+                subtitle: available }) :
               problem ? $ui.empty({ title: tr("暂无监控数据", "No monitoring data"), subtitle: problem }) : $ui.skeleton("hero")
             ] };
           }
@@ -428,7 +454,7 @@
             ),
             h("Column", { fillWidth: true, gap: 8 },
               strip(values, 12),
-              h("Row", { fillWidth: true, gap: labels.length > 3 ? 7 : 13, alignItems: "center" },
+              h("Row", { fillWidth: true, gap: labels.length > 3 ? 7 : 13, alignItems: "center", wrap: true },
                 ...labels.map(entry => h("Row", { gap: 5, alignItems: "center" },
                   h("Box", { width: 6, height: 6, radius: 2, background: entry[2] }),
                   text(entry[0] + " " + entry[1], 11, "textMuted"))))
@@ -469,7 +495,7 @@
           tray: {
             icon: "lucide:activity", iconTemplate: true,
             title: inputs.tray === "icon" ? "" : (!domains.length || problem ? "--" : tray),
-            tooltip: "Open SLUM · " + (problem || (domains.length ? summary : tr("暂无数据", "No data")))
+            tooltip: "Open SLUM：" + (problem || banner || (domains.length ? summary : tr("暂无数据", "No data")))
           },
           panel: $ui.navStack(nav, { overview, group: detail }, {
             preferredWidth: 336, gap: 11, backLabel: tr("返回", "Back")

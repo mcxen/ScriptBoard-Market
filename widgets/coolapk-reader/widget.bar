@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.1.4"
+     version="1.1.5"
      id="coolapk-reader"
      title="酷安阅读器"
      category="life"
@@ -126,7 +126,7 @@ const I18N = {
     selectPost: "选择一篇帖子", selectPostDesc: "从左侧列表点选帖子，这里会展示完整正文、长文图文块、高清图片网格与回复。",
     readFirst: "阅读第一篇", refreshList: "刷新列表",
     backToList: "列表", postDetail: "帖子详情", articleDetail: "长文详情",
-    articleBadge: "长文", imagesN: "{n}图",
+    articleBadge: "长文", imagesN1: "{n}图", imagesN: "{n}图",
     replies: "回复", loadedN: "已加载 {n} 条", noComments: "暂无评论", noCommentsDesc: "这篇帖子暂时还没有评论",
     hotFallbackNotice: "最新回复接口触发酷安验证码风控，当前展示热门回复。",
     replyLoadFailed: "回复加载失败，可重试或登录后查看。",
@@ -153,7 +153,7 @@ const I18N = {
     replyAuthorPrefix: "回复 @{name}",
     panelTitle: "帖子详情",
     statLikes: "点赞", statReplies: "回复", statReads: "阅读", statDevice: "机型",
-    listLoading: "加载中…"
+    listLoading: "加载中…", replyCount: "{n}评", loadFailed: "加载失败"
   },
   en: {
     appName: "CoolAPK",
@@ -167,7 +167,7 @@ const I18N = {
     selectPost: "Select a post", selectPostDesc: "Pick a post from the list to read the full text, article blocks, image grid and replies here.",
     readFirst: "Read first post", refreshList: "Refresh list",
     backToList: "List", postDetail: "Post detail", articleDetail: "Article",
-    articleBadge: "Article", imagesN: "{n} photos",
+    articleBadge: "Article", imagesN1: "{n} photo", imagesN: "{n} photos",
     replies: "Replies", loadedN: "{n} loaded", noComments: "No comments yet", noCommentsDesc: "This post has no comments for now",
     hotFallbackNotice: "The latest-replies endpoint is gated by CoolAPK captcha risk control; showing hot replies instead.",
     replyLoadFailed: "Failed to load replies. Retry or sign in.",
@@ -194,7 +194,7 @@ const I18N = {
     replyAuthorPrefix: "Reply to @{name}",
     panelTitle: "Post detail",
     statLikes: "Likes", statReplies: "Replies", statReads: "Views", statDevice: "Device",
-    listLoading: "Loading…"
+    listLoading: "Loading…", replyCount: "{n} cmt", loadFailed: "Failed to load"
   }
 };
 let lang = "zh";
@@ -205,6 +205,7 @@ function tr(key, vars) {
   return s;
 }
 function modeLabel(key) { return tr("mode_" + key) || MODES[key].label; }
+function imagesN(n) { return tr(n === 1 ? "imagesN1" : "imagesN", { n: n }); }
 
 const nav = $ui.createNav("list");
 let mode = "hot";
@@ -1168,19 +1169,19 @@ function feedListItems(forGrid) {
     } else if (coverUrl) {
       prefetched += 1;
     }
-    const tag = f.isArticle ? tr("articleBadge") : (f.picArr.length ? tr("imagesN", { n: f.picArr.length }) : "");
+    const tag = f.isArticle ? tr("articleBadge") : (f.picArr.length ? imagesN(f.picArr.length) : "");
     const baseSub = [f.author, timeLabel(f.dateline)].filter(Boolean).join(" · ");
     const it = {
       id: f.id,
       title: f.title,
       subtitle: forGrid ? baseSub : [baseSub, tag].filter(Boolean).join(" · "),
       trailing: "♥ " + compactNum(f.likeNum),
-      meta: compactNum(f.replyNum) + "评"
+      meta: tr("replyCount", { n: compactNum(f.replyNum) })
     };
     if (cover && cover.status === "ok") { it.thumb = cover.src; it.src = cover.src; }
     if (forGrid) {
       if (f.isArticle) { it.badge = tr("articleBadge"); it.badgeTone = "accent"; }
-      else if (f.picArr.length) { it.badge = tr("imagesN", { n: f.picArr.length }); it.badgeTone = "neutral"; }
+      else if (f.picArr.length) { it.badge = imagesN(f.picArr.length); it.badgeTone = "neutral"; }
       if (!(cover && cover.status === "ok")) it.icon = f.isArticle ? "kubai:newspaper" : "layers";
     }
     return it;
@@ -1238,8 +1239,10 @@ function renderImageGroup(items, keyPrefix, compact) {
       key: keyPrefix + "-gal",
       layout: "grid",
       minColumnWidth: compact ? 120 : 160,
-      // 有原始宽高时交由 item 比例保留竖图；否则单图 auto、多图 4:3
-      aspectRatio: okItems.some(g => g.aspectRatio) ? "auto" : (count === 1 ? "auto" : (count >= 5 ? "1:1" : "4:3")),
+      // 面板紧凑模式统一 4:3 裁切，避免单张竖图把面板撑得过高；详情大页保留原始比例。
+      aspectRatio: compact
+        ? "4:3"
+        : (okItems.some(g => g.aspectRatio) ? "auto" : (count === 1 ? "auto" : (count >= 5 ? "1:1" : "4:3"))),
       maxItems: compact ? 6 : 9,
       gap: compact ? "xs" : "sm",
       captionMode: "overlay",
@@ -1409,7 +1412,9 @@ loadStore();
 export default {
   async scheduled() { await loadMode(mode, { manual: false }); },
   render(env) {
-    lang = String((env && env.lang) || "zh").toLowerCase() === "en" ? "en" : "zh";
+    // Bar runtime may pass zh/en/ja/ru; this widget ships zh + English, so
+    // non-Chinese languages fall back to English rather than Chinese.
+    lang = String((env && env.lang) || "zh").toLowerCase().indexOf("zh") === 0 ? "zh" : "en";
     cookie = String((env && env.inputs && env.inputs.cookie) || "").trim();
     syncManualCookies();
     const auth = readAuthState();
@@ -1422,18 +1427,17 @@ export default {
     const renderPanelList = () => h("Column", { fillWidth: true, gap: 10 },
       $ui.topBar({
         icon: "kubai:newspaper", title: tr("appName"),
-        subtitle: auth.loggedIn ? ((auth.username ? auth.username + " · " : "") + auth.sourceLabel) : "",
-        badge: auth.badge, badgeTone: auth.badgeTone,
+        // 顶栏空间有限：只放用户名；登录方式（手动 Cookie / WebView）在 tooltip 与设置中可见。
+        subtitle: auth.loggedIn ? (auth.username || tr("loggedIn")) : "",
         loading: loading, onRefresh: () => refreshFeeds(true),
         actions: [
           $ui.iconButton({
             icon: auth.loggedIn ? "kubai:user-check" : "kubai:log-in",
-            tooltip: auth.loggedIn ? tr("reloginTooltip") : tr("loginTooltip"),
+            tooltip: (auth.loggedIn ? tr("reloginTooltip") : tr("loginTooltip")) +
+              (auth.loggedIn && auth.sourceLabel ? "（" + auth.sourceLabel + "）" : ""),
             status: auth.authenticating ? "loading" : "",
             onClick: triggerLogin
-          }),
-          $ui.iconButton({ icon: "kubai:shield-alert", tooltip: tr("deviceResetTooltip"), onClick: () => { confirmDeviceReset = !confirmDeviceReset; $metrix.invalidate(); } }),
-          $ui.iconButton({ icon: "kubai:panel-right-open", tooltip: tr("openDetail"), onClick: () => $metrix.openDetail() })
+          })
         ]
       }),
       h("Row", { fillWidth: true, gap: 8, alignItems: "center", justify: "start", justifyContent: "flex-start" },
@@ -1447,14 +1451,27 @@ export default {
         }, auth.authenticating ? tr("loginBusy") : tr("login")) : null
       ),
       ...renderStatusBanners("panel"),
-      lastError ? $ui.staleError(lastError) : null,
       loading && !listItems.length
         ? $ui.skeleton({ variant: "list", count: 5 })
-        : $ui.list(listItems, {
-            key: "panel-feeds", density: "compact", dividers: true, chevron: true, thumbSize: 32,
-            selected: validSelected, emptyIcon: "compass", emptyTitle: tr("noPosts"), emptyDescription: tr("noPostsDesc"),
-            onSelect: async id => { nav.push("article", { id: id }); await openPost(id, false); }
-          })
+        : (lastError && !listItems.length
+            // 首次加载失败且无缓存：单一错误空态 + 重试，避免横幅与「暂无帖子」重复。
+            ? h("Column", { fillWidth: true, gap: 10 },
+                $ui.emptyState({
+                  icon: "alert-triangle",
+                  title: tr("loadFailed"),
+                  description: lastError,
+                  actionLabel: tr("retry"),
+                  onAction: () => refreshFeeds(true)
+                })
+              )
+            : h("Column", { fillWidth: true, gap: 10 },
+                lastError ? $ui.staleError(lastError) : null,
+                $ui.list(listItems, {
+                  key: "panel-feeds", density: "compact", dividers: true, chevron: true, thumbSize: 32,
+                  selected: validSelected, emptyIcon: "compass", emptyTitle: tr("noPosts"), emptyDescription: tr("noPostsDesc"),
+                  onSelect: async id => { nav.push("article", { id: id }); await openPost(id, false); }
+                })
+              ))
     );
 
     const renderPanelArticle = () => {
@@ -1606,7 +1623,7 @@ export default {
         h("Column", { fillWidth: true, padding: [18, 22, 26, 22], gap: 14 },
           h("Row", { fillWidth: true, gap: 8, alignItems: "center", justify: "spaceBetween", justifyContent: "space-between", wrap: true },
             h("Row", { gap: 6, alignItems: "center", grow: 1, minWidth: 180 },
-              detail.isArticle ? $ui.badge(tr("articleBadge"), "accent") : (detail.picArr.length ? $ui.badge(tr("imagesN", { n: detail.picArr.length }), "neutral") : null),
+              detail.isArticle ? $ui.badge(tr("articleBadge"), "accent") : (detail.picArr.length ? $ui.badge(imagesN(detail.picArr.length), "neutral") : null),
               h("Text", { fontSize: 12, textColor: "textMuted", grow: 1, minWidth: 0, wrap: true }, byline)
             ),
             h("Row", { gap: 6, alignItems: "center", noShrink: true, justify: "end", justifyContent: "flex-end" },
@@ -1652,9 +1669,15 @@ export default {
 
     return {
       tray: {
-        title: feeds.length ? "酷安 · " + modeLabel(mode) : "酷安",
+        title: tr("appName"),
         icon: "kubai:newspaper",
-        tooltip: detail ? detail.title : "酷安阅读器"
+        tooltip: detail ? detail.title : tr("appName"),
+        menu: [
+          { label: tr("openDetailBig"), onClick: () => { try { $metrix.openDetail(); } catch (e) {} } },
+          { label: tr("reload"), onClick: () => refreshFeeds(true) },
+          { separator: true },
+          { label: tr("deviceResetTooltip"), onClick: () => { confirmDeviceReset = true; $metrix.invalidate(); } }
+        ]
       },
       panel: panel,
       detail: detailView

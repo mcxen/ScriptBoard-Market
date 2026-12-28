@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.2.0"
+     version="1.2.1"
      id="weather-pastel-cards"
      title="晴彩天气 Pastel Weather"
      category="life"
@@ -143,12 +143,30 @@
     // ---------- $ui compatibility shims for older hosts ----------
     const ui = (typeof $ui !== "undefined" && $ui) ? $ui : null;
     function uiTopBar(opts) {
-      if (ui && typeof ui.topBar === "function") return ui.topBar(opts);
-      return h("Row", { fillWidth: true, alignItems: "center", gap: 6, height: 28 },
-        h("Icon", { name: opts.icon || "map-pin", size: 14 }),
-        h("Text", { fontSize: 13, fontWeight: 600, singleLine: true, shrink: 1 }, opts.title || ""),
-        h("Spacer"),
-        opts.onRefresh ? h("Button", { onClick: opts.onRefresh }, T("refresh")) : null);
+      // Custom two-line header: the host $ui.topBar renders title+subtitle on
+      // one fixed-height row and truncates badly at ~260 DIP panel width.
+      const right = [];
+      if (Array.isArray(opts.actions)) right.push(...opts.actions);
+      if (opts.onRefresh) {
+        right.push(uiIconButton({
+          icon: "refresh-cw",
+          tooltip: T("refresh"),
+          status: opts.refreshStatus,
+          spin: !!opts.loading,
+          onClick: opts.onRefresh,
+        }));
+      }
+      return h("Column", { fillWidth: true, gap: 2 },
+        h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
+          opts.icon ? h("Icon", { name: opts.icon, size: 14, textColor: "textMuted", shrink: 0 }) : null,
+          h("Text", { fontSize: 13.5, fontWeight: 650, singleLine: true, shrink: 1 }, opts.title || ""),
+          h("Spacer"),
+          h("Row", { alignItems: "center", gap: 4, shrink: 0 }, ...right)
+        ),
+        opts.subtitle
+          ? h("Text", { fontSize: 10.5, textColor: "textMuted", singleLine: true, shrink: 1 }, opts.subtitle)
+          : null
+      );
     }
     function uiIconButton(opts) {
       if (ui && typeof ui.iconButton === "function") return ui.iconButton(opts);
@@ -627,16 +645,17 @@
           padding: opts.padding || [10, 12],
           gap: opts.gap != null ? opts.gap : 4,
           ...(opts.alignItems ? { alignItems: opts.alignItems } : {}),
+          ...(opts.wrap ? { wrap: true } : {}),
         }, ...children)
       );
     }
 
-    function pastelTile({ value, unit, label, sub, extra, tone, wmSvg, wmSize, wmRotate, padding }) {
+    function pastelTile({ value, unit, label, sub, extra, tone, wmSvg, wmSize, wmRotate, padding, minWidth }) {
       return makeTile({
         grow: 1,
         shrink: 1,
         basis: 0,
-        minWidth: 0,
+        minWidth: minWidth != null ? minWidth : 0,
         radius: 14,
         background: tone.bg,
         borderColor: tone.border,
@@ -674,20 +693,20 @@
           fontSize: 11.5,
           fontWeight: 600,
           textColor: tone.value,
-          singleLine: true,
+          wrap: true,
           rawColor: true,
         }, label),
         h("Text", {
           fontSize: 10,
           textColor: tone.sub,
-          singleLine: true,
+          wrap: true,
           rawColor: true,
         }, sub),
         extra ? h("Text", {
           fontSize: 10,
           fontFeatures: "tnum",
           textColor: tone.sub,
-          singleLine: true,
+          wrap: true,
           rawColor: true,
         }, extra) : null
       );
@@ -734,14 +753,14 @@
             fontSize: 10.5,
             fontWeight: 500,
             textColor: "rgba(255,255,255,0.84)",
-            singleLine: true,
+            wrap: true,
             rawColor: true,
           }, sub),
           extra ? h("Text", {
             fontSize: 10,
             fontFeatures: "tnum",
             textColor: "rgba(255,255,255,0.74)",
-            singleLine: true,
+            wrap: true,
             rawColor: true,
           }, extra) : null
         )
@@ -792,7 +811,7 @@
           h("Spacer"),
           d.isSample ? h("Text", { fontSize: 10, textColor: pal.muted, rawColor: true }, T("sampleBadge")) : null
         ),
-        h("Row", { fillWidth: true, alignItems: "end", gap: 10 },
+        h("Row", { fillWidth: true, alignItems: "end", gap: 10, wrap: true },
           h("Text", {
             fontSize: 42,
             fontWeight: 700,
@@ -801,15 +820,16 @@
             textColor: pal.ink,
             contentTransition: { numeric: true },
             singleLine: true,
+            shrink: 0,
             rawColor: true,
           }, fmtDeg(d.temp)),
-          h("Column", { padding: [0, 0, 4, 0], gap: 2 },
-            h("Text", { fontSize: 12.5, fontWeight: 600, textColor: pal.ink, singleLine: true, rawColor: true }, comfort),
+          h("Column", { grow: 1, shrink: 1, minWidth: 120, padding: [0, 0, 4, 0], gap: 2 },
+            h("Text", { fontSize: 12.5, fontWeight: 600, textColor: pal.ink, wrap: true, rawColor: true }, comfort),
             h("Text", {
               fontSize: 11,
               fontFeatures: "tnum",
               textColor: pal.muted,
-              singleLine: true,
+              wrap: true,
               rawColor: true,
             }, T("feelsHum", { f: fmtDeg(d.feels), h: Math.round(d.humidity) }))
           )
@@ -957,8 +977,8 @@
         if ($metrix && $metrix.invalidate) $metrix.invalidate();
       };
 
-      const topHeader = h("Row", { fillWidth: true, alignItems: "center", gap: 10 },
-        h("Row", { alignItems: "center", gap: 8 },
+      const topHeader = h("Row", { fillWidth: true, alignItems: "center", gap: 10, wrap: true },
+        h("Row", { alignItems: "center", gap: 8, shrink: 1, minWidth: 0 },
           h("Box", {
             width: 30,
             height: 30,
@@ -966,18 +986,18 @@
             background: ht.badgeBg,
             alignItems: "center",
             justify: "center",
+            shrink: 0,
             rawColor: true,
           },
             h("Icon", { svg: cond.icon, size: 16, width: 16, height: 16, textColor: ht.badgeFg, rawColor: true })
           ),
-          h("Column", { gap: 1 },
-            h("Row", { alignItems: "center", gap: 8 },
-              h("Text", { fontSize: 17, fontWeight: 700, textColor: pal.ink, singleLine: true, rawColor: true }, d.place.name),
-              h("Text", { fontSize: 12, textColor: pal.muted, singleLine: true, rawColor: true }, [d.place.region, fmtCoords(d.place.lat, d.place.lon)].filter(Boolean).join(" · "))
-            )
+          h("Column", { gap: 1, shrink: 1, minWidth: 0 },
+            h("Text", { fontSize: 17, fontWeight: 700, textColor: pal.ink, singleLine: true, shrink: 1, rawColor: true }, d.place.name),
+            h("Text", { fontSize: 12, textColor: pal.muted, singleLine: true, shrink: 1, rawColor: true }, [d.place.region, fmtCoords(d.place.lat, d.place.lon)].filter(Boolean).join(" · "))
           )
         ),
         h("Spacer"),
+        h("Row", { shrink: 0, alignItems: "center", gap: 6, wrap: true },
         h("Row", {
           padding: [4, 10],
           radius: 999,
@@ -1012,6 +1032,7 @@
           spin: !!pending,
           onClick: refresh,
         })
+        )
       );
 
       // Row 1: Ultra-wide horizontal hero banner + 2 vivid highlight tiles side-by-side
@@ -1019,13 +1040,14 @@
         grow: 1.55,
         shrink: 1,
         basis: 0,
-        minWidth: 0,
+        minWidth: 280,
         radius: 18,
         background: ht.bg,
         borderColor: ht.border,
         rawColor: true,
         layout: "horizontal",
         alignItems: "center",
+        wrap: true,
         padding: [16, 20],
         gap: 18,
         watermarkSvg: cond.wm,
@@ -1056,18 +1078,19 @@
             textColor: pal.ink,
             contentTransition: { numeric: true },
             singleLine: true,
+            shrink: 0,
             rawColor: true,
           }, fmtDeg(d.temp))
         ),
         h("Box", { width: 1, height: 74, background: pal.divider, rawColor: true }),
-        h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 8, paddingRight: 96 },
+        h("Column", { grow: 1, shrink: 1, minWidth: 150, gap: 8, paddingRight: 96 },
           h("Column", { gap: 2 },
-            h("Text", { fontSize: 15, fontWeight: 650, textColor: pal.ink, singleLine: true, rawColor: true }, comfort),
+            h("Text", { fontSize: 15, fontWeight: 650, textColor: pal.ink, wrap: true, rawColor: true }, comfort),
             h("Text", {
               fontSize: 12,
               fontFeatures: "tnum",
               textColor: pal.muted,
-              singleLine: true,
+              wrap: true,
               rawColor: true,
             }, today.hi != null && today.lo != null
               ? T("todayHighLow", { hi: fmtDeg(today.hi), lo: fmtDeg(today.lo), span: Math.round(today.hi - today.lo) })
@@ -1097,7 +1120,7 @@
         )
       );
 
-      const topHighlights = h("Row", { grow: 1, shrink: 1, basis: 0, minWidth: 0, gap: 10, alignItems: "stretch" },
+      const topHighlights = h("Row", { grow: 1, shrink: 1, basis: 300, minWidth: 280, gap: 10, alignItems: "stretch", wrap: true },
         accentTile({
           kicker: T("rainKicker"),
           value: rainProb + "%",
@@ -1121,7 +1144,7 @@
       );
 
       // Row 2: 4-Column Horizontal Pastel Bento Strip
-      const pastelStrip = h("Row", { fillWidth: true, gap: 10, alignItems: "stretch" },
+      const pastelStrip = h("Row", { fillWidth: true, gap: 10, alignItems: "stretch", wrap: true },
         pastelTile({
           value: fmtDeg(d.feels),
           unit: T("chipFeels"),
@@ -1132,6 +1155,7 @@
           wmSize: 58,
           wmRotate: 8,
           padding: [12, 14],
+          minWidth: 150,
         }),
         pastelTile({
           value: fmtNum(d.uv, 1),
@@ -1143,6 +1167,7 @@
           wmSize: 62,
           wmRotate: -12,
           padding: [12, 14],
+          minWidth: 150,
         }),
         pastelTile({
           value: Math.round(d.humidity) + "%",
@@ -1153,6 +1178,7 @@
           wmSize: 58,
           wmRotate: -8,
           padding: [12, 14],
+          minWidth: 150,
         }),
         pastelTile({
           value: String(Math.round(d.wind)),
@@ -1166,6 +1192,7 @@
           wmSize: 60,
           wmRotate: -5,
           padding: [12, 14],
+          minWidth: 150,
         })
       );
 
@@ -1186,7 +1213,7 @@
         grow: 1.55,
         shrink: 1,
         basis: 0,
-        minWidth: 0,
+        minWidth: 300,
         radius: 16,
         padding: [14, 16],
         gap: 12,
@@ -1195,11 +1222,11 @@
         borderColor: fc.border,
         rawColor: true,
       },
-        h("Row", { fillWidth: true, alignItems: "center", gap: 8 },
-          h("Text", { fontSize: 13, fontWeight: 650, textColor: pal.ink, singleLine: true, rawColor: true }, T("trendTitle")),
-          h("Text", { fontSize: 11.5, textColor: pal.muted, singleLine: true, rawColor: true }, T("currentMetric", { m: metricMeta.title })),
+        h("Row", { fillWidth: true, alignItems: "center", gap: 8, wrap: true },
+          h("Text", { fontSize: 13, fontWeight: 650, textColor: pal.ink, wrap: true, rawColor: true }, T("trendTitle")),
+          h("Text", { fontSize: 11.5, textColor: pal.muted, wrap: true, rawColor: true }, T("currentMetric", { m: metricMeta.title })),
           h("Spacer"),
-          h("Row", { padding: 2, radius: 999, background: fc.pillBg, gap: 2, rawColor: true },
+          h("Row", { padding: 2, radius: 999, background: fc.pillBg, gap: 2, shrink: 0, wrap: true, rawColor: true },
             [
               { id: "temp", label: T("metricTemp") },
               { id: "rain", label: T("tabRain") },
@@ -1278,7 +1305,7 @@
         grow: 1,
         shrink: 1,
         basis: 0,
-        minWidth: 0,
+        minWidth: 300,
         radius: 16,
         padding: [14, 16],
         gap: 9,
@@ -1345,9 +1372,9 @@
         h("Column", { fillWidth: true, padding: [18, 22, 22, 22], gap: 12 },
           topHeader,
           lastError && !d.isSample ? uiStaleError(T("staleBanner") + lastError) : null,
-          h("Row", { fillWidth: true, gap: 12, alignItems: "stretch" }, heroBanner, topHighlights),
+          h("Row", { fillWidth: true, gap: 12, alignItems: "stretch", wrap: true }, heroBanner, topHighlights),
           pastelStrip,
-          h("Row", { fillWidth: true, gap: 12, alignItems: "stretch" }, trendPanel, weeklyPanel)
+          h("Row", { fillWidth: true, gap: 12, alignItems: "stretch", wrap: true }, trendPanel, weeklyPanel)
         )
       );
     }

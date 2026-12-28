@@ -5,18 +5,30 @@
 // Language: meta({lang}) and render(ctx) both get lang ("zh" or "en").
 let EN = false;
 const t = (zh, en) => (EN ? en : zh);
+// Shipped copy is zh + English; ja/ru and any other non-zh locale use English.
+function isEnLang(lang) {
+  return !/^zh/i.test(String(lang || "zh"));
+}
+function localizeError(e) {
+  const s = String((e && e.message) || e || "");
+  if (/timeout|deadline|timed out/i.test(s)) return t("请求超时，请稍后重试", "Request timed out; try again later");
+  if (/network|fetch|offline|connection|dial|dns|resolve/i.test(s)) return t("网络不可用，请检查连接", "Network unavailable; check the connection");
+  if (/^5\d\d|HTTP 5\d\d|status 5\d\d/i.test(s)) return t("行情服务暂时不可用（5xx）", "Quote service unavailable (5xx)");
+  if (/^4\d\d|HTTP 4\d\d|status 4\d\d/i.test(s)) return t("行情服务拒绝了请求（4xx）", "Quote service rejected the request (4xx)");
+  return s || t("未知错误", "Unknown error");
+}
 
 const COINS = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE"];
 
 export function meta(a) {
-  EN = !!a && a.lang === "en";
+  EN = isEnLang(a && a.lang);
   return {
     name: t("加密货币", "Crypto"),
     description: t(
       "所选币种的实时价格线、现货、日 K 线和资金费率",
       "Spot price, a live price line, daily candles and funding rate for a coin"
     ),
-    version: "1.2.1",
+    version: "1.2.2",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "circle-dollar-sign",
@@ -84,6 +96,26 @@ function signed(n, digits) {
   return n > 0 ? "+" + s : s;
 }
 
+// Adaptive quote precision: BTC-sized prices keep 2 decimals with thousands
+// grouping; low-priced coins (DOGE/XRP) need 4-6 decimals or the headline
+// rounds to "0.12" and the 24h range to "0 – 0".
+function groupInt(intPart) {
+  return String(intPart).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+function fmtPrice(p) {
+  const n = num(p);
+  if (!(n > 0)) return "--";
+  let digits = n >= 1000 ? 2 : n >= 1 ? 4 : 6;
+  let s = n.toFixed(digits);
+  if (digits > 2) {
+    s = s.replace(/0+$/, "");
+    if (s.endsWith(".")) s += "00";
+  }
+  const dot = s.indexOf(".");
+  if (dot >= 0) return groupInt(s.slice(0, dot)) + s.slice(dot);
+  return groupInt(s);
+}
+
 function priceOf(src) {
   if (!src || src.error) return 0;
   const p = num(src.lastPrice || src.price);
@@ -138,7 +170,7 @@ function empty(title, why, lines) {
 }
 
 export function render(ctx) {
-  EN = ctx.lang === "en";
+  EN = isEnLang(ctx && ctx.lang);
   // Defensive guards: older hosts / bare sandboxes may omit vars or view.
   const vars = (ctx && ctx.vars) || {};
   const view = (ctx && ctx.view) || {};
@@ -152,11 +184,12 @@ export function render(ctx) {
   const lastBar = bars.length ? bars[bars.length - 1] : null;
   const px = priceOf(sources.ticker) || (lastBar ? lastBar.c : 0);
   if (px <= 0) {
-    const why =
+    const rawWhy =
       (sources.ticker && sources.ticker.error) ||
       (sources.klines && sources.klines.error) ||
-      t("无数据", "no data");
-    return empty(title, t("未能取到行情：", "Could not fetch quotes: ") + String(why), [
+      "";
+    const why = rawWhy ? localizeError(rawWhy) : t("无数据", "no data");
+    return empty(title, t("未能取到行情：", "Could not fetch quotes: ") + why, [
       t("需要网络才能取币安行情", "Needs the network for Binance quotes"),
     ]);
   }
@@ -174,7 +207,7 @@ export function render(ctx) {
     const hi = num(ticker.highPrice);
     const lo = num(ticker.lowPrice);
     if (hi > 0 && lo > 0) {
-      lines.push(t("24h ", "24h ") + lo.toFixed(0) + " – " + hi.toFixed(0));
+      lines.push(t("24h ", "24h ") + fmtPrice(lo) + " – " + fmtPrice(hi));
     }
   } else if (lastBar) {
     // Ticker failed: the headline is the last daily candle close, not a live quote.
@@ -202,9 +235,10 @@ export function render(ctx) {
   return {
     title: title,
     icon: "circle-dollar-sign",
-    big: px.toFixed(2),
+    big: fmtPrice(px),
     sub: (fromTicker ? t("24h ", "24h ") : t("较前一根 ", "vs previous ")) + signed(pct, 2) + "%",
     lines: lines,
     chart: chart,
+    layout: { title: "show" },
   };
 }

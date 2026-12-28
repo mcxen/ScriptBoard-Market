@@ -1,13 +1,13 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798443609998,
+  "updated_at": 1798446910475,
   "widgets": [
     {
       "id": "agy-resets",
       "kind": "bar",
       "name": "AgyResets",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "ScriptBoard 社区",
       "category": "other",
       "icon": "rotate-ccw",
@@ -16,9 +16,9 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "643c5ca340bf2cc311c118b45283cf1f462d43f05a4d346f7af16f9547c21e3a",
+      "sha256": "ef2c4cb0b736ea6be63566b635609ffc970f352ceeeba8d63cb2e4cfe730c02f",
       "created_at": 1796572815452,
-      "updated_at": 1798443609998,
+      "updated_at": 1798446910475,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
@@ -26,7 +26,7 @@
       "id": "agy-resets-card",
       "kind": "js",
       "name": "AgyResets · 卡片版",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "ScriptBoard 社区",
       "category": "other",
       "icon": "rotate-ccw",
@@ -35,15 +35,15 @@
         "network"
       ],
       "file": "widget.js",
-      "sha256": "443990a431f036181d06d73a054d88b14b3f270ce10ec6294f5e4e3c9882becf",
+      "sha256": "35ba7e31ce8ea050a684a0749fae36767e789a2e87e6538f3a3803c9014db820",
       "created_at": 1796572821093,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     },
     {
       "id": "anime-airing",
       "kind": "bar",
-      "name": "放送日历 · Anime Airing",
-      "version": "1.1.2",
+      "name": "放送日历 Anime Airing",
+      "version": "1.1.3",
       "author": "mcxen",
       "category": "life",
       "icon": "calendar-days",
@@ -52,17 +52,17 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "cf27de5a37749449be21bd4a21c35ca07da77c157f5e249673dc56a22b8291ef",
+      "sha256": "630efab5cf7425ca9ee54fbb981d624a119af00408db43cab04ac16831787b11",
       "created_at": 1796711793472,
-      "updated_at": 1798443609998,
+      "updated_at": 1798446910475,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
     {
       "id": "anime-trending",
       "kind": "bar",
-      "name": "热度榜 · Anime Trending",
-      "version": "1.1.1",
+      "name": "热度榜 Anime Trending",
+      "version": "1.1.2",
       "author": "mcxen",
       "category": "life",
       "icon": "trending-up",
@@ -71,9 +71,9 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "2bfdd8217b954ce7e46df220efd7b563cd743e7e94d20ba0bb731e02fc0f0219",
+      "sha256": "e488a4060d1a4c29b056f70acfe7113b68311d0989e1f43da1cf5fe9f142b441",
       "created_at": 1796712000753,
-      "updated_at": 1798443609998,
+      "updated_at": 1798446910475,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
@@ -81,7 +81,7 @@
       "id": "aqi-neon",
       "kind": "js",
       "name": "空气质量霓虹条",
-      "version": "1.1.2",
+      "version": "1.2.0",
       "author": "ScriptBoard 官方",
       "category": "life",
       "icon": "wind",
@@ -90,15 +90,15 @@
         "network"
       ],
       "file": "widget.js",
-      "sha256": "bf65086d74ba4972543f4d1be7b1460dd6ad9d94384a475ff9a4ec8c90069a51",
+      "sha256": "b7a302ff1c27fe4133c61c5a8e1f652f91b1168c19aefd629eb02ca6f30a8d23",
       "created_at": 1796293455747,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     },
     {
       "id": "bing-wallpapers",
       "kind": "js",
       "name": "必应每日壁纸",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "author": "ScriptBoard 官方",
       "category": "life",
       "icon": "sun",
@@ -107,15 +107,15 @@
         "network"
       ],
       "file": "widget.js",
-      "sha256": "ef4cf799ef96579f39b561c02d361cbcbab7f999eea7e3499d3dcc1682f81958",
+      "sha256": "2b1a819c90439e7ab1f5ed597d0f23976986f6f319978ab27561c351e6eee2f5",
       "created_at": 1796293465046,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     },
     {
       "id": "coolapk-reader",
       "kind": "bar",
       "name": "酷安阅读器",
-      "version": "1.1.4",
+      "version": "1.1.5",
       "author": "mcxen",
       "category": "life",
       "icon": "newspaper",
@@ -125,9 +125,9 @@
         "storage"
       ],
       "file": "widget.bar",
-      "sha256": "db6c4488af0cf3eeddf98cdd04702fc2da69c261eb3ee163d3ae145a40eddee2",
+      "sha256": "f3bbee74ca20d21efeee9fa617966647afd72531ed3aadad2dc7c39092914d1d",
       "created_at": 1798112521946,
-      "updated_at": 1798443609998,
+      "updated_at": 1798446910475,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
@@ -135,7 +135,7 @@
       "id": "crypto-spot",
       "kind": "js",
       "name": "加密货币行情",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "author": "ScriptBoard 官方",
       "category": "finance",
       "icon": "circle-dollar-sign",
@@ -144,15 +144,15 @@
         "network"
       ],
       "file": "widget.js",
-      "sha256": "6cdb209d2de3e31ccc7c7164c91415a9ce5c8a84be11cf3b698470f2f8e74725",
+      "sha256": "8db006a59bdc516b08f9b14799238c690c9dd2f4eb62450421ba681153ce7414",
       "created_at": 1796293449611,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     },
     {
       "id": "douban-daily-poster",
       "kind": "bar",
       "name": "豆瓣每日海报",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "author": "mcxen",
       "category": "life",
       "icon": "film",
@@ -161,9 +161,9 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "6e0d90c5ff40ac94a83778dba21d5c82d2f1eae362a92b93c0c20c13081cf0ec",
+      "sha256": "6dd03159656fcf86148d656423b1455e64e5dfba9e1f322ba6937622b525d250",
       "created_at": 1796717575220,
-      "updated_at": 1798443609998,
+      "updated_at": 1798446910475,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
@@ -171,22 +171,22 @@
       "id": "edge-health-glass",
       "kind": "bar",
       "name": "节点健康监控",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "author": "ScriptBoard 官方",
       "category": "system",
       "icon": "gauge",
       "description": "Apple 原生玻璃风格视觉布局模板（内置示例数据，非实时网络监控）/ Apple-native glass visual layout template with built-in sample data; not live network monitoring.",
       "permissions": [],
       "file": "widget.bar",
-      "sha256": "37e4925329e295925feac256734905fe2f49dc968bd466638fbf86074e38b5bd",
+      "sha256": "8da9524222505ecc98464cd29c6a8413d15574d0b01dfdbe62199d9b25fb11f7",
       "created_at": 1796293474251,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     },
     {
       "id": "fx-rates",
       "kind": "js",
       "name": "实时汇率看板",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "author": "ScriptBoard 官方",
       "category": "finance",
       "icon": "dollar-sign",
@@ -195,15 +195,15 @@
         "network"
       ],
       "file": "widget.js",
-      "sha256": "ba543ee1f4634c66f743e45b227d4a37a1053aa1a3c2fdcc1486ac1e09dc53cb",
+      "sha256": "2c64c286b36a4fd02ff70e95a59760e74d62fef956814737f17b84b26cda1292",
       "created_at": 1796293445350,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     },
     {
       "id": "gold-kv",
       "kind": "js",
       "name": "黄金实时看板",
-      "version": "2.1.2",
+      "version": "2.1.3",
       "author": "ScriptBoard 官方",
       "category": "finance",
       "icon": "coins",
@@ -212,15 +212,15 @@
         "network"
       ],
       "file": "widget.js",
-      "sha256": "90561f2a31bfc56d52af50d6dcef6fd8fbcc3d0abbbf4c19921f4b64e990c65e",
+      "sha256": "60dd6552945ad80c1105231d930a6049e924e175fb2319170d6bf16e2056a350",
       "created_at": 1796293440900,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     },
     {
       "id": "ip-dashboard",
       "kind": "js",
       "name": "IP 与网络看板",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "author": "ScriptBoard 官方",
       "category": "network",
       "icon": "globe",
@@ -229,15 +229,15 @@
         "network"
       ],
       "file": "widget.js",
-      "sha256": "846d871a0710b19ac7c965a6f65c66322150cb6ff507c9b12f2f8889c1786be3",
+      "sha256": "17efd4757dcba22062685fc1e5b5a5d02593cb15833ae701bf17c687f3c48ba7",
       "created_at": 1796293452684,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     },
     {
       "id": "magpie-quotas",
       "kind": "bar",
       "name": "Magpie 额度",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": "mcxen",
       "category": "dev",
       "icon": "gauge",
@@ -246,9 +246,9 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "72840c306609f57c60fdfb2c93d01488b2829d2271e9a98b75868c8fefb195a0",
+      "sha256": "704663f0c38ecd8dea65931785e4bed90908dc0b92e813df8ac20ee4d7e6ad18",
       "created_at": 1797233796341,
-      "updated_at": 1798443609998,
+      "updated_at": 1798446910475,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
@@ -256,7 +256,7 @@
       "id": "magpie-quotas-card",
       "kind": "js",
       "name": "Magpie 额度卡片",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "author": "mcxen",
       "category": "dev",
       "icon": "gauge",
@@ -265,15 +265,15 @@
         "network"
       ],
       "file": "widget.js",
-      "sha256": "99e3613affc5b335cde2ee1f16338a60c554e42bea9642f4f565b2fc644c8532",
+      "sha256": "8d5c80d47b91b21d0814cccf9b1c80bdf0b9e47d9fdd9982d892f32784454e62",
       "created_at": 1797233803653,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     },
     {
       "id": "makeup-mirror",
       "kind": "bar",
       "name": "化妆镜 · macOS",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "author": "mcxen",
       "category": "life",
       "icon": "kubai:mirror",
@@ -282,9 +282,9 @@
         "camera-preview"
       ],
       "file": "widget.bar",
-      "sha256": "2cba96c1245320be4bd0ec9f7a7167766626d05abbd704b61a04dc1ab5a017f0",
+      "sha256": "717637ef5e1f81780a1eea20fe6e745d4114d4549cc09fd1997b018fac79f04f",
       "created_at": 1797652953170,
-      "updated_at": 1798443609998,
+      "updated_at": 1798446910475,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png",
       "platforms": [
@@ -295,7 +295,7 @@
       "id": "open-slum",
       "kind": "bar",
       "name": "Open SLUM 监控",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "author": "mcxen",
       "category": "network",
       "icon": "activity",
@@ -306,9 +306,9 @@
         "storage"
       ],
       "file": "widget.bar",
-      "sha256": "9dc272b832c33d6cd5fcdaf2faca9c7208bb2107fddc52698705e3bb5bed0411",
+      "sha256": "e6902d61c21648c284d6a92c324644204b7633bd1204531af7f5bfbbbfcb3e2b",
       "created_at": 1797472555606,
-      "updated_at": 1798443609998,
+      "updated_at": 1798446910475,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
@@ -316,7 +316,7 @@
       "id": "sb-ping-bar",
       "kind": "bar",
       "name": "Ping 网络延迟监控",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "author": "ScriptBoard 官方",
       "category": "network",
       "icon": "activity",
@@ -325,15 +325,15 @@
         "shell"
       ],
       "file": "widget.bar",
-      "sha256": "2194365058d0e3ab33f48e868edae1a531565bd6f9cdbf7aecfb01a488ec1d61",
+      "sha256": "5d13e233fbc01854a9cfb13fd668629e1e37429fdef651705c89eb557945c5f7",
       "created_at": 1796293471125,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     },
     {
       "id": "sb-weather-bar",
       "kind": "bar",
       "name": "天气状态栏",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "ScriptBoard 官方",
       "category": "life",
       "icon": "cloud-sun",
@@ -342,15 +342,15 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "8ba97f8e54101982720d64ea4fa1234f93101a97da6b9f8d0a10b985c595a026",
+      "sha256": "2dd18568d24b30a005fce91045abaae5069f67a5a57a96da364dbf694e27267c",
       "created_at": 1796293468105,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     },
     {
       "id": "weather-pastel-cards",
       "kind": "bar",
       "name": "晴彩天气",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": "mcxen",
       "category": "life",
       "icon": "cloud-sun",
@@ -360,9 +360,9 @@
         "storage"
       ],
       "file": "widget.bar",
-      "sha256": "0f7318b227aa0e8e11cd69783aac4c4da7737fed08432fd87615e0a65aae8415",
+      "sha256": "a4782fdcaf72f88b757f9ef89d85f1eac2c71cf6bf0d885857bde44dcbb5ae4a",
       "created_at": 1798195963768,
-      "updated_at": 1798443609998,
+      "updated_at": 1798446910475,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
@@ -370,7 +370,7 @@
       "id": "wifi-permit",
       "kind": "bar",
       "name": "Wi-Fi 通行证",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "author": "mcxen",
       "category": "system",
       "icon": "wifi",
@@ -380,9 +380,9 @@
         "storage"
       ],
       "file": "widget.bar",
-      "sha256": "6d9fed6418351303e4e2af16495addca555694ca03919aac995131234311ea13",
+      "sha256": "c7664fe6563e16c6e3318be16b4457dedf0e5db893c010f6519df1badeb86f64",
       "created_at": 1796575432063,
-      "updated_at": 1798443609998,
+      "updated_at": 1798446910475,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
@@ -390,22 +390,22 @@
       "id": "world-clock",
       "kind": "js",
       "name": "世界时钟",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "author": "ScriptBoard 官方",
       "category": "life",
       "icon": "calendar-days",
       "description": "多时区世界时钟、模拟指针表盘与数字大表，纯离线可用并支持放进菜单栏。",
       "permissions": [],
       "file": "widget.js",
-      "sha256": "31914c30f5140c4af9cd9025fe18ac4f2bfbad83b18e4a126ae28f15ffde33bc",
+      "sha256": "62e7581b01afc3170b0fc4b1854de782945faef14d70844f2f69f5fd10594623",
       "created_at": 1796293458757,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     },
     {
       "id": "world-clock-map",
       "kind": "bar",
       "name": "世界时钟 · 地图版",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "author": "ScriptBoard 官方",
       "category": "life",
       "icon": "globe",
@@ -414,24 +414,24 @@
         "storage"
       ],
       "file": "widget.bar",
-      "sha256": "0e3fae379b4a21f7c08c4a6a3c5f5a409eb1583b161d43f83ec60d7c4856311a",
+      "sha256": "e2e7b990e806eca23f667a6872eb948829e79cff5beb2cfaca05157d22d42946",
       "created_at": 1796296180396,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     },
     {
       "id": "year-countdown",
       "kind": "js",
       "name": "年度与节日倒计时",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "ScriptBoard 官方",
       "category": "life",
       "icon": "bell",
       "description": "自动计算年度进度、月底、季末与下个周末倒计时，纯离线可用。",
       "permissions": [],
       "file": "widget.js",
-      "sha256": "ee52d36e5b9cc96dfa39b1a79a914b7f88084c77caca33f93b48ed3cd083143a",
+      "sha256": "bc30a4ea9dd7161d63a685df6f9c8b0a53d411adb8e878ebbed2639e985e1e16",
       "created_at": 1796293461836,
-      "updated_at": 1798443609998
+      "updated_at": 1798446910475
     }
   ]
 }

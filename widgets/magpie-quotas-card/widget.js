@@ -106,7 +106,7 @@ export function meta(a) {
       "监控本地 Magpie AI 网关的各供应商订阅窗口、余额、重置时间与 30 日调用统计",
       "Monitor local Magpie AI gateway provider quota windows, balances, reset times, and 30d usage"
     ),
-    version: "1.0.3",
+    version: "1.0.4",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "gauge",
@@ -219,6 +219,14 @@ function formatRelative(iso, nowMs) {
   return t("1分钟", "1m");
 }
 
+function resetPhrase(iso, nowMs) {
+  const rel = formatRelative(iso, nowMs);
+  if (!EN || !iso) return rel;
+  if (rel === "now") return "resets now";
+  if (/ago$/.test(rel)) return rel;
+  return "resets in " + rel;
+}
+
 function formatLocalClock(iso, tzOff, nowMs) {
   if (!iso) return "--";
   const ts = Date.parse(iso);
@@ -296,6 +304,11 @@ function shortIdentity(card) {
     return prefix.length > 14 ? prefix.slice(0, 12) + "…" : prefix;
   }
   return raw.length > 16 ? raw.slice(0, 14) + "…" : raw;
+}
+
+function shortErr(err) {
+  const s = String(err == null ? "" : err).replace(/\s+/g, " ").trim();
+  return s.length > 20 ? s.slice(0, 19) + "…" : s;
 }
 
 function shortTag(provider, name) {
@@ -381,25 +394,30 @@ export function render(ctx) {
   let big = "--";
   let sub = t("暂未配置供应商", "No providers configured");
   let trayTitle = "--";
+  const paren = (s) => EN ? " (" + s + ")" : "（" + s + "）";
+  const joinParts = (parts) => parts.filter(Boolean).join(EN ? ", " : "，");
   if (active) {
     const pw = primaryWindow(active);
     const who = shortIdentity(active);
-    const label = (active.name || active.provider || "") + (active.plan ? " · " + active.plan : "");
+    const isBalanceCard = active.kind === "balance";
+    const label = (active.name || active.provider || "") +
+      (!isBalanceCard && active.plan ? " " + active.plan : "");
+    const whoPart = who ? paren(who) : "";
     if (pw && isPercentWindow(pw)) {
       const rem = windowRemaining(pw);
       big = fmtPct(rem) + "%";
       trayTitle = shortTag(active.provider, active.name) + " " + Math.round(rem) + "%";
-      sub = label + (who ? " (" + who + ")" : "") + " · " + pw.name + " · " + formatRelative(pw.resetsAt, nowMs);
+      sub = joinParts([label + whoPart, pw.name, resetPhrase(pw.resetsAt, nowMs)]);
     } else if (pw && pw.balance != null) {
       big = String(pw.balanceText || pw.balance);
       trayTitle = big.slice(0, 10);
-      sub = label + (who ? " · " + who : "");
+      sub = label + whoPart;
     } else if (active.balance) {
-      big = String(active.balance);
+      big = String(active.balanceText || active.balance);
       trayTitle = big.slice(0, 10);
-      sub = label + (who ? " · " + who : "");
+      sub = label + whoPart;
     } else {
-      sub = label;
+      sub = label + whoPart;
     }
   }
 
@@ -433,20 +451,20 @@ export function render(ctx) {
       const who = shortIdentity(c) || c.plan || "--";
       if (c.kind === "balance" && c.balance && ws.length === 0) {
         rows.push([
-          (c.last ? "● " : "") + (c.name || c.provider),
+          c.name || c.provider,
           who,
           t("余额", "Balance"),
-          String(c.balance),
-          c.error ? t("异常", "Error") : "--",
+          String(c.balanceText || c.balance),
+          c.error ? (shortErr(c.error) || t("异常", "Error")) : "--",
         ]);
         continue;
       }
       if (ws.length === 0) {
         rows.push([
-          (c.last ? "● " : "") + (c.name || c.provider),
+          c.name || c.provider,
           who,
           "--",
-          c.error ? t("异常", "Error") : "--",
+          c.error ? (shortErr(c.error) || t("异常", "Error")) : "--",
           "--",
         ]);
         continue;
@@ -458,7 +476,7 @@ export function render(ctx) {
           : (w.balance != null ? String(w.balanceText || w.balance) : String(w.display || "--"));
         const rst = w.resetsAt ? formatLocalClock(w.resetsAt, tzOff, nowMs) : (w.runsOutAt ? formatLocalClock(w.runsOutAt, tzOff, nowMs) : "--");
         rows.push([
-          (c.last && j === 0 ? "● " : "") + (c.name || c.provider),
+          c.name || c.provider,
           who,
           String(w.name || "--"),
           val,
@@ -522,12 +540,18 @@ export function render(ctx) {
       const c = cards[i];
       const pw = primaryWindow(c);
       const rem = pw && isPercentWindow(pw) ? windowRemaining(pw) : null;
-      const val = rem != null ? `${fmtPct(rem)}%` : (c.balance || (pw && pw.display) || "--");
+      const val = rem != null
+        ? `${fmtPct(rem)}%`
+        : (c.balanceText || c.balance || (pw && pw.display) || "--");
+      const kvLabel = (c.name || c.provider) +
+        (c.kind !== "balance" && c.plan ? " " + c.plan : "");
+      const kvSubParts = [shortIdentity(c)];
+      if (pw && pw.resetsAt) kvSubParts.push(resetPhrase(pw.resetsAt, nowMs));
       kvItems.push({
-        label: (c.name || c.provider) + (c.plan ? " · " + c.plan : ""),
+        label: kvLabel,
         value: val,
-        sub: shortIdentity(c) + (pw && pw.resetsAt ? " · " + formatRelative(pw.resetsAt, nowMs) : ""),
-        badge: c.last ? t("当前", "ACTIVE") : "",
+        sub: kvSubParts.filter(Boolean).join(EN ? ", " : "，"),
+        badge: c.last ? t("当前", "Active") : "",
         status: c.error ? "err" : (rem != null && rem <= 10 ? "err" : (rem != null && rem <= 30 ? "warn" : "ok")),
       });
     }
@@ -541,9 +565,9 @@ export function render(ctx) {
       for (let j = 0; j < ws.length; j++) {
         const w = ws[j];
         const rem = Math.round(windowRemaining(w) * 10) / 10;
-        const prefix = (c.last && j === 0 ? "● " : "") + (c.name || c.provider);
+        const prefix = c.name || c.provider;
         const tag = who ? who : (c.plan || "");
-        const itemName = tag ? `${prefix} (${tag}) · ${w.name}` : `${prefix} · ${w.name}`;
+        const itemName = tag ? `${prefix} (${tag}) ${w.name}` : `${prefix} ${w.name}`;
         items.push({
           name: itemName,
           value: rem,
@@ -579,8 +603,11 @@ export function render(ctx) {
     const pw = primaryWindow(c);
     const val = pw && isPercentWindow(pw)
       ? `${fmtPct(windowRemaining(pw))}% (${pw.name})`
-      : (c.balance || (pw && pw.display) || "--");
-    menu.push({ label: `${c.last ? "● " : ""}${c.name || c.provider} · ${shortIdentity(c) || c.plan || ""} — ${val}` });
+      : (c.balanceText || c.balance || (pw && pw.display) || "--");
+    const identity = shortIdentity(c) || c.plan || "";
+    menu.push({
+      label: `${c.name || c.provider}${identity ? " (" + identity + ")" : ""}: ${val}`,
+    });
   }
   if (menu.length > 0) menu.push({ separator: true });
   menu.push({ label: t("打开 Magpie Web", "Open Magpie Web"), url: gatewayUrl });
@@ -593,14 +620,16 @@ export function render(ctx) {
     sub: sub,
     lines: [
       securityWarning,
-      version ? `Magpie v${version} · ${cards.length} ${t("个账号", "accounts")}` : "",
+      version
+        ? `Magpie v${version}${EN ? ", " : "，"}${cards.length} ${t("个账号", "accounts")}`
+        : "",
     ].filter(Boolean),
     stats: stats,
     chart: outChart,
     layout: { title: "show", stats: "bottom" },
     menubar: {
       title: trayTitle,
-      tooltip: `Magpie ${version ? "v" + version : ""} · ${sub}`,
+      tooltip: `Magpie ${version ? "v" + version + (EN ? ", " : "，") : ""}${sub}`,
       mono: true,
       click: "menu",
       icon: "pulse",

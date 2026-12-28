@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.0.2"
+     version="1.0.3"
      id="native-glass"
      title="Edge Health"
      category="system"
@@ -50,27 +50,38 @@
         $metrix.invalidate();
       },
       render(env) {
-        const EN = env && env.lang === "en";
+        // Shipped copy is zh + English; ja/ru (and any other non-zh locale)
+        // fall back to English instead of rendering Chinese.
+        const lang = String((env && env.lang) || "zh").toLowerCase();
+        const EN = lang.indexOf("zh") !== 0;
         const t = (zh, en) => (EN ? en : zh);
         const region = pickRegion(env && env.inputs);
         const regionName = EN ? region.label : region.zh;
         const delta = sample % 3 === 0 ? 0 : (sample % 3 === 1 ? -2 : 3);
         const curMs = region.base + delta;
+        // Latency status is conveyed by both tone and a text word so it is
+        // not color-only.
+        const latTone = curMs <= 30 ? "success" : (curMs <= 45 ? "warning" : "danger");
+        const statusWord = curMs <= 30
+          ? t("良好", "Good")
+          : (curMs <= 45 ? t("偏高", "Elevated") : t("较高", "High"));
         const refresh = () => { sample++; lastError = ""; $metrix.invalidate(); };
         const summary = regionName + " (" + region.id + ") P50 " + region.p50 +
           "ms / P99 " + region.p99 + "ms / cur " + curMs + "ms";
 
-        return {
-          tray: {
-            title: curMs + "ms",
-            icon: "lucide:gauge",
-            tooltip: regionName + " · " + t("最佳", "Optimal") + " (" + curMs + "ms)",
-            menu: [
-              { label: t("刷新", "Refresh"), onClick: refresh },
-              { label: t("复制摘要", "Copy Summary"), onClick: () => $metrix.copy(summary) }
-            ]
-          },
-          panel: h("Column", {
+        const tray = {
+          title: curMs + "ms",
+          icon: "lucide:gauge",
+          tooltip: regionName + " · " + statusWord + " (" + curMs + "ms)",
+          menu: [
+            { label: t("刷新", "Refresh"), onClick: refresh },
+            { label: t("复制摘要", "Copy Summary"), onClick: () => $metrix.copy(summary) }
+          ]
+        };
+
+        // The same compact dashboard powers the panel and the host detail
+        // window (the widget has no separate large-screen layout).
+        const buildPanel = () => h("Column", {
             preferredWidth: 300,
             padding: [10, 16, 16, 16],
             gap: 14,
@@ -85,20 +96,16 @@
               onRefresh: refresh
             }),
             $ui.staleError(lastError),
-            h("Box", {
-              fillWidth: true,
-              borderWidth: 1,
-              borderColor: "border",
-              radius: 8,
-              padding: [6, 9]
-            },
-              h("Text", { fontSize: 10, textColor: "textMuted" },
+            h("Row", { fillWidth: true, gap: 6, alignItems: "center" },
+              h("Icon", { name: "info", fontSize: 12, width: 12, height: 12, shrink: 0, textColor: "textFaint" }),
+              h("Text", { fontSize: 10.5, textColor: "textFaint", wrap: true },
                 t("内置示例数据，非实时网络监控", "Built-in sample data, not live monitoring"))
             ),
             $ui.hero({
               value: String(curMs),
               unit: "ms",
-              label: t("最佳", "Optimal"),
+              tone: latTone,
+              label: t("当前延迟", "Current latency") + " · " + statusWord,
               secondary: "P50 " + region.p50 + "ms / P99 " + region.p99 + "ms",
               icon: "activity",
               iconColor: "accent",
@@ -114,7 +121,8 @@
               h("Row", { fillWidth: true },
                 HOURLY_LABEL.map((slot, idx) =>
                   h("Column", { grow: 1, basis: 0, alignItems: "center", gap: 5 },
-                    h("Text", { fontSize: 11, textColor: "textMuted", fontFeatures: "tnum", singleLine: true }, slot),
+                    h("Text", { fontSize: 11, textColor: "textMuted", fontFeatures: "tnum", singleLine: true },
+                      idx === 0 ? t("现在", "Now") : slot),
                     h("Icon", { name: HOURLY_ICON[idx], fontSize: 16, width: 16, height: 16, shrink: 0, textColor: "accent" }),
                     h("Text", { fontSize: 13, fontWeight: 600, fontFeatures: "tnum", singleLine: true }, String(region.base + HOURLY_OFFSET[idx] + delta))
                   )
@@ -157,8 +165,9 @@
                 })
               )
             )
-          )
-        };
+          );
+
+        return { tray: tray, panel: buildPanel(), detail: buildPanel() };
       }
     };
   ]]></script>

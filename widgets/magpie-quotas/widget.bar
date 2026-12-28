@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.1.1"
+     version="1.1.2"
      id="magpie-quotas"
      title="Magpie 额度"
      category="developer"
@@ -110,12 +110,32 @@
       return h.length > 10 && h.slice(-10) === ".localhost";
     }
 
-    function urlHost(url) {
-      try {
-        return new URL(url).hostname;
-      } catch (_) {
-        return "";
+    // moejs bar runtime does not expose a global URL constructor on older
+    // hosts (the MCP API catalog lists it but runtime.go does not register
+    // it), so parse origin/host with a small pure-string parser. A throwing
+    // `new URL` here used to be swallowed and silently bypass the Bearer
+    // plain-HTTP guard below.
+    function parseUrlParts(raw) {
+      const s = String(raw || "");
+      const m = /^([a-zA-Z][a-zA-Z0-9+.-]*:)?\/\/([^\/?#]*)([^?#]*)(\?[^#]*)?(#.*)?$/.exec(s);
+      if (!m) return null;
+      let hostport = m[2] || "";
+      const at = hostport.lastIndexOf("@");
+      if (at >= 0) hostport = hostport.slice(at + 1);
+      let hostname = hostport;
+      if (hostport.charAt(0) === "[") {
+        const end = hostport.indexOf("]");
+        hostname = end > 0 ? hostport.slice(1, end) : hostport;
+      } else {
+        const colon = hostport.lastIndexOf(":");
+        if (colon >= 0) hostname = hostport.slice(0, colon);
       }
+      return { protocol: m[1] ? m[1].toLowerCase() : "", hostname: hostname.toLowerCase() };
+    }
+
+    function urlHost(url) {
+      const p = parseUrlParts(url);
+      return p ? p.hostname : "";
     }
 
     function hasBearerHeader(headers) {
@@ -128,12 +148,8 @@
     // Returns "" when the request may be sent, otherwise a stable reason code.
     function insecureBearerReason(url, headers) {
       if (!hasBearerHeader(headers)) return "";
-      let u;
-      try {
-        u = new URL(url);
-      } catch (_) {
-        return ""; // invalid URL is reported by fetch itself
-      }
+      const u = parseUrlParts(url);
+      if (!u) return ""; // invalid URL is reported by fetch itself
       if (u.protocol === "http:" && !isLoopbackHost(u.hostname)) {
         return "insecure-bearer";
       }
@@ -625,6 +641,12 @@
       return list;
     }
 
+    function displayDuplicatesPercent(w, rem) {
+      if (!w || !w.display) return false;
+      const d = String(w.display).replace(/\s+/g, "").replace(/%$/, "");
+      return d === fmtPct(rem);
+    }
+
     function renderWindowCompact(w, nowMs, en) {
       const name = String(w.name || (en ? "Window" : "窗口"));
       if (w.balance != null) {
@@ -655,11 +677,23 @@
           h("Text", { fontSize: 12, fontWeight: 600, fontFeatures: "tnum", textColor: tone === "success" ? "text" : tone, width: 44, textAlign: "end", singleLine: true, shrink: 0 }, fmtPct(rem) + "%"),
           resetTxt ? h("Text", { fontSize: 10.5, fontFeatures: "tnum", textColor: "textFaint", width: 40, textAlign: "end", singleLine: true, shrink: 0 }, resetTxt) : null
         ),
-        w.display ? h("Row", { fillWidth: true, gap: 6 },
-          h("Text", { fontSize: 10.5, fontFeatures: "tnum", textColor: "textFaint", singleLine: true },
-            w.display + (w.unit ? " " + w.unit : "") + (w.runsOutAt ? " · " + (en ? "exp " : "到期 ") + formatClockShort(w.runsOutAt, nowMs) : "")
-          )
-        ) : null
+        (function () {
+          // The trailing readout often repeats the percentage already shown
+          // at the right; only keep it when it adds units/expiry info.
+          const parts = [];
+          if (w.display && !displayDuplicatesPercent(w, rem)) {
+            parts.push(w.display + (w.unit ? " " + w.unit : ""));
+          }
+          if (w.runsOutAt) {
+            parts.push((en ? "exp " : "到期 ") + formatClockShort(w.runsOutAt, nowMs));
+          }
+          if (!parts.length) return null;
+          return h("Row", { fillWidth: true, gap: 6 },
+            h("Text", { fontSize: 10.5, fontFeatures: "tnum", textColor: "textFaint", singleLine: true },
+              parts.join(" · ")
+            )
+          );
+        })()
       );
     }
 
@@ -728,28 +762,16 @@
       const usage = state && state.usage ? state.usage : null;
       const activeReq = conc && typeof conc.requests === "number" ? conc.requests : 0;
 
-      const openWebBtn = $ui.iconButton({
-        icon: "external-link",
-        tooltip: en ? "Open Magpie (" + base + ")" : "打开 Magpie 控制台",
-        onClick: function () { $metrix.openURL(base); }
-      });
-      const fullBtn = $ui.iconButton({
-        key: "panel-full-view",
-        icon: "maximize-2",
-        tooltip: en ? "Open Full View" : "打开完整看板",
-        onClick: function () { nav.push("full"); }
-      });
-
+      // Panel top bar stays compact: full dashboard / web console live in
+      // the tray menu so 260pt-wide panels never truncate the title.
       const headerBar = $ui.topBar({
         icon: "gauge",
         title: "Magpie",
-        subtitle: version ? ("v" + version) : "",
         badge: activeReq > 0 ? (activeReq + (en ? " live" : " 请求中")) : "",
         badgeTone: "accent",
         loading: loading,
         refreshTip: en ? "Refresh live quotas from vendors" : "立即向供应商实时刷新额度",
-        onRefresh: function () { refreshNow(true); },
-        actions: [fullBtn, openWebBtn]
+        onRefresh: function () { refreshNow(true); }
       });
 
       if (!state) {
@@ -760,15 +782,21 @@
             $ui.skeleton("hero")
           );
         }
+        const blocked = !!securityNotice;
         return h("Column", { fillWidth: true, grow: 1, gap: 12 },
           headerBar,
           $ui.divider(),
           $ui.empty({
-            icon: "gauge",
-            title: en ? "Magpie Not Connected" : "未连接到 Magpie",
+            icon: blocked ? "shield-alert" : "gauge",
+            title: blocked
+              ? (en ? "Request blocked by security policy" : "请求已被安全策略拦截")
+              : (en ? "Magpie Not Connected" : "未连接到 Magpie"),
             subtitle: lastError || securityNotice || (en ? "Start Magpie locally at " + base : "请先启动本地 Magpie（默认端口 3425）"),
-            actionLabel: en ? "Retry" : "重新连接",
-            onAction: function () { refreshNow(true); }
+            actionLabel: blocked ? (en ? "Open settings" : "打开设置") : (en ? "Retry" : "重新连接"),
+            onAction: function () {
+              if (blocked) { try { $metrix.openSettings(); } catch (_) {} }
+              else refreshNow(true);
+            }
           })
         );
       }
@@ -878,6 +906,11 @@
 
       const updatedText = formatUpdatedAt(state.fetchedAt, nowMs, en);
       const modeTag = state.live ? (en ? "Live" : "实时") : (en ? "Cached" : "快照");
+      const verTag = version ? ("v" + version + " · ") : "";
+      // A failed refresh with stale cache must not read as freshly updated.
+      const footerLeft = lastError
+        ? (en ? "Update failed · showing cached snapshot" : "更新失败 · 当前为缓存快照")
+        : (verTag + modeTag + (updatedText ? " · " + updatedText : ""));
 
       return h("Column", { fillWidth: true, grow: 1, minHeight: 0, gap: 10 },
         headerBar,
@@ -890,8 +923,8 @@
         ),
         $ui.divider(),
         $ui.footer(
-          updatedText ? (modeTag + " · " + updatedText) : modeTag,
-          h("Text", { fontSize: 11, textColor: "textFaint", singleLine: true },
+          footerLeft,
+          h("Text", { fontSize: 11, textColor: "textFaint", singleLine: true, shrink: 0 },
             en ? "Tap row for history" : "点击账号看明细"
           )
         )
@@ -1112,14 +1145,20 @@
       });
 
       if (!state) {
+        const blocked = !!securityNotice;
         return h("Column", { fillWidth: true, padding: embedded ? [4, 0, 0, 0] : 24, gap: 16 },
           fullTopBar,
           $ui.empty({
-            icon: "gauge",
-            title: en ? "Magpie Not Connected" : "未连接到 Magpie",
+            icon: blocked ? "shield-alert" : "gauge",
+            title: blocked
+              ? (en ? "Request blocked by security policy" : "请求已被安全策略拦截")
+              : (en ? "Magpie Not Connected" : "未连接到 Magpie"),
             subtitle: lastError || securityNotice || (en ? "Start Magpie locally at 127.0.0.1:3425" : "请先启动本地 Magpie"),
-            actionLabel: en ? "Retry" : "重试",
-            onAction: function () { refreshNow(true); }
+            actionLabel: blocked ? (en ? "Open settings" : "打开设置") : (en ? "Retry" : "重试"),
+            onAction: function () {
+              if (blocked) { try { $metrix.openSettings(); } catch (_) {} }
+              else refreshNow(true);
+            }
           })
         );
       }
@@ -1177,7 +1216,9 @@
         h("Column", { fillWidth: true, padding: embedded ? [4, 0, 0, 0] : 24, gap: 14 },
           fullTopBar,
           (securityNotice || lastError) ? $ui.staleError(securityNotice || lastError) : null,
-          $ui.statGrid(statItems, embedded ? 2 : 4),
+          // Two columns keep labels intact in narrow detail windows; the
+          // host exposes no viewport width to widgets for a 4-col variant.
+          $ui.statGrid(statItems, 2),
           $ui.divider(),
           activeReqs.length > 0 ? $ui.section(en ? "In-Flight Requests" : "进行中的请求",
             ...activeReqs.map(function (r, idx) {

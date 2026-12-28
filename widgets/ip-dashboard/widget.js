@@ -53,9 +53,9 @@ function riskStatusText(risk) {
   if (risk.is_abuser) flags.push("Abuser");
   if (risk.is_datacenter) flags.push(t("机房", "DC"));
   if (risk.isResidential) flags.push(t("住宅", "Residential"));
-  if (flags.length === 0) return { text: t("正常 · 无异常标记", "Clean · No proxy flags"), status: "ok" };
+  if (flags.length === 0) return { text: t("正常，无异常标记", "Clean, no proxy flags"), status: "ok" };
   const warn = !!(risk.is_tor || risk.is_vpn || risk.is_proxy || risk.is_abuser);
-  return { text: flags.join(" · "), status: warn ? "warn" : "ok" };
+  return { text: flags.join(EN ? ", " : "、"), status: warn ? "warn" : "ok" };
 }
 
 function buildIPDetails(ip, geo, isp, prop, risk, sites) {
@@ -69,7 +69,7 @@ function buildIPDetails(ip, geo, isp, prop, risk, sites) {
   if (isp) kv.push({ label: t("运营商 / ISP", "ISP / Org"), value: isp });
   if (risk) {
     if (risk.asn) {
-      const org = risk.asOrganization ? " · " + risk.asOrganization : "";
+      const org = risk.asOrganization ? ", " + risk.asOrganization : "";
       kv.push({ label: "ASN", value: "AS" + risk.asn + org });
     }
     if (risk.cidr) kv.push({ label: t("网段 CIDR", "CIDR"), value: risk.cidr });
@@ -96,7 +96,7 @@ export function meta(a) {
   return {
     name: t("IP 与网络看板", "IP & Network"),
     description: t("当前 IP、地理位置、6 站点 12 轮网络连通性与网站分流出口汇总", "Local IP, geolocation, 12-round connectivity matrix, and split-routing exit summary"),
-    version: "1.1.2",
+    version: "1.1.3",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "globe",
@@ -127,13 +127,18 @@ export function render(ctx) {
 
   if (!np || np.error) {
     const why = (np && np.error) ? String(np.error) : t("等待网络探测完成", "Waiting for network probe");
+    const sub = (np && np.error) ? t("探测失败：", "Probe failed: ") + why : why;
     return {
       title: title,
       icon: "globe",
       big: "--",
-      sub: why,
+      sub: sub,
       lines: [],
       chart: null,
+      menubar: {
+        title: "--", mono: true, icon: "dot", color: "#C53D3D",
+        tooltip: title + (EN ? ": " : "：") + sub,
+      },
     };
   }
 
@@ -143,13 +148,18 @@ export function render(ctx) {
   const splits = Array.isArray(np.splits) ? np.splits : [];
 
   if (!hero.ip && probes.length === 0 && exits.length === 0) {
+    const emptySub = t("未能获取网络探测结果", "No network probe data");
     return {
       title: title,
       icon: "globe",
       big: "--",
-      sub: t("未能获取网络探测结果", "No network probe data"),
+      sub: emptySub,
       lines: [],
       chart: null,
+      menubar: {
+        title: "--", mono: true, icon: "dot", color: "#625F59",
+        tooltip: title + (EN ? ": " : "：") + emptySub,
+      },
     };
   }
 
@@ -233,11 +243,13 @@ export function render(ctx) {
 
     const grpText = sp.type === "domestic"
       ? t("国内", "Domestic")
-      : (catLabel(sp.category) ? t("国际 · ", "Global · ") + catLabel(sp.category) : t("国际", "Global"));
-    const geoText = EN ? (sp.geoEn || sp.geoZh || "") : (sp.geoZh || sp.geoEn || "");
+      : (catLabel(sp.category) ? t("国际（", "Global (") + catLabel(sp.category) + ")" : t("国际", "Global"));
+    let geoText = EN ? (sp.geoEn || sp.geoZh || "") : (sp.geoZh || sp.geoEn || "");
     const latText = sp.status === "ok" && sp.latencyMs >= 0 ? (sp.latencyMs + "ms") : "--";
     const stVal = sp.status === "ok" ? "ok" : "err";
-    const ipStr = sp.status === "ok" ? (sp.ip || "--") : (sp.error || t("获取失败", "Failed"));
+    const ipStr = sp.status === "ok" ? (sp.ip || "--") : "--";
+    // Failed splits have no IP/geo; surface the reason in the free-text geo cell.
+    if (!geoText && sp.status !== "ok" && sp.error) geoText = String(sp.error);
     const ccPrefix = sp.countryCode ? (String(sp.countryCode).toUpperCase() + " ") : "";
 
     rows.push([
@@ -254,7 +266,9 @@ export function render(ctx) {
   const menubarTitle = onlineCount > 0
     ? (avgMs + "ms " + onlineCount + "/" + probes.length)
     : (heroIP !== "--" ? heroIP : "--");
-  const menubarColor = onlineCount === 0 ? "#EF4444" : (onlineCount === probes.length ? "#22C55E" : "#F59E0B");
+  const menubarColor = probes.length === 0
+    ? "#625F59"
+    : (onlineCount === 0 ? "#C53D3D" : (onlineCount === probes.length ? "#1F7A5A" : "#B46914"));
 
   const menu = [];
   if (hero.ip) {
@@ -264,9 +278,10 @@ export function render(ctx) {
   }
   menu.push({ label: t("立即重新探测", "Probe Now"), action: "refresh" });
 
+  const onlinePart = onlineCount + "/" + probes.length + t(" 在线", " online");
   const subSummary = heroGeo
-    ? (heroGeo + (probes.length ? (" · " + onlineCount + "/" + probes.length + t(" 在线", " online")) : ""))
-    : (onlineCount + "/" + probes.length + t(" 在线", " online"));
+    ? (heroGeo + (probes.length ? (EN ? ", " : "，") + onlinePart : ""))
+    : onlinePart;
 
   return {
     title: title,
@@ -276,7 +291,7 @@ export function render(ctx) {
     lines: [],
     menubar: {
       title: menubarTitle,
-      tooltip: heroIP + (heroGeo ? (" · " + heroGeo) : "") + " (" + onlineCount + "/" + probes.length + ")",
+      tooltip: heroIP + (heroGeo ? (EN ? ", " : "，") + heroGeo : "") + " (" + onlineCount + "/" + probes.length + ")",
       mono: true,
       icon: "dot",
       color: menubarColor,

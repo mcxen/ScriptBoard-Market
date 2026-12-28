@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.0.1"
+     version="1.0.2"
      id="agy-resets"
      title="AgyResets"
      category="developer"
@@ -303,9 +303,9 @@
           generatedAt: (statusBody.meta && statusBody.meta.generated_at) || new Date().toISOString()
         };
         dashboard = next;
-        lastError = historyError
-          ? (en ? "History fetch failed: " : "历史公告获取失败：") + historyError
-          : "";
+        // Keep the raw message; the render layer adds a localized prefix so
+        // the same error reads correctly in both the banner and empty state.
+        lastError = historyError || "";
         saveCached(next);
       } catch (err) {
         lastError = err && err.message ? String(err.message) : String(err);
@@ -317,9 +317,10 @@
 
     function renderHeatmapSection(history, weeks, nowMs, dark, en) {
       const cols = buildHeatmap(history, weeks, nowMs);
-      // Inner width is 324 - 32 = 292px. Choose cell size & gap to fit cleanly.
-      const cellSize = weeks <= 12 ? 18 : (weeks <= 16 ? 14 : 9);
+      // Flex columns/cells stretch to the available panel width so the grid
+      // never overflows at compact widths (~260 DIP) and stays airy at 380+.
       const cellGap = weeks <= 12 ? 4 : (weeks <= 16 ? 3 : 2);
+      const cellHeight = weeks <= 12 ? 14 : (weeks <= 16 ? 11 : 8);
       const cellRadius = weeks <= 16 ? 3 : 2;
 
       const legendItem = function(kind, label) {
@@ -332,7 +333,7 @@
       return h("Column", { fillWidth: true, gap: 7 },
         h("Row", { fillWidth: true, alignItems: "center" },
           h("Text", { fontSize: 11, fontWeight: "semibold", color: "textMuted" },
-            en ? (weeks + "-WEEK HEATMAP") : (weeks + " 周重置热力图")
+            en ? (weeks + "-week heatmap") : (weeks + " 周重置热力图")
           ),
           $ui.spacer(),
           h("Row", { gap: 8, alignItems: "center" },
@@ -341,17 +342,17 @@
             legendItem("unspecified", en ? "Other" : "其他")
           )
         ),
-        h("Row", { gap: cellGap, alignItems: "start" },
+        h("Row", { fillWidth: true, gap: cellGap, alignItems: "start" },
           ...cols.map(function(col, ci) {
-            return h("Column", { key: "w-" + ci, gap: cellGap },
+            return h("Column", { key: "w-" + ci, fillWidth: true, gap: cellGap },
               ...col.map(function(cell, ri) {
                 const bg = cell.isFuture
                   ? "transparent"
                   : (cell.kind ? kindHex(cell.kind, dark) : "surfaceSubtle");
                 return h("Box", {
                   key: "c-" + ci + "-" + ri,
-                  width: cellSize,
-                  height: cellSize,
+                  fillWidth: true,
+                  height: cellHeight,
                   radius: cellRadius,
                   background: bg,
                   borderWidth: cell.isFuture ? 1 : (cell.count > 1 ? 1 : 0),
@@ -407,14 +408,14 @@
           loading: loading,
           onRefresh: refreshData
         }),
-        lastError ? $ui.staleError(lastError) : null,
+        lastError ? $ui.staleError((en ? "Refresh failed: " : "刷新失败：") + lastError) : null,
         $ui.hero({
           value: formatRelative(latest.announced_at, nowMs, en),
           fontSize: 36,
           fontWeight: 300,
           letterSpacing: -1.4,
-          label: (en ? "Latest · " : "最近重置 · ") + formatLocalDateTime(latest.announced_at, en),
-          secondary: kindLabel(latest.kind, en) + (latest.source && latest.source.author ? (" · @" + latest.source.author) : ""),
+          label: (en ? "Latest: " : "最近重置：") + formatLocalDateTime(latest.announced_at, en),
+          secondary: kindLabel(latest.kind, en) + (latest.source && latest.source.author ? ((en ? ", @" : "，@") + latest.source.author) : ""),
           icon: "rotate-ccw",
           iconColor: kindTone(latest.kind),
           iconSize: 34,
@@ -430,7 +431,7 @@
         h("Column", { fillWidth: true, gap: 4 },
           h("Row", { fillWidth: true, alignItems: "center" },
             h("Text", { fontSize: 11, fontWeight: "semibold", color: "textMuted" },
-              en ? "RECENT ANNOUNCEMENTS" : "近期重置公告"
+              en ? "Recent announcements" : "近期重置公告"
             ),
             $ui.spacer(),
             h("Text", { fontSize: 11, color: "textFaint", fontFeatures: "tnum" },
@@ -439,7 +440,7 @@
           ),
           ...recent.map(function(rec) {
             const snippet = rec.note || (rec.text ? rec.text.replace(/\s+/g, " ").slice(0, 44) : "");
-            const authorPrefix = rec.source && rec.source.author ? ("@" + rec.source.author + " · ") : "";
+            const authorPrefix = rec.source && rec.source.author ? ("@" + rec.source.author + (en ? ", " : "，")) : "";
             return $ui.navRow({
               key: rec.id,
               icon: "rotate-ccw",
@@ -519,6 +520,12 @@
       const sourceURL = (rec.source && rec.source.url) || WEBSITE_URL;
       const models = Array.isArray(rec.models) && rec.models.length ? rec.models.join(", ") : "--";
       const plans = Array.isArray(rec.plans) && rec.plans.length ? rec.plans.join(", ") : "--";
+      const triggerLabel = function(t) {
+        if (t === "weekly_schedule" || t === "scheduled") return en ? "Weekly schedule" : "每周计划";
+        if (t === "manual") return en ? "Manual" : "手动触发";
+        if (t === "rate_limit") return en ? "Rate limit" : "触发限流";
+        return t;
+      };
       return {
         title: kindLabel(rec.kind, en),
         subtitle: formatLocalDateTime(rec.announced_at, en),
@@ -542,12 +549,13 @@
           rec.note
             ? h("Text", { fontSize: 12, color: "textMuted", lineHeight: 1.45 }, rec.note)
             : null,
-          $ui.divider(),
-          h("Text", { fontSize: 12.5, color: "text", lineHeight: 1.5 }, rec.text || "--"),
-          $ui.divider(),
+          rec.text
+            ? h("Text", { fontSize: 12.5, color: "text", lineHeight: 1.5 }, rec.text)
+            : null,
+          (rec.note || rec.text) ? $ui.divider() : null,
           $ui.kv(en ? "Models" : "适用模型", models),
           $ui.kv(en ? "Plans" : "适用方案", plans),
-          $ui.kv(en ? "Trigger" : "触发原因", rec.trigger || "none"),
+          rec.trigger ? $ui.kv(en ? "Trigger" : "触发原因", triggerLabel(rec.trigger)) : null,
           rec.limit_change ? $ui.kv(en ? "Limit change" : "限额变更", rec.limit_change) : null
         ]
       };
@@ -564,8 +572,8 @@
           ? formatTrayShort(dashboard.latest.announced_at, nowMs)
           : "AGY";
         const trayTip = dashboard && dashboard.latest
-          ? ("AgyResets · " + (en ? "Latest " : "最近重置 ") + formatRelative(dashboard.latest.announced_at, nowMs, en) +
-             " · " + (en ? "Total " : "累计 ") + dashboard.total)
+          ? ("AgyResets, " + (en ? "Latest " : "最近重置 ") + formatRelative(dashboard.latest.announced_at, nowMs, en) +
+             ", " + (en ? "Total " : "累计 ") + dashboard.total)
           : "AgyResets";
 
         return {

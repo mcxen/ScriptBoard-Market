@@ -15,7 +15,7 @@ export function meta(a) {
       "追踪 Google Antigravity Gemini 配额重置公告、26 周热力图与间隔统计（agyresets.com）",
       "Track Google Antigravity Gemini quota reset announcements, 26-week heatmap, and intervals"
     ),
-    version: "1.0.1",
+    version: "1.0.2",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "rotate-ccw",
@@ -190,13 +190,18 @@ export function render(ctx) {
   const resetsSrc = ctx.sources && ctx.sources.resets;
 
   if (!statusSrc || statusSrc.error || !statusSrc.data || !statusSrc.data.latest_reset) {
-    const errMsg = (statusSrc && statusSrc.error) || t("无法连接 agyresets.com", "Unable to reach agyresets.com");
+    // Distinguish a transport/source failure from a successful response that
+    // simply has no reset record, so the empty state never blames the network.
+    const sourceError = statusSrc && statusSrc.error;
+    const errMsg = sourceError
+      ? String(sourceError)
+      : t("接口未返回最近重置记录", "The feed returned no latest reset record");
     return {
       title: "AgyResets",
       icon: "rotate-ccw",
       big: "--",
-      sub: t("数据获取失败", "Fetch failed"),
-      lines: [String(errMsg)],
+      sub: sourceError ? t("数据获取失败", "Fetch failed") : t("暂无重置记录", "No reset record yet"),
+      lines: [errMsg],
       chart: null,
       layout: { title: "show" },
     };
@@ -217,6 +222,7 @@ export function render(ctx) {
 
   const rel = formatRelative(latest.announced_at, nowMs);
   const localTime = formatLocalDate(latest.announced_at, tzOff);
+  const sep = EN ? ", " : "，";
   const view = (ctx.view && ctx.view.view) || 0;
   const stale = ctx.sourceInfo && ctx.sourceInfo.status && ctx.sourceInfo.status.stale;
 
@@ -262,7 +268,7 @@ export function render(ctx) {
     title: "AgyResets",
     icon: "rotate-ccw",
     big: rel,
-    sub: `${t("最近重置", "Latest")} · ${localTime} · ${kindLabel(latest.kind)}`,
+    sub: `${t("最近重置：", "Latest: ")}${localTime}${sep}${kindLabel(latest.kind)}`,
     lines: [
       ...(stale ? [t("离线缓存数据", "Cached offline snapshot")] : []),
       ...(historyWarning ? [historyWarning] : []),
@@ -272,7 +278,7 @@ export function render(ctx) {
     layout: { title: "show", stats: "bottom" },
     menubar: {
       title: formatTrayShort(latest.announced_at, nowMs),
-      tooltip: `AgyResets · ${rel} · ${t("累计", "Total")} ${total}`,
+      tooltip: `AgyResets, ${rel}, ${t("累计", "Total")} ${total}`,
       mono: true,
       click: "open",
       icon: "pulse",
@@ -280,7 +286,7 @@ export function render(ctx) {
     },
     menu: [
       { label: `${t("最近重置", "Latest")}: ${rel} (${localTime})` },
-      { label: `${t("累计", "Total")}: ${total} · ${t("平均", "Avg")}: ${formatDays(avgDays)} · ${t("最长", "Max")}: ${formatDays(longestDays)}` },
+      { label: `${t("累计", "Total")}: ${total}${sep}${t("平均", "Avg")}: ${formatDays(avgDays)}${sep}${t("最长", "Max")}: ${formatDays(longestDays)}` },
       { separator: true },
       { label: t("打开 agyresets.com", "Open agyresets.com"), url: WEBSITE_URL },
       { label: t("刷新数据", "Refresh"), action: "refresh" },

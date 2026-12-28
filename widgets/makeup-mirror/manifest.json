@@ -2,7 +2,7 @@
   "id": "makeup-mirror",
   "kind": "bar",
   "name": "化妆镜 · macOS",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": "mcxen",
   "category": "life",
   "icon": "kubai:mirror",
@@ -11,9 +11,9 @@
     "camera-preview"
   ],
   "file": "widget.bar",
-  "sha256": "2cba96c1245320be4bd0ec9f7a7167766626d05abbd704b61a04dc1ab5a017f0",
+  "sha256": "717637ef5e1f81780a1eea20fe6e745d4114d4549cc09fd1997b018fac79f04f",
   "created_at": 1797652953170,
-  "updated_at": 1798443609998,
+  "updated_at": 1798446910475,
   "preview": "preview.png",
   "preview_dark": "preview-dark.png",
   "platforms": [

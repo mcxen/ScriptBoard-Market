@@ -26,19 +26,20 @@ export function meta(a) {
   return {
     name: t("空气质量", "Air quality"),
     description: t("用进度条展示所选城市的 US AQI、PM2.5 与 PM10 等级", "Progress bars for US AQI, PM2.5 and PM10"),
-    version: "1.1.2",
+    version: "1.2.0",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "wind",
-    // ctx.view values are numeric (engine.View is map[string]float64), so the
-    // style dim uses numeric option values: 0 = neon (default), 1 = segmented.
+    // ctx.view values are numeric (engine.View is map[string]float64).
+    // Restrained segmented bars are the default (Paper & Ink); the vivid
+    // neon glow is an explicit opt-in for users who want the original look.
     dims: [
       {
         key: "style",
         label: t("进度条样式", "Bar style"),
         options: [
-          { value: 0, label: t("霓虹", "Neon") },
-          { value: 1, label: t("分段", "Segmented") },
+          { value: 0, label: t("分段（默认）", "Segmented (default)") },
+          { value: 1, label: t("霓虹（高饱和）", "Neon (vivid)") },
         ],
       },
     ],
@@ -61,18 +62,39 @@ function num(x) {
   return n === n ? n : 0;
 }
 
-function levelInfo(aqi, t) {
-  if (aqi <= 50) return { label: t("优", "Good"), color: "#00F5D4", to: "#22C55E" };
-  if (aqi <= 100) return { label: t("良", "Moderate"), color: "#38BDF8", to: "#00F5D4" };
-  if (aqi <= 150) return { label: t("轻度污染", "Sensitive"), color: "#F59E0B", to: "#FB923C" };
-  if (aqi <= 200) return { label: t("中度污染", "Unhealthy"), color: "#FB923C", to: "#FF2A85" };
-  return { label: t("重度污染", "Hazardous"), color: "#FF2A85", to: "#A855F7" };
+// Restrained Paper & Ink semantics (archival data palette + one muted ochre
+// for the moderate band). Vivid gradient pairs are reserved for opt-in neon.
+const LEVELS_RESTRAINED = [
+  { max: 50, label: ["优", "Good"], color: "#2A7B62" },
+  { max: 100, label: ["良", "Moderate"], color: "#B08A2E" },
+  { max: 150, label: ["轻度污染", "Sensitive"], color: "#C26D2D" },
+  { max: 200, label: ["中度污染", "Unhealthy"], color: "#B84A4A" },
+  { max: Infinity, label: ["重度污染", "Hazardous"], color: "#5B5F97" },
+];
+
+function levelInfo(aqi, t, neon) {
+  if (neon) {
+    if (aqi <= 50) return { label: t("优", "Good"), color: "#00F5D4", to: "#22C55E" };
+    if (aqi <= 100) return { label: t("良", "Moderate"), color: "#38BDF8", to: "#00F5D4" };
+    if (aqi <= 150) return { label: t("轻度污染", "Sensitive"), color: "#F59E0B", to: "#FB923C" };
+    if (aqi <= 200) return { label: t("中度污染", "Unhealthy"), color: "#FB923C", to: "#FF2A85" };
+    return { label: t("重度污染", "Hazardous"), color: "#FF2A85", to: "#A855F7" };
+  }
+  for (const lv of LEVELS_RESTRAINED) {
+    if (aqi <= lv.max) return { label: t(lv.label[0], lv.label[1]), color: lv.color, to: lv.color };
+  }
+  return { label: t("重度污染", "Hazardous"), color: "#5B5F97", to: "#5B5F97" };
 }
 
-function pmColor(v, good, warn) {
-  if (v <= good) return ["#00F5D4", "#22C55E"];
-  if (v <= warn) return ["#F59E0B", "#FB923C"];
-  return ["#FF2A85", "#A855F7"];
+function pmColor(v, good, warn, neon) {
+  if (neon) {
+    if (v <= good) return ["#00F5D4", "#22C55E"];
+    if (v <= warn) return ["#F59E0B", "#FB923C"];
+    return ["#FF2A85", "#A855F7"];
+  }
+  if (v <= good) return ["#2A7B62", "#2A7B62"];
+  if (v <= warn) return ["#C26D2D", "#C26D2D"];
+  return ["#B84A4A", "#B84A4A"];
 }
 
 export function render(ctx) {
@@ -80,7 +102,13 @@ export function render(ctx) {
   const fmt = (ctx && ctx.format) || {};
   const city = CITIES.find((c) => c.value === (ctx.vars && ctx.vars.city)) || CITIES[0];
   const place = t(city.zh, city.en);
-  const title = t(place + "空气 · 霓虹指标", place + " air · neon");
+  // Numeric dim value: 1 = opt-in neon, anything else (incl. unset) = restrained segmented.
+  const neon = !!(ctx.view && Number(ctx.view.style) === 1);
+  const style = neon ? "neon" : "segmented";
+  const title = neon
+    ? t(place + "空气（霓虹）", place + " air (neon)")
+    : t(place + "空气质量", place + " air quality");
+  const sep = /^zh/i.test(String(ctx.lang || "zh")) ? "，" : ", ";
   const src = ctx.sources && ctx.sources.air;
   if (!src || src.error) {
     const why = src && src.error ? String(src.error) : t("无数据", "no data");
@@ -91,6 +119,7 @@ export function render(ctx) {
       sub: t("未能取到空气质量：", "Could not fetch air quality: ") + why,
       lines: [t("需要网络才能取实时空气质量", "Needs the network for live air quality")],
       chart: null,
+      layout: { title: "show" },
     };
   }
   const cur = src.current || {};
@@ -105,17 +134,16 @@ export function render(ctx) {
       sub: t("接口没有返回空气质量", "The feed returned no air quality"),
       lines: [],
       chart: null,
+      layout: { title: "show" },
     };
   }
 
   // AQI may be absent while particulate readings are present. Never label a
   // missing AQI as "Good" (levelInfo(0)); only grade when a real AQI exists.
   const hasAqi = aqi > 0;
-  const lv = hasAqi ? levelInfo(aqi, t) : null;
-  const c25 = pmColor(pm25, 35, 75);
-  const c10 = pmColor(pm10, 50, 150);
-  // Numeric dim value: 1 = segmented, anything else (incl. unset) = neon.
-  const style = (ctx.view && Number(ctx.view.style) === 1) ? "segmented" : "neon";
+  const lv = hasAqi ? levelInfo(aqi, t, neon) : null;
+  const c25 = pmColor(pm25, 35, 75, neon);
+  const c10 = pmColor(pm10, 50, 150, neon);
   const aqiText = fmt.number ? fmt.number(Math.round(aqi), 0) : String(Math.round(aqi));
   const bigText = hasAqi
     ? "AQI " + aqiText
@@ -123,8 +151,8 @@ export function render(ctx) {
       ? "PM2.5 " + pm25.toFixed(1)
       : "PM10 " + pm10.toFixed(1);
   const subText = hasAqi
-    ? place + " · " + lv.label
-    : place + " · " + t("仅颗粒物数据", "Particulate data only");
+    ? place + sep + lv.label
+    : place + sep + t("仅颗粒物数据", "Particulate data only");
   const items = [];
   if (aqi > 0) {
     items.push({ name: "US AQI", value: Math.round(aqi), max: 300, unit: "", color: lv.color, to: lv.to });
@@ -141,15 +169,19 @@ export function render(ctx) {
     icon: "wind",
     big: bigText,
     sub: subText,
-    lines: cur.time ? [String(cur.time).replace("T", " ")] : [],
+    lines: cur.time
+      ? [t("当地时间 ", "Local ") + String(cur.time).replace("T", " ")]
+      : [],
     progressBar: {
       style: style,
       height: 10,
-      track: "dark",
-      glow: 1.0,
+      // Near-black track belongs to the neon aesthetic; segmented bars use the
+      // theme chip track so light mode stays Paper & Ink clean.
+      track: neon ? "dark" : "neutral",
+      glow: neon ? 1.0 : 0,
       segments: 12,
       items: items,
     },
-    layout: { legend: "hide" },
+    layout: { title: "show", legend: "hide" },
   };
 }
