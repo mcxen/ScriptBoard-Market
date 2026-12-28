@@ -74,25 +74,184 @@ for (const id of await readdir(widgets)) {
   await writeFile(`${guides}/${id}.md`, markdown(widget, video));
   catalog.push(`- [${plain(widget.name)}](./${id}.md)`);
   entries.push({
-    id, name: widget.name, description: widget.description || "", author: widget.author || "",
-    version: widget.version || "1.0.0", kind: widget.kind, category: widget.category || "other",
-    updatedAt: Number(widget.updated_at)||0,
+    id,
+    name: widget.name,
+    description: widget.description || "",
+    author: widget.author || "",
+    version: widget.version || "1.0.0",
+    kind: widget.kind,
+    category: widget.category || "other",
+    updatedAt: Number(widget.updated_at) || 0,
     icon: widget.icon || (widget.kind === "bar" ? "panel-top" : "layout-grid"),
-    preview: previewFile(widget) || "", href: `${origin}/w/${id}/`
+    preview: previewFile(widget) || "",
+    previewDark: previewFile(widget, true) || "",
+    permissions: Array.isArray(widget.permissions) ? widget.permissions : [],
+    platforms: Array.isArray(widget.platforms) ? widget.platforms : [],
+    href: `./w/${id}/`
   });
 }
-entries.sort((a,b)=>b.updatedAt-a.updatedAt||a.id.localeCompare(b.id));
+entries.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
 await writeFile(`${guides}/README.md`, `# ScriptBoard · 组件安装指南\n\n${catalog.join("\n")}\n`);
+
 const json = JSON.stringify(entries).replace(/</g, "\\u003c").replace(/&/g, "\\u0026").replace(/>/g, "\\u003e");
-const section = (title, groups) => Object.entries(groups).map(([key,label]) =>
-  `<button type="button" class="filter${key === "all" ? " active" : ""}" data-${title === "type" ? "kind" : "category"}="${key}" aria-pressed="${key === "all"}">${label}</button>`).join("");
+const railButtons = (attr, groups) =>
+  Object.entries(groups)
+    .map(
+      ([key, label]) =>
+        `<button type="button" class="rail-btn${key === "all" ? " active" : ""}" data-${attr}="${key}" aria-pressed="${key === "all"}"><span>${label}</span><span class="rail-count tabular"></span></button>`
+    )
+    .join("");
+
 const labels = {
-  zh: { eyebrow:"SCRIPTBOARD · 社区市场", title:"给看板，添一块好组件。", subtitle:"浏览、预览并安装社区制作的桌面卡片与菜单栏组件。", search:"搜索组件名称、简介或作者", all:"全部", kinds:{all:"全部类型",bar:"菜单栏 .bar",js:"桌面卡片 .js"}, category:{all:"全部分类",finance:"金融",system:"系统",network:"网络",life:"生活",dev:"开发",other:"其他"}, empty:"没有找到匹配的组件，试试其他搜索词。", install:"查看与安装", source:"浏览 GitHub 源码", count:"个组件", download:"免费获取盯盯板", sourceLabel:"开源 · 免费 · 本地运行" },
-  en: { eyebrow:"SCRIPTBOARD · COMMUNITY MARKET", title:"Make room for a good widget.", subtitle:"Discover, preview and install community made cards and menu bar widgets.", search:"Search widgets, descriptions or authors", all:"All", kinds:{all:"All types",bar:"Menu bar .bar",js:"Dashboard .js"}, category:{all:"All categories",finance:"Finance",system:"System",network:"Network",life:"Life",dev:"Developer",other:"Other"}, empty:"No matching widgets. Try a different search.", install:"Preview & install", source:"Browse on GitHub", count:"widgets", download:"Get ScriptBoard free", sourceLabel:"Open source · Free · Runs locally" }
+  zh: {
+    title: "社区组件",
+    search: "搜索名称、用途或作者",
+    clear: "清除",
+    sortLabel: "排序方式",
+    sortUpdated: "最近更新",
+    sortPreview: "优先实机预览",
+    sortName: "按名称排序",
+    surfaceTitle: "呈现位置",
+    categoryTitle: "分类",
+    kinds: { all: "全部形态", bar: "菜单栏", js: "桌面卡片" },
+    category: { all: "全部分类", life: "生活", finance: "金融", network: "网络", dev: "开发", system: "系统", other: "其他" },
+    offlineOnly: "仅看纯离线可用",
+    compatOnly: "仅看当前设备可用",
+    featuredTitle: "实机界面预览",
+    reset: "重置筛选",
+    emptyTitle: "没有匹配的组件",
+    emptyDesc: "试试放宽搜索词或清除当前筛选条件。",
+    emptyReset: "重置全部筛选",
+    download: "下载盯盯板",
+    switchLang: "EN",
+    switchHref: "./en.html",
+    github: "GitHub 仓库",
+    footerOpen: "开源免费",
+    footerLocal: "本地运行"
+  },
+  en: {
+    title: "Community widgets",
+    search: "Search by name, description or author",
+    clear: "Clear",
+    sortLabel: "Sort order",
+    sortUpdated: "Recently updated",
+    sortPreview: "With screenshots first",
+    sortName: "Name A–Z",
+    surfaceTitle: "Placement",
+    categoryTitle: "Category",
+    kinds: { all: "All types", bar: "Menu bar", js: "Dashboard" },
+    category: { all: "All categories", life: "Life", finance: "Finance", network: "Network", dev: "Developer", system: "System", other: "Other" },
+    offlineOnly: "Offline-capable only",
+    compatOnly: "Compatible with this device",
+    featuredTitle: "Live interface previews",
+    reset: "Reset filters",
+    emptyTitle: "No matching widgets",
+    emptyDesc: "Try a different search term or clear your active filters.",
+    emptyReset: "Reset all filters",
+    download: "Download ScriptBoard",
+    switchLang: "中文",
+    switchHref: "./",
+    github: "GitHub",
+    footerOpen: "Open source",
+    footerLocal: "Runs locally"
+  }
 };
-const ui = l => `<header class="top"><a class="brand" href="${repo}"><span class="mark" aria-hidden="true">◧</span><span>ScriptBoard<small>COMMUNITY</small></span></a><a class="release" href="https://github.com/mcxen/ScriptBoard/releases/latest">${labels[l].download} ↗</a></header><main class="catalog-main"><p class="eyebrow">${labels[l].eyebrow} <span>· ${entries.length} ${labels[l].count}</span></p><h1>${labels[l].title}</h1><p class="subhead">${labels[l].subtitle}</p><label class="searchbox"><span aria-hidden="true">⌕</span><input type="search" id="search" placeholder="${labels[l].search}" autocomplete="off"><kbd>/</kbd></label><div class="filters" aria-label="${labels[l].kinds.all}">${section("type",labels[l].kinds)}<span class="filter-sep"></span>${section("category",labels[l].category)}</div><p class="results" id="results" aria-live="polite"></p><section class="grid" id="grid"></section><p class="empty" id="empty" hidden>${labels[l].empty}</p></main><footer class="bottom"><a href="${repo}">${labels[l].sourceLabel} · GitHub</a><a href="https://github.com/mcxen/ScriptBoard/releases/latest">${labels[l].download} ↗</a></footer><script type="application/json" id="catalog-data">${json}</script><script>window.CATALOG_LANGUAGE="${l}"</script><script defer src="${origin}/catalog.js?v=1"></script>`;
+
+const brandSVG = `<svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="8.5" height="8.5" rx="1.5" fill="currentColor"/><rect x="13" y="2.5" width="8.5" height="4.5" rx="1" fill="currentColor" fill-opacity="0.45"/><rect x="13" y="9" width="8.5" height="12.5" rx="1.5" fill="currentColor" fill-opacity="0.82"/><rect x="2.5" y="13" width="8.5" height="8.5" rx="1.5" fill="currentColor" fill-opacity="0.38"/></svg>`;
+const searchSVG = `<svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`;
+
+const ui = l => {
+  const t = labels[l];
+  return `<div class="top-wrap">
+  <header class="shell top">
+    <a class="brand" href="${l === "en" ? "./en.html" : "./"}">${brandSVG}<span>ScriptBoard</span></a>
+    <nav class="top-nav">
+      <a class="nav-link nav-github" href="${repo}" target="_blank" rel="noopener noreferrer">${t.github}</a>
+      <a class="nav-link" href="${t.switchHref}" lang="${l === "en" ? "zh" : "en"}">${t.switchLang}</a>
+      <a class="release-btn" href="${releases}" target="_blank" rel="noopener noreferrer">${t.download} ↗</a>
+    </nav>
+  </header>
+</div>
+<main class="shell catalog-main">
+  <div class="masthead">
+    <h1>${t.title}</h1>
+    <div class="toolbar">
+      <label class="searchbox">
+        ${searchSVG}
+        <input type="search" id="search" placeholder="${t.search}" autocomplete="off">
+        <button type="button" id="search-clear" class="search-clear" hidden>${t.clear}</button>
+        <kbd id="search-kbd" class="search-kbd">/</kbd>
+      </label>
+      <select id="sort" class="sort-select" aria-label="${t.sortLabel}">
+        <option value="updated">${t.sortUpdated}</option>
+        <option value="preview">${t.sortPreview}</option>
+        <option value="name">${t.sortName}</option>
+      </select>
+    </div>
+  </div>
+  <div class="workspace">
+    <aside class="rail" aria-label="${t.categoryTitle}">
+      <div class="rail-group">
+        <div class="rail-title">${t.surfaceTitle}</div>
+        <div class="rail-list">${railButtons("kind", t.kinds)}</div>
+      </div>
+      <div class="rail-group">
+        <div class="rail-title">${t.categoryTitle}</div>
+        <div class="rail-list">${railButtons("category", t.category)}</div>
+      </div>
+      <div class="rail-checks">
+        <label class="rail-check"><span>${t.offlineOnly}</span><input type="checkbox" id="filter-offline"></label>
+        <label class="rail-check"><span>${t.compatOnly}</span><input type="checkbox" id="filter-compat"></label>
+      </div>
+    </aside>
+    <div class="stream">
+      <section id="featured-section" hidden>
+        <div class="section-bar">
+          <h2 class="section-title">${t.featuredTitle}</h2>
+          <button type="button" id="featured-toggle" class="text-action"></button>
+        </div>
+        <div class="featured-grid" id="featured-grid"></div>
+      </section>
+      <section>
+        <div class="section-bar">
+          <span class="section-meta" id="results" aria-live="polite"></span>
+          <button type="button" id="reset-filters" class="text-action" hidden>${t.reset}</button>
+        </div>
+        <div class="grid" id="grid"></div>
+        <div class="empty" id="empty" hidden>
+          <p class="empty-title">${t.emptyTitle}</p>
+          <p class="empty-desc">${t.emptyDesc}</p>
+          <button type="button" id="empty-reset" class="empty-reset">${t.emptyReset}</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<div class="bottom-wrap">
+  <footer class="shell bottom">
+    <div class="bottom-links">
+      <a href="${repo}" target="_blank" rel="noopener noreferrer">${t.github}</a>
+      <span>${t.footerOpen}</span>
+      <span>${t.footerLocal}</span>
+    </div>
+    <a href="${releases}" target="_blank" rel="noopener noreferrer">${t.download} ↗</a>
+  </footer>
+</div>
+<script type="application/json" id="catalog-data">${json}</script>
+<script>window.CATALOG_LANGUAGE="${l}"</script>
+<script defer src="./catalog.js?v=2"></script>`;
+};
+
+const favicon = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23181715'/%3E%3Crect x='4' y='4' width='7' height='7' rx='1.5' fill='%23ffffff'/%3E%3Crect x='13' y='4' width='7' height='4' rx='1' fill='%23ffffff' fill-opacity='0.5'/%3E%3Crect x='13' y='10' width='7' height='10' rx='1.5' fill='%23ffffff' fill-opacity='0.85'/%3E%3Crect x='4' y='13' width='7' height='7' rx='1.5' fill='%23ffffff' fill-opacity='0.4'/%3E%3C/svg%3E`;
+
 await cp("catalog.css", `${out}/catalog.css`);
 await cp("catalog.js", `${out}/catalog.js`);
-await writeFile(`${out}/index.html`, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f3ef"><meta name="description" content="浏览、搜索、预览并安装 ScriptBoard 社区中的免费桌面卡片与菜单栏组件。"><meta property="og:title" content="ScriptBoard · 社区市场"><meta property="og:description" content="浏览社区组件，发现下一块桌面卡片或菜单栏组件。"><meta property="og:image" content="${origin}/w/open-slum/cover.png"><title>社区市场 · ScriptBoard</title><link rel="stylesheet" href="${origin}/catalog.css?v=1"></head><body>${ui("zh")}</body></html>`);
-await writeFile(`${out}/en.html`, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Discover and install free community made ScriptBoard widgets."><meta property="og:title" content="ScriptBoard · Community Market"><title>Community Market · ScriptBoard</title><link rel="stylesheet" href="${origin}/catalog.css?v=1"></head><body>${ui("en")}</body></html>`);
+await writeFile(
+  `${out}/index.html`,
+  `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f4f0"><link rel="icon" type="image/svg+xml" href="${favicon}"><meta name="description" content="浏览、搜索、预览并安装 ScriptBoard 社区中的免费桌面卡片与菜单栏组件。"><meta property="og:title" content="社区组件 — ScriptBoard"><meta property="og:description" content="浏览社区组件，预览并安装到 ScriptBoard 桌面看板与菜单栏。"><meta property="og:image" content="${origin}/w/open-slum/cover.png"><title>社区组件 — ScriptBoard</title><link rel="stylesheet" href="./catalog.css?v=2"></head><body>${ui("zh")}</body></html>`
+);
+await writeFile(
+  `${out}/en.html`,
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f4f0"><link rel="icon" type="image/svg+xml" href="${favicon}"><meta name="description" content="Discover, preview and install free community widgets for ScriptBoard."><meta property="og:title" content="Community widgets — ScriptBoard"><title>Community widgets — ScriptBoard</title><link rel="stylesheet" href="./catalog.css?v=2"></head><body>${ui("en")}</body></html>`
+);
 console.log(`Generated ${catalog.length} widget guides and posters`);
