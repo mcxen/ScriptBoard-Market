@@ -1,8 +1,28 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798446910475,
+  "updated_at": 1798454646502,
   "widgets": [
+    {
+      "id": "coolapk-reader",
+      "kind": "bar",
+      "name": "酷安阅读器",
+      "version": "1.1.6",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "newspaper",
+      "description": "酷安 MenuBar 阅读器：面板看热门/快讯/数码帖子并刷新，面板内直接读文章，点开进 Detail 大页读完整正文、图片网格与回复。支持 WebView 登录获取 Cookie 带登录态，也可手动填 Cookie；游客可读公开内容。",
+      "permissions": [
+        "network",
+        "storage"
+      ],
+      "file": "widget.bar",
+      "sha256": "2e3d0363e9293824ea45e26661e3ebb7425c4ebe06b4f08024402b57ab2a78af",
+      "created_at": 1798112521946,
+      "updated_at": 1798454646502,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
     {
       "id": "agy-resets",
       "kind": "bar",
@@ -110,26 +130,6 @@
       "sha256": "2b1a819c90439e7ab1f5ed597d0f23976986f6f319978ab27561c351e6eee2f5",
       "created_at": 1796293465046,
       "updated_at": 1798446910475
-    },
-    {
-      "id": "coolapk-reader",
-      "kind": "bar",
-      "name": "酷安阅读器",
-      "version": "1.1.5",
-      "author": "mcxen",
-      "category": "life",
-      "icon": "newspaper",
-      "description": "酷安 MenuBar 阅读器：面板看热门/快讯/数码帖子并刷新，面板内直接读文章，点开进 Detail 大页读完整正文、图片网格与回复。支持 WebView 登录获取 Cookie 带登录态，也可手动填 Cookie；游客可读公开内容。",
-      "permissions": [
-        "network",
-        "storage"
-      ],
-      "file": "widget.bar",
-      "sha256": "f3bbee74ca20d21efeee9fa617966647afd72531ed3aadad2dc7c39092914d1d",
-      "created_at": 1798112521946,
-      "updated_at": 1798446910475,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
     },
     {
       "id": "crypto-spot",

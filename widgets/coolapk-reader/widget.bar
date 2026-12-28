@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.1.5"
+     version="1.1.6"
      id="coolapk-reader"
      title="酷安阅读器"
      category="life"
@@ -1419,7 +1419,9 @@ export default {
     syncManualCookies();
     const auth = readAuthState();
     const listItems = feedListItems(false);
-    const detailItems = detailViewMode === "grid" ? feedListItems(true) : listItems;
+    // Native list rows render trailing as text; keep metric typography consistent.
+    const detailItems = (detailViewMode === "grid" ? feedListItems(true) : listItems)
+      .map((item, i) => Object.assign({}, item, { trailing: tr("statLikes") + " " + compactNum(feeds[i].likeNum) }));
     const validSelected = feeds.some(f => f.id === selectedId) ? selectedId : "";
     const modeOptions = MODE_KEYS.map(k => ({ value: k, label: modeLabel(k) }));
 
@@ -1579,7 +1581,7 @@ export default {
         items: detailItems,
         selected: validSelected,
         loading: loading && !detailItems.length,
-        fillHeight: true,
+        scrollable: true, grow: 1, shrink: 1, basis: 0,
         grid: { minColumnWidth: 136, aspectRatio: "4:3", gap: "sm", lightbox: false },
         list: { density: "compact", dividers: true, chevron: false, thumbSize: 32 },
         emptyIcon: "compass",
@@ -1592,23 +1594,25 @@ export default {
 
     let article;
     if (!detail) {
-      article = h("Column", { fillWidth: true, padding: [24], gap: 12 },
-        detailError
-          ? h("Column", { gap: 10 },
-              $ui.staleError(detailError),
-              h("Row", { gap: 8, wrap: true, justify: "start", justifyContent: "flex-start" },
-                h("Button", { key: "detail-empty-retry", variant: "primary", icon: "refresh-cw", onClick: () => selectedId ? openPost(selectedId, false, { force: true }) : refreshFeeds(true) }, tr("retry")),
-                h("Button", { key: "detail-empty-login", variant: "soft", icon: "kubai:log-in", onClick: triggerLogin }, tr("detailRetryLogin"))
+      article = h("Scroll", { fill: true },
+        h("Column", { fillWidth: true, padding: [16], gap: 12 },
+          detailError
+            ? h("Column", { gap: 10 },
+                $ui.staleError(detailError),
+                h("Row", { gap: 8, wrap: true, justify: "start", justifyContent: "flex-start" },
+                  h("Button", { key: "detail-empty-retry", variant: "primary", icon: "refresh-cw", onClick: () => selectedId ? openPost(selectedId, false, { force: true }) : refreshFeeds(true) }, tr("retry")),
+                  h("Button", { key: "detail-empty-login", variant: "soft", icon: "kubai:log-in", onClick: triggerLogin }, tr("detailRetryLogin"))
+                )
               )
-            )
-          : (loading
-            ? $ui.skeleton({ variant: "hero" })
-            : $ui.emptyState({
-                key: "detail-empty", icon: "layers", title: tr("selectPost"),
-                description: tr("selectPostDesc"),
-                actionLabel: feeds.length ? tr("readFirst") : tr("refreshList"),
-                onAction: () => feeds.length ? openPost(feeds[0].id, false) : refreshFeeds(true)
-              }))
+            : (detailLoading || loading
+              ? $ui.skeleton({ variant: "hero" })
+              : $ui.emptyState({
+                  key: "detail-empty", icon: "layers", title: tr("selectPost"),
+                  description: tr("selectPostDesc"),
+                  actionLabel: feeds.length ? tr("readFirst") : tr("refreshList"),
+                  onAction: () => feeds.length ? openPost(feeds[0].id, false) : refreshFeeds(true)
+                }))
+        )
       );
     } else {
       const byline = [detail.author, timeLabel(detail.dateline)].filter(Boolean).join(" · ");
@@ -1620,9 +1624,9 @@ export default {
       if (detail.deviceTitle) statItems.push({ icon: "cpu", label: tr("statDevice"), value: detail.deviceTitle });
 
       article = h("Scroll", { key: "article-scroll-" + detail.id + "-" + detailScrollEpoch, fillWidth: true, fillHeight: true },
-        h("Column", { fillWidth: true, padding: [18, 22, 26, 22], gap: 14 },
+        h("Column", { fillWidth: true, padding: [16, 16, 24, 16], gap: 14 },
           h("Row", { fillWidth: true, gap: 8, alignItems: "center", justify: "spaceBetween", justifyContent: "space-between", wrap: true },
-            h("Row", { gap: 6, alignItems: "center", grow: 1, minWidth: 180 },
+            h("Row", { gap: 6, alignItems: "center", grow: 1, shrink: 1, minWidth: 0 },
               detail.isArticle ? $ui.badge(tr("articleBadge"), "accent") : (detail.picArr.length ? $ui.badge(imagesN(detail.picArr.length), "neutral") : null),
               h("Text", { fontSize: 12, textColor: "textMuted", grow: 1, minWidth: 0, wrap: true }, byline)
             ),
@@ -1650,7 +1654,6 @@ export default {
             h("Button", { key: "reset-dev", variant: "ghost", icon: "kubai:shield-alert", onClick: () => { confirmDeviceReset = !confirmDeviceReset; $metrix.invalidate(); } }, tr("resetDev"))
           ) : null,
           $ui.divider(),
-          detailLoading ? $ui.skeleton({ variant: "lines", count: 4 }) : null,
           ...renderArticleBody(detail, "detail", false),
           $ui.divider(),
           ...renderReplies("detail", false, 0)
@@ -1660,10 +1663,16 @@ export default {
 
     const detailView = $ui.masterDetail({
       key: "coolapk-split", layout: "split",
-      preferredWidth: 1080, preferredHeight: 740,
+      preferredWidth: 1080, preferredHeight: 740, fillHeight: true,
       sidebarWidth: 340, collapseWidth: 700,
-      activeDetail: !!detail, backLabel: tr("backToList"),
-      onBack: () => { detail = null; selectedId = ""; try { nav.reset(); } catch (e) {} $metrix.invalidate(); },
+      activeDetail: !!selectedId, detailKey: selectedId, backLabel: tr("backToList"),
+      onBack: () => {
+        // Invalidate outstanding article/reply work before showing the list.
+        detailSeq += 1;
+        detail = null; selectedId = ""; detailLoading = false; detailError = ""; detailNotice = "";
+        try { nav.reset(); } catch (e) {}
+        $metrix.invalidate();
+      },
       sidebar: sidebar, detail: article
     });
 
