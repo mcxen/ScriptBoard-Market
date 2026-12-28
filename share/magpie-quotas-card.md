@@ -18,6 +18,6 @@ ScriptBoard 首页卡片 &amp; 菜单栏版 Magpie 监控组件：支持额度�
 
 
 
-mcxen · v1.0.2 · [查看组件源码](../widgets/magpie-quotas-card/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/magpie-quotas-card/en.html)
+mcxen · v1.0.3 · [查看组件源码](../widgets/magpie-quotas-card/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/magpie-quotas-card/en.html)
 
 </details>

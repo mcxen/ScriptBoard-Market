@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.0.1"
+     version="1.0.2"
      id="native-glass"
      title="Edge Health"
      category="system"
@@ -8,29 +8,41 @@
      refresh="1m"
      material="glass">
   <inputs>
-    <input name="region" type="string" label="Primary Region" default="Tokyo-01" />
+    <input name="region" type="select" label="Region / 区域" default="NRT">
+      <option value="NRT" label="Tokyo (NRT)"/>
+      <option value="SGP" label="Singapore (SGP)"/>
+      <option value="FRA" label="Frankfurt (FRA)"/>
+      <option value="IAD" label="Virginia (IAD)"/>
+      <option value="SJC" label="San Jose (SJC)"/>
+    </input>
   </inputs>
   <script><![CDATA[
     let sample = 0;
     let lastError = "";
 
+    // Built-in sample topology. Every value is illustrative only; this widget
+    // never performs network requests and must not be read as live monitoring.
     const REGIONS = [
-      { id: "NRT", label: "Tokyo", icon: "zap", color: "accent", lo: 12, hi: 26, tag: "0%" },
-      { id: "SGP", label: "SGP", icon: "signal", color: "accent", lo: 18, hi: 34, tag: "" },
-      { id: "FRA", label: "FRA", icon: "activity", color: "accent", lo: 24, hi: 48, tag: "1%" },
-      { id: "IAD", label: "IAD", icon: "globe", color: "accent", lo: 28, hi: 52, tag: "" },
-      { id: "SJC", label: "SJC", icon: "gauge", color: "accent", lo: 19, hi: 38, tag: "" }
+      { id: "NRT", label: "Tokyo", zh: "东京", icon: "zap", color: "accent", lo: 12, hi: 26, base: 24, p50: 14, p99: 42, loss: "0.0%", jitter: "2 ms", dns: "9 ms", tls: "18 ms" },
+      { id: "SGP", label: "Singapore", zh: "新加坡", icon: "signal", color: "accent", lo: 18, hi: 34, base: 20, p50: 18, p99: 38, loss: "0.1%", jitter: "3 ms", dns: "12 ms", tls: "22 ms" },
+      { id: "FRA", label: "Frankfurt", zh: "法兰克福", icon: "activity", color: "accent", lo: 24, hi: 48, base: 36, p50: 28, p99: 61, loss: "1.0%", jitter: "6 ms", dns: "18 ms", tls: "31 ms" },
+      { id: "IAD", label: "Virginia", zh: "弗吉尼亚", icon: "globe", color: "accent", lo: 28, hi: 52, base: 40, p50: 31, p99: 66, loss: "0.2%", jitter: "5 ms", dns: "15 ms", tls: "28 ms" },
+      { id: "SJC", label: "San Jose", zh: "圣何塞", icon: "gauge", color: "accent", lo: 19, hi: 38, base: 27, p50: 20, p99: 44, loss: "0.0%", jitter: "2 ms", dns: "10 ms", tls: "19 ms" }
     ];
 
-    const HOURLY = [
-      { label: "Now", icon: "zap", ms: 24 },
-      { label: "09", icon: "signal", ms: 22 },
-      { label: "11", icon: "activity", ms: 25 },
-      { label: "13", icon: "activity", ms: 29 },
-      { label: "15", icon: "gauge", ms: 26 },
-      { label: "17", icon: "signal", ms: 21 },
-      { label: "19", icon: "zap", ms: 23 }
-    ];
+    // Offsets from each region's base latency, one per hourly slot.
+    const HOURLY_OFFSET = [0, -2, 1, 5, 2, -3, -1];
+    const HOURLY_LABEL = ["Now", "09", "11", "13", "15", "17", "19"];
+    const HOURLY_ICON = ["zap", "signal", "activity", "activity", "gauge", "signal", "zap"];
+
+    function pickRegion(input) {
+      const id = input && input.region ? String(input.region) : "";
+      for (let i = 0; i < REGIONS.length; i++) {
+        if (REGIONS[i].id === id) return REGIONS[i];
+      }
+      // Legacy free-text defaults (e.g. "Tokyo-01") and unknown values fall back.
+      return REGIONS[0];
+    }
 
     export default {
       async scheduled() {
@@ -38,19 +50,24 @@
         $metrix.invalidate();
       },
       render(env) {
-        const name = (env.inputs && env.inputs.region) || "Tokyo-01";
+        const EN = env && env.lang === "en";
+        const t = (zh, en) => (EN ? en : zh);
+        const region = pickRegion(env && env.inputs);
+        const regionName = EN ? region.label : region.zh;
         const delta = sample % 3 === 0 ? 0 : (sample % 3 === 1 ? -2 : 3);
-        const curMs = 24 + delta;
+        const curMs = region.base + delta;
         const refresh = () => { sample++; lastError = ""; $metrix.invalidate(); };
+        const summary = regionName + " (" + region.id + ") P50 " + region.p50 +
+          "ms / P99 " + region.p99 + "ms / cur " + curMs + "ms";
 
         return {
           tray: {
             title: curMs + "ms",
             icon: "lucide:gauge",
-            tooltip: name + " · Optimal (" + curMs + "ms)",
+            tooltip: regionName + " · " + t("最佳", "Optimal") + " (" + curMs + "ms)",
             menu: [
-              { label: "Refresh", onClick: refresh },
-              { label: "Copy Summary", onClick: () => $metrix.copy(name + " P50 14ms / cur " + curMs + "ms") }
+              { label: t("刷新", "Refresh"), onClick: refresh },
+              { label: t("复制摘要", "Copy Summary"), onClick: () => $metrix.copy(summary) }
             ]
           },
           panel: h("Column", {
@@ -62,8 +79,8 @@
           },
             $ui.topBar({
               icon: "map-pin",
-              title: name,
-              subtitle: "Sample data · 示例数据",
+              title: regionName,
+              subtitle: region.id + " · " + t("示例数据", "Sample data"),
               loading: false,
               onRefresh: refresh
             }),
@@ -76,30 +93,30 @@
               padding: [6, 9]
             },
               h("Text", { fontSize: 10, textColor: "textMuted" },
-                "内置示例数据，非实时网络监控 / Built-in sample data, not live monitoring")
+                t("内置示例数据，非实时网络监控", "Built-in sample data, not live monitoring"))
             ),
             $ui.hero({
               value: String(curMs),
               unit: "ms",
-              label: "Optimal",
-              secondary: "P50 14ms / P99 42ms",
+              label: t("最佳", "Optimal"),
+              secondary: "P50 " + region.p50 + "ms / P99 " + region.p99 + "ms",
               icon: "activity",
               iconColor: "accent",
               metrics: [
-                { icon: "shield-check", value: "0.0%", tooltip: "Packet loss" },
-                { icon: "radio", value: "2 ms", tooltip: "Jitter" },
-                { icon: "globe", value: "9 ms", tooltip: "DNS lookup" },
-                { icon: "lock", value: "18 ms", tooltip: "TLS handshake" }
+                { icon: "shield-check", value: region.loss, tooltip: t("丢包率", "Packet loss") },
+                { icon: "radio", value: region.jitter, tooltip: t("抖动", "Jitter") },
+                { icon: "globe", value: region.dns, tooltip: t("DNS 查询", "DNS lookup") },
+                { icon: "lock", value: region.tls, tooltip: t("TLS 握手", "TLS handshake") }
               ]
             }),
             $ui.divider(),
             h("Column", { fillWidth: true, gap: 2 },
               h("Row", { fillWidth: true },
-                HOURLY.map(slot =>
+                HOURLY_LABEL.map((slot, idx) =>
                   h("Column", { grow: 1, basis: 0, alignItems: "center", gap: 5 },
-                    h("Text", { fontSize: 11, textColor: "textMuted", fontFeatures: "tnum", singleLine: true }, slot.label),
-                    h("Icon", { name: slot.icon, fontSize: 16, width: 16, height: 16, shrink: 0, textColor: "accent" }),
-                    h("Text", { fontSize: 13, fontWeight: 600, fontFeatures: "tnum", singleLine: true }, String(slot.ms + delta))
+                    h("Text", { fontSize: 11, textColor: "textMuted", fontFeatures: "tnum", singleLine: true }, slot),
+                    h("Icon", { name: HOURLY_ICON[idx], fontSize: 16, width: 16, height: 16, shrink: 0, textColor: "accent" }),
+                    h("Text", { fontSize: 13, fontWeight: 600, fontFeatures: "tnum", singleLine: true }, String(region.base + HOURLY_OFFSET[idx] + delta))
                   )
                 )
               ),
@@ -111,23 +128,23 @@
                 strokeWidth: 2,
                 xDomain: [-0.5, 6.5],
                 series: [{
-                  name: "Latency",
+                  name: t("延迟", "Latency"),
                   color: "accent",
                   fill: { from: 0.16, to: 0 },
-                  points: HOURLY.map((s, idx) => ({ x: idx, y: s.ms + delta }))
+                  points: HOURLY_OFFSET.map((off, idx) => ({ x: idx, y: region.base + off + delta }))
                 }]
               })
             ),
             $ui.divider(),
             h("Column", { fillWidth: true, gap: 2 },
-              REGIONS.map((r, i) =>
+              REGIONS.map((r) =>
                 $ui.rangeRow({
                   key: r.id,
-                  label: r.label,
-                  labelWidth: 46,
-                  active: i === 0,
+                  label: r.id,
+                  labelWidth: 42,
+                  active: r.id === region.id,
                   icon: r.icon,
-                  iconColor: i === 0 ? "accent" : "textMuted",
+                  iconColor: r.id === region.id ? "accent" : "textMuted",
                   low: r.lo,
                   high: r.hi,
                   min: 10,

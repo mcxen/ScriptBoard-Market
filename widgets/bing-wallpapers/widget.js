@@ -10,10 +10,10 @@ export function meta(a) {
   return {
     name: t("必应壁纸", "Bing wallpapers"),
     description: t("必应每日图片，可以翻看、收集和打开来源", "Bing's daily pictures: browse, keep, open the source"),
-    version: "1.2.0",
+    version: "1.2.1",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
-    icon: "sparkles",
+    icon: "sun",
     sources: {
       // Two pages of eight: the archive's idx is the first picture of each page.
       bing: {
@@ -45,12 +45,12 @@ function dateOf(i) {
 export function render(ctx) {
   EN = ctx.lang === "en";
   const title = t("必应壁纸", "Bing wallpapers");
-  const src = ctx.sources.bing;
+  const src = ctx.sources && ctx.sources.bing;
   if (!src || src.error || !Array.isArray(src)) {
     const why = src && src.error ? String(src.error) : t("无数据", "no data");
     return {
       title: title,
-      icon: "sparkles",
+      icon: "sun",
       big: "--",
       sub: t("未能取到图片：", "Could not fetch pictures: ") + why,
       lines: [],
@@ -87,7 +87,7 @@ export function render(ctx) {
   }
   return {
     title: title,
-    icon: "sparkles",
+    icon: "sun",
     big: String(total),
     sub: t("每日一图 · 拖拽或点击翻看", "Daily pictures · swipe or click to browse"),
     lines: [],

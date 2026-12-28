@@ -1,4 +1,4 @@
-<bar protocol-version="0" version="1.0.1" id="wifi-permit" title="Wi-Fi 通行证"
+<bar protocol-version="0" version="1.0.2" id="wifi-permit" title="Wi-Fi 通行证"
      category="system" icon="wifi"
      description="入境通行证风格的本机 Wi-Fi 信息卡：仅展示 net-wifi 真实探测数据，桥不可用或命令失败时显示可读错误与重试，绝不回退假 IP/MAC/信号；中英双语，访客密码仅存内存、不落盘。"
      refresh="60s" material="glass">
@@ -11,7 +11,55 @@
   </inputs>
   <script><![CDATA[
     const CMD_ID = "net-wifi";
-    const nav = $ui.createNav("card");
+
+    // ---- Compatibility shims for older hosts (no $ui.nav / no storage bridge) ----
+    const ui = (typeof $ui !== "undefined" && $ui) ? $ui : null;
+    const nav = (ui && typeof ui.createNav === "function") ? ui.createNav("card") : null;
+    const storage = (typeof $metrix !== "undefined" && $metrix && $metrix.storage) ? $metrix.storage : null;
+    function kvGet(k, dft) {
+      try { const v = storage && storage.get ? storage.get(k) : null; return v == null ? dft : v; }
+      catch (e) { return dft; }
+    }
+    function kvSet(k, v) {
+      try { if (storage && storage.set) storage.set(k, v); } catch (e) { /* best effort */ }
+    }
+    function invalidate() {
+      try { if (typeof $metrix !== "undefined" && $metrix && $metrix.invalidate) invalidate(); } catch (e) {}
+    }
+    function copyText(text) {
+      try { if (typeof $metrix !== "undefined" && $metrix && $metrix.copy) $metrix.copy(text); } catch (e) {}
+    }
+    function navPush(route) { try { if (nav && nav.push) nav.push(route); } catch (e) {} }
+    function navPop() { try { if (nav && nav.pop) nav.pop(); } catch (e) {} }
+    function uiNavStack(routes, opts) {
+      if (ui && typeof ui.navStack === "function") return ui.navStack(nav, routes, opts);
+      // Old hosts without navStack: render the card route only; settings navigation degrades gracefully.
+      const o = opts || {};
+      return h("Column", {
+        preferredWidth: o.preferredWidth || 316,
+        padding: o.padding || [10, 12, 12, 12],
+        gap: o.gap || 8
+      }, routes && typeof routes.card === "function" ? routes.card() : null);
+    }
+    function uiStampCard(opts, ...children) {
+      if (ui && typeof ui.stampCard === "function") return ui.stampCard(opts, ...children);
+      const o = opts || {};
+      return h("Column", { fillWidth: true, gap: o.gap || 6, padding: o.padding || 9 }, ...children);
+    }
+    function uiQrCode(opts) {
+      if (ui && typeof ui.qrCode === "function") return ui.qrCode(opts);
+      return h("Box", { borderWidth: 1, borderColor: "border", radius: 6, padding: 6 },
+        h("Text", { fontSize: 8, fontFamily: "mono", wrap: true }, (opts && opts.value) || ""));
+    }
+    function uiIconButton(opts) {
+      if (ui && typeof ui.iconButton === "function") return ui.iconButton(opts);
+      const o = opts || {};
+      return h("Button", { key: o.key, onClick: o.onClick, tooltip: o.tooltip }, o.tooltip || o.icon || "");
+    }
+    function uiDivider() {
+      if (ui && typeof ui.divider === "function") return ui.divider();
+      return h("Box", { fillWidth: true, height: 1, background: "border" });
+    }
 
     // ---- Runtime state (all in-memory; only non-sensitive preferences are persisted) ----
     let latestRec = null;        // last successful net-wifi Record (ok === true)
@@ -20,8 +68,8 @@
     let lastError = "";          // raw error message from the bridge / command
     let pending = false;
     let copied = false;
-    let qrMode = $metrix.storage.get("qrMode") || "text"; // "text" | "wifi"
-    let customSsid = $metrix.storage.get("customSsid") || "";
+    let qrMode = kvGet("qrMode", "text") === "wifi" ? "wifi" : "text"; // "text" | "wifi"
+    let customSsid = kvGet("customSsid", "") || "";
     let draftSsid = customSsid;
     // Wi-Fi join password is session-only. It is NEVER written to storage or logs.
     let draftPass = "";
@@ -29,9 +77,7 @@
 
     // Backward-compatible cleanup: 1.0.0 persisted the guest password under "guestPass".
     try {
-      if ($metrix.storage && typeof $metrix.storage.delete === "function") {
-        $metrix.storage.delete("guestPass");
-      }
+      if (storage && typeof storage.delete === "function") storage.delete("guestPass");
     } catch (e) {}
 
     const I18N = {
@@ -47,11 +93,11 @@
         retryTooltip: "重新探测本机 Wi-Fi",
         offline: "当前未连接 Wi-Fi（命令执行成功，但没有可用的连接数据）",
         staleBanner: "最近一次探测失败，以下为上次成功数据：",
-        ssidLabel: "網路名稱", ssidEn: "Network SSID:",
-        ipLabel: "局域網址", ipEn: "Local IP:",
-        bandLabel: "頻段信道", bandEn: "Band · Ch:",
-        sigLabel: "信號加密", sigEn: "Signal · Sec:",
-        leaseLabel: "租約效期", leaseEn: "Valid Until:",
+        ssidLabel: "网络名称", ssidEn: "Network SSID:",
+        ipLabel: "局域网地址", ipEn: "Local IP:",
+        bandLabel: "频段信道", bandEn: "Band · Ch:",
+        sigLabel: "信号加密", sigEn: "Signal · Sec:",
+        leaseLabel: "租约有效期", leaseEn: "Valid Until:",
         gwPrefix: "GW",
         scanText: "SCAN PLAIN TEXT", scanJoin: "SCAN TO JOIN",
         deviceMac: "DEVICE-MAC",
@@ -90,11 +136,11 @@
         retryTooltip: "Re-detect local Wi-Fi",
         offline: "Wi-Fi is not connected (command succeeded but no active connection data).",
         staleBanner: "Latest refresh failed; showing the last successful result:",
-        ssidLabel: "网络名称", ssidEn: "Network SSID:",
-        ipLabel: "局域网地址", ipEn: "Local IP:",
-        bandLabel: "频段信道", bandEn: "Band · Ch:",
-        sigLabel: "信号加密", sigEn: "Signal · Sec:",
-        leaseLabel: "租约有效期", leaseEn: "Valid Until:",
+        ssidLabel: "Network SSID", ssidEn: "网络名称",
+        ipLabel: "Local IP", ipEn: "局域网地址",
+        bandLabel: "Band · Ch", bandEn: "频段信道",
+        sigLabel: "Signal · Sec", sigEn: "信号加密",
+        leaseLabel: "Valid Until", leaseEn: "租约有效期",
         gwPrefix: "GW",
         scanText: "SCAN PLAIN TEXT", scanJoin: "SCAN TO JOIN",
         deviceMac: "DEVICE-MAC",
@@ -147,7 +193,9 @@
     }
 
     function formatIsoClock(ts) {
-      const d = ts ? new Date(ts) : new Date();
+      if (!ts) return ""; // never fabricate a capture timestamp
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return "";
       return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) +
         " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
     }
@@ -250,9 +298,9 @@
     async function refreshWiFi() {
       if (pending) return;
       pending = true;
-      $metrix.invalidate();
+      invalidate();
       try {
-        if (!$metrix.command || typeof $metrix.command.run !== "function") {
+        if (typeof $metrix === "undefined" || !$metrix.command || typeof $metrix.command.run !== "function") {
           throw new Error("command bridge unavailable");
         }
         const rec = await $metrix.command.run(CMD_ID);
@@ -274,15 +322,15 @@
         phase = latestRec ? "ready" : "error";
       } finally {
         pending = false;
-        $metrix.invalidate();
+        invalidate();
       }
     }
 
     function toggleQrMode() {
       qrMode = qrMode === "text" ? "wifi" : "text";
-      $metrix.storage.set("qrMode", qrMode);
+      kvSet("qrMode", qrMode);
       copied = false;
-      $metrix.invalidate();
+      invalidate();
     }
 
     function permitRow(zh, en, val, emphasize) {
@@ -360,7 +408,7 @@
     export default {
       async mount() {
         try {
-          if ($metrix.command && typeof $metrix.command.latest === "function") {
+          if (typeof $metrix !== "undefined" && $metrix.command && typeof $metrix.command.latest === "function") {
             const prev = $metrix.command.latest(CMD_ID);
             if (prev && prev.ok) latestRec = prev;
           }
@@ -394,11 +442,11 @@
               : tr.trayUnavailable,
             menu: [
               { label: tr.menuRefresh, onClick: () => refreshWiFi() },
-              { label: tr.menuCopy, onClick: () => { $metrix.copy(plainText); copied = true; $metrix.invalidate(); } },
+              { label: tr.menuCopy, onClick: () => { copyText(plainText); copied = true; invalidate(); } },
               { label: qrMode === "text" ? tr.menuQrText : tr.menuQrWifi, onClick: toggleQrMode }
             ]
           },
-          panel: $ui.navStack(nav, {
+          panel: uiNavStack({
             card: () => h("Column", { fillWidth: true, gap: 8 },
               // Quiet 26px top utility bar
               h("Row", { fillWidth: true, alignItems: "center", gap: 4, height: 24 },
@@ -426,7 +474,7 @@
                   hover: { background: "surfaceHover" },
                   pressed: { background: "surfacePressed" },
                   tooltip: tr.copyTooltip,
-                  onClick: () => { $metrix.copy(plainText); copied = true; $metrix.invalidate(); }
+                  onClick: () => { copyText(plainText); copied = true; invalidate(); }
                 }, h("Icon", { name: copied ? "check" : "copy", fontSize: 13, textColor: copied ? "success" : "textMuted" })),
                 h("Row", {
                   key: "refreshBtn",
@@ -454,13 +502,13 @@
                     draftSsid = customSsid;
                     draftPass = "";
                     showPass = false;
-                    nav.push("detail");
+                    navPush("detail");
                   }
                 }, h("Icon", { name: "settings", fontSize: 13, textColor: "textMuted" }))
               ),
 
               phase === "error" && !latestRec
-                ? $ui.stampCard({ perforated: true, pattern: "guilloche", padding: 9, gap: 6 }, errorState(tr))
+                ? uiStampCard({ perforated: true, pattern: "guilloche", padding: 9, gap: 6 }, errorState(tr))
                 : h("Column", { fillWidth: true, gap: 8 },
                     lastError ? h("Box", {
                       fillWidth: true,
@@ -482,7 +530,7 @@
                     }, h("Text", { fontSize: 10, textColor: "textMuted" }, tr.offline)) : null,
 
                     // Authentic Passport Entry Permission / Postage Stamp Card
-                    $ui.stampCard({ perforated: true, pattern: "guilloche", padding: 9, gap: 6 },
+                    uiStampCard({ perforated: true, pattern: "guilloche", padding: 9, gap: 6 },
                       // Upper crisp ink-framed permission block
                       h("Column", {
                         fillWidth: true,
@@ -566,7 +614,7 @@
                               dash(info.host))
                           )
                         ),
-                        $ui.qrCode({
+                        uiQrCode({
                           value: qrPayload,
                           size: 94,
                           invert: true,
@@ -586,12 +634,12 @@
               subtitle: qrMode === "text" ? tr.detailSubText : tr.detailSubWifi,
               backLabel: tr.backLabel,
               actions: [
-                $ui.iconButton({
+                uiIconButton({
                   key: "copyQrBtn",
                   icon: copied ? "check" : "copy",
                   color: copied ? "success" : "textMuted",
                   tooltip: tr.copyQr,
-                  onClick: () => { $metrix.copy(qrPayload); copied = true; $metrix.invalidate(); }
+                  onClick: () => { copyText(qrPayload); copied = true; invalidate(); }
                 })
               ],
               body: [
@@ -608,7 +656,7 @@
                     h("Text", { fontSize: 10.5, fontFamily: "mono", fontFeatures: "tnum", textColor: "text" }, qrPayload)
                   )
                 ),
-                $ui.divider(),
+                uiDivider(),
                 h("Column", { fillWidth: true, gap: 6 },
                   h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, tr.ssidSetting),
                   h("Input", {
@@ -630,7 +678,7 @@
                     h("Button", {
                       key: "togglePass",
                       variant: "soft",
-                      onClick: () => { showPass = !showPass; $metrix.invalidate(); }
+                      onClick: () => { showPass = !showPass; invalidate(); }
                     }, showPass ? tr.hidePass : tr.showPass)
                   ),
                   h("Row", { fillWidth: true, gap: 8, padding: [4, 0, 0, 0] },
@@ -641,9 +689,9 @@
                       onClick: () => {
                         customSsid = draftSsid.trim();
                         // Only non-sensitive preferences are persisted.
-                        $metrix.storage.set("customSsid", customSsid);
+                        kvSet("customSsid", customSsid);
                         // draftPass is intentionally NOT written to storage.
-                        nav.pop();
+                        navPop();
                       }
                     }, tr.save),
                     h("Button", {

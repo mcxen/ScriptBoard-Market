@@ -18,6 +18,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/weather-pastel-cards/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/weather-pastel-cards/preview-dark.png" width="310" alt="Preview">
 
-mcxen · v1.1.0 · [查看组件源码](../widgets/weather-pastel-cards/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/weather-pastel-cards/en.html)
+mcxen · v1.2.0 · [查看组件源码](../widgets/weather-pastel-cards/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/weather-pastel-cards/en.html)
 
 </details>

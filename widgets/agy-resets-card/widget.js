@@ -15,7 +15,7 @@ export function meta(a) {
       "追踪 Google Antigravity Gemini 配额重置公告、26 周热力图与间隔统计（agyresets.com）",
       "Track Google Antigravity Gemini quota reset announcements, 26-week heatmap, and intervals"
     ),
-    version: "1.0.0",
+    version: "1.0.1",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "rotate-ccw",
@@ -72,7 +72,7 @@ function formatRelative(iso, nowMs) {
   if (isNaN(ts)) return "--";
   const deltaSec = Math.round((ts - nowMs) / 1000);
   const absSec = Math.abs(deltaSec);
-  if (absSec < 45) return t("刚刚", "Just now");
+  if (absSec < 45) return deltaSec > 0 ? t("即将", "Soon") : t("刚刚", "Just now");
   const units = [
     { s: 31536000, zh: "年", en: "y" },
     { s: 2592000, zh: "个月", en: "mo" },
@@ -204,7 +204,13 @@ export function render(ctx) {
 
   const latest = statusSrc.data.latest_reset;
   const st = statusSrc.data.stats || {};
-  const history = (resetsSrc && !resetsSrc.error && Array.isArray(resetsSrc.data)) ? resetsSrc.data : [latest];
+  // A failed timeline source must not be disguised as a complete history:
+  // fall back to the latest record and surface an honest warning line.
+  const resetsFailed = !!(resetsSrc && (resetsSrc.error || !Array.isArray(resetsSrc.data)));
+  const history = !resetsFailed && resetsSrc ? resetsSrc.data : [latest];
+  const historyWarning = resetsFailed
+    ? t("公告时间线获取失败，仅显示最近一条", "Timeline fetch failed; showing latest only")
+    : "";
   const total = typeof st.total === "number" ? st.total : history.length;
   const avgDays = typeof st.avg_interval_days === "number" ? st.avg_interval_days : null;
   const longestDays = typeof st.longest_gap_days === "number" ? st.longest_gap_days : calcLongestGap(history);
@@ -257,7 +263,10 @@ export function render(ctx) {
     icon: "rotate-ccw",
     big: rel,
     sub: `${t("最近重置", "Latest")} · ${localTime} · ${kindLabel(latest.kind)}`,
-    lines: stale ? [t("离线缓存数据", "Cached offline snapshot")] : [],
+    lines: [
+      ...(stale ? [t("离线缓存数据", "Cached offline snapshot")] : []),
+      ...(historyWarning ? [historyWarning] : []),
+    ],
     stats: stats,
     chart: chart,
     layout: { title: "show", stats: "bottom" },

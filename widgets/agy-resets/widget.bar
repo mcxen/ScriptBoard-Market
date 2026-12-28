@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.0.0"
+     version="1.0.1"
      id="agy-resets"
      title="AgyResets"
      category="developer"
@@ -26,6 +26,13 @@
     const CACHE_KEY = "agy_resets_cache_v1";
 
     const nav = $ui.createNav("overview");
+
+    // Host contract: env.lang is "zh" or "en"; unknown locales (e.g. ja/ru in
+    // sandbox) fall back to English, matching $metrix.t(zh, en) semantics.
+    function isEnglishLang(env){
+      const l = env && env.lang ? String(env.lang).toLowerCase() : "zh";
+      return l.indexOf("zh") !== 0;
+    }
 
     let dashboard = loadCached();
     let loading = false;
@@ -83,7 +90,7 @@
       if (isNaN(ts)) return "--";
       const deltaSec = Math.round((ts - nowMs) / 1000);
       const absSec = Math.abs(deltaSec);
-      if (absSec < 45) return en ? "Just now" : "刚刚";
+      if (absSec < 45) return deltaSec > 0 ? (en ? "Soon" : "即将") : (en ? "Just now" : "刚刚");
       const units = [
         { s: 31536000, zh: "年", en: "y" },
         { s: 2592000, zh: "个月", en: "mo" },
@@ -251,23 +258,41 @@
       return records;
     }
 
-    async function refreshData() {
+    async function refreshData(env) {
       if (loading) return;
       loading = true;
       $metrix.invalidate();
+      const en = isEnglishLang(env);
+      let statusBody = null;
+      let history = null;
+      let historyError = "";
+      // Status is the primary source: its failure keeps the old snapshot (or
+      // the empty retry state). History is secondary and must not discard a
+      // freshly fetched status when pagination/history fails.
       try {
-        const pair = await Promise.all([
-          fetch(API_BASE + "/status", { headers: { Accept: "application/json" } }),
-          fetchAllResets()
-        ]);
-        const statusRes = pair[0];
-        const history = pair[1];
+        const statusRes = await fetch(API_BASE + "/status", { headers: { Accept: "application/json" } });
         if (!statusRes.ok) throw new Error("Status API HTTP " + statusRes.status);
-        const statusBody = await statusRes.json();
+        statusBody = await statusRes.json();
+      } catch (err) {
+        lastError = err && err.message ? String(err.message) : String(err);
+        loading = false;
+        $metrix.invalidate();
+        return;
+      }
+      try {
+        history = await fetchAllResets();
+      } catch (err) {
+        historyError = err && err.message ? String(err.message) : String(err);
+        history = (dashboard && Array.isArray(dashboard.history) && dashboard.history.length)
+          ? dashboard.history
+          : [];
+      }
+      try {
         const data = (statusBody && statusBody.data) || {};
         const latest = data.latest_reset;
         const stats = data.stats || {};
         if (!latest) throw new Error("No latest reset record");
+        if (!Array.isArray(history) || !history.length) history = [latest];
 
         const next = {
           latest: latest,
@@ -278,7 +303,9 @@
           generatedAt: (statusBody.meta && statusBody.meta.generated_at) || new Date().toISOString()
         };
         dashboard = next;
-        lastError = "";
+        lastError = historyError
+          ? (en ? "History fetch failed: " : "历史公告获取失败：") + historyError
+          : "";
         saveCached(next);
       } catch (err) {
         lastError = err && err.message ? String(err.message) : String(err);
@@ -328,7 +355,7 @@
                   radius: cellRadius,
                   background: bg,
                   borderWidth: cell.isFuture ? 1 : (cell.count > 1 ? 1 : 0),
-                  borderColor: cell.isFuture ? "border" : "text"
+                  borderColor: cell.isFuture ? "border" : "borderStrong"
                 });
               })
             );
@@ -338,7 +365,7 @@
     }
 
     function renderOverview(env) {
-      const en = env && env.lang === "en";
+      const en = isEnglishLang(env);
       const dark = env && env.theme === "dark";
       const nowMs = Date.now();
       const rawWeeks = Number((env && env.inputs && env.inputs.weeks) || 26);
@@ -440,7 +467,7 @@
     }
 
     function renderTimeline(env) {
-      const en = env && env.lang === "en";
+      const en = isEnglishLang(env);
       const list = (dashboard && dashboard.history) || [];
       return {
         title: en ? "Timeline" : "公告时间线",
@@ -475,7 +502,7 @@
     }
 
     function renderDetail(params, env) {
-      const en = env && env.lang === "en";
+      const en = isEnglishLang(env);
       const list = (dashboard && dashboard.history) || [];
       let rec = null;
       for (let i = 0; i < list.length; i++) {
@@ -527,11 +554,11 @@
     }
 
     export default {
-      async scheduled() {
-        await refreshData();
+      async scheduled(env) {
+        await refreshData(env);
       },
       render(env) {
-        const en = env && env.lang === "en";
+        const en = isEnglishLang(env);
         const nowMs = Date.now();
         const trayTitle = dashboard && dashboard.latest
           ? formatTrayShort(dashboard.latest.announced_at, nowMs)

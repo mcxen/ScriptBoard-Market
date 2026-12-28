@@ -2,7 +2,7 @@
   "id": "agy-resets",
   "kind": "bar",
   "name": "AgyResets",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "ScriptBoard 社区",
   "category": "other",
   "icon": "rotate-ccw",
@@ -11,9 +11,9 @@
     "network"
   ],
   "file": "widget.bar",
-  "sha256": "2166056f25771d9c63d79a1a0a787e60bbadd240afb8505e9f7cd958ae88e0cb",
+  "sha256": "643c5ca340bf2cc311c118b45283cf1f462d43f05a4d346f7af16f9547c21e3a",
   "created_at": 1796572815452,
-  "updated_at": 1796572815452,
+  "updated_at": 1798443609998,
   "preview": "preview.png",
   "preview_dark": "preview-dark.png"
 }

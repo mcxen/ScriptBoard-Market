@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.0.2"
+     version="1.0.3"
      id="douban-daily-poster"
      title="豆瓣每日海报"
      category="life"
@@ -293,8 +293,30 @@
 
     function visibleList() {
       if (activePool === "all") return movies;
-      const filtered = movies.filter(function (m) { return m.pool === activePool; });
-      return filtered.length > 0 ? filtered : movies;
+      // Honest filtering: an empty pool must render its own empty state instead
+      // of silently showing every movie while the segmented tab says otherwise.
+      return movies.filter(function (m) { return m.pool === activePool; });
+    }
+
+    function syncInputPool(env) {
+      const p = env && env.inputs && env.inputs.pool ? String(env.inputs.pool) : "all";
+      if (p && p !== inputPoolApplied) {
+        inputPoolApplied = p;
+        activePool = p;
+        currentIndex = 0;
+      }
+    }
+
+    function applyOfflineState() {
+      if (!lastOffline) return;
+      if (movies.length === 0) {
+        movies = OFFLINE_SAMPLES.slice();
+        usingSample = true;
+        currentIndex = hashString(todayKey() + ":" + activePool) % movies.length;
+      } else if (!usingSample) {
+        // Cached real posters are shown offline; say so instead of pretending live.
+        lastError = tr("当前离线，显示本地缓存", "Offline — showing cached posters");
+      }
     }
 
     function currentMovie() {
@@ -368,7 +390,9 @@
       try {
         const url = "https://m.douban.com/rexxar/api/v2/movie/" + encodeURIComponent(movie.id);
         const j = await fetchDoubanJSON(url, "https://m.douban.com/movie/subject/" + movie.id + "/");
-        if (j && j.id) {
+        // Ignore a mismatched payload (proxy/mock contamination) so detail
+        // fields from another title never overwrite the current movie.
+        if (j && j.id && String(j.id) === String(movie.id)) {
           detailCache[movie.id] = {
             originalTitle: cleanText(j.original_title || movie.originalTitle || ""),
             intro: cleanText(j.intro || ""),
@@ -442,9 +466,11 @@
           if (i < hShuf.length) merged.push(hShuf[i]);
         }
 
+        const reachable = results.some(function (r) { return !!r; });
         if (merged.length > 0) {
           movies = merged;
           usingSample = false;
+          lastError = "";
           const list = visibleList();
           if (forceRandom && list.length > 1) {
             currentIndex = Math.floor(Math.random() * list.length);
@@ -458,6 +484,12 @@
           }
         } else if (movies.length === 0) {
           lastError = tr("未能从豆瓣获取片单，请检查网络后重试", "Could not fetch movies from Douban");
+        } else {
+          // Refresh failed or returned nothing while a local cache exists:
+          // keep the cached posters but always surface the stale state.
+          lastError = reachable
+            ? tr("片单暂无可展示的新内容，当前显示本地缓存", "No fresh catalog items; showing cached posters")
+            : tr("网络请求失败，当前显示本地缓存", "Network request failed; showing cached posters");
         }
       } catch (e) {
         lastError = String(e && e.message ? e.message : e);
@@ -558,6 +590,19 @@
         }),
         $ui.divider()
       ];
+
+      if (!m && movies.length > 0 && list.length === 0) {
+        // A pool filter matched nothing (even if the network also failed):
+        // the actionable message is to switch pools, not "no catalog".
+        children.push($ui.empty({
+          icon: "film",
+          title: tr("该片单暂时没有影片", "No movies in this pool yet"),
+          subtitle: lastError || tr("可切换上方片单，或重试刷新豆瓣片单。", "Switch pools above, or retry the Douban catalog."),
+          actionLabel: tr("重试", "Retry"),
+          onAction: function () { fetchCatalog(false); }
+        }));
+        return h("Column", { fillWidth: true, gap: 12 }, ...children);
+      }
 
       if (lastError && !m) {
         children.push($ui.empty({
@@ -830,18 +875,10 @@
       async scheduled(env) {
         lastLang = (env && env.lang) || "zh";
         lastOffline = !!(env && env.offline);
-        const inpPool = env && env.inputs && env.inputs.pool ? String(env.inputs.pool) : "all";
-        if (inpPool && inpPool !== inputPoolApplied) {
-          inputPoolApplied = inpPool;
-          activePool = inpPool;
-        }
+        syncInputPool(env);
         loadCacheFromStorage();
         if (lastOffline) {
-          if (movies.length === 0) {
-            movies = OFFLINE_SAMPLES.slice();
-            usingSample = true;
-            currentIndex = hashString(todayKey() + ":" + activePool) % movies.length;
-          }
+          applyOfflineState();
           $metrix.invalidate();
           return;
         }
@@ -851,23 +888,18 @@
       render(env) {
         lastLang = (env && env.lang) || "zh";
         lastOffline = !!(env && env.offline);
-        const inpPool = env && env.inputs && env.inputs.pool ? String(env.inputs.pool) : "all";
-        if (inpPool && inpPool !== inputPoolApplied) {
-          inputPoolApplied = inpPool;
-          activePool = inpPool;
-        }
+        syncInputPool(env);
         loadCacheFromStorage();
-        if (lastOffline && movies.length === 0) {
-          movies = OFFLINE_SAMPLES.slice();
-          usingSample = true;
-          currentIndex = hashString(todayKey() + ":" + activePool) % movies.length;
-        }
+        applyOfflineState();
 
         const m = currentMovie();
-        const trayTitle = m && m.rating > 0 ? ("★ " + m.rating.toFixed(1)) : tr("海报", "Film");
+        const trayTitle = m && m.rating > 0
+          ? ("★ " + m.rating.toFixed(1) + (usingSample ? " 例" : ""))
+          : (usingSample ? tr("示例海报", "Sample") : tr("海报", "Film"));
+        const samplePrefix = usingSample ? tr("[离线示例] ", "[Offline sample] ") : "";
         const trayTip = m
-          ? (m.title + (m.rating > 0 ? " · 豆瓣 " + m.rating.toFixed(1) : "") + (m.quote ? " — " + m.quote : ""))
-          : tr("豆瓣每日海报", "Douban Daily Poster");
+          ? (samplePrefix + m.title + (m.rating > 0 ? " · 豆瓣 " + m.rating.toFixed(1) : "") + (m.quote ? " — " + m.quote : ""))
+          : (samplePrefix + tr("豆瓣每日海报", "Douban Daily Poster"));
 
         return {
           tray: {
@@ -876,10 +908,10 @@
             iconTemplate: true,
             tooltip: trayTip,
             menu: [
-              { label: tr("随机换一部", "Random Movie"), action: function () { pickRandomPoster(); } },
-              { label: tr("下一张海报", "Next Poster"), action: function () { stepPoster(1); } },
+              { label: tr("随机换一部", "Random Movie"), onClick: function () { pickRandomPoster(); } },
+              { label: tr("下一张海报", "Next Poster"), onClick: function () { stepPoster(1); } },
               { separator: true },
-              { label: tr("刷新豆瓣片单", "Refresh Catalog"), action: function () { fetchCatalog(true); } }
+              { label: tr("刷新豆瓣片单", "Refresh Catalog"), onClick: function () { fetchCatalog(true); } }
             ]
           },
           panel: $ui.navStack(nav, {

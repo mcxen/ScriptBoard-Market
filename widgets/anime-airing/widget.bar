@@ -1,5 +1,5 @@
-<bar protocol-version="0" version="1.1.1" id="anime-airing" title="放送日历 · Anime Airing"
-     category="life" icon="tv" material="glass"
+<bar protocol-version="0" version="1.1.2" id="anime-airing" title="放送日历 · Anime Airing"
+     category="life" icon="calendar-days" material="glass"
      description="AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（含封面、标题、集数、评分、更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。"
      refresh="10m">
   <permissions>
@@ -28,8 +28,15 @@
     let queuedSort = null;
 
     // Read $metrix.lang live on every render so SetLang takes effect without
-    // recreating the persistent realm.
-    function tr(zh, en){ return $metrix.t(zh, en); }
+    // recreating the persistent realm. Unknown locales (ja/ru in sandbox)
+    // fall back to English, matching $metrix.t semantics.
+    let activeLang = "zh";
+    function tr(zh, en){
+      const l = String(activeLang || "zh").toLowerCase();
+      if (l.indexOf("zh") !== 0 && l !== "en") return en;
+      if ($metrix && typeof $metrix.t === "function") return $metrix.t(zh, en);
+      return l === "en" ? en : zh;
+    }
     function pad2(n){
       if ($metrix.format && typeof $metrix.format.pad2 === "function") return $metrix.format.pad2(n);
       return n < 10 ? "0" + n : "" + n;
@@ -46,7 +53,8 @@
       const m = Math.floor((diff % 3600000) / 60000);
       if (d > 0) return { done:false, text:tr(d + "天" + h + "时", d + "d " + h + "h") };
       if (h > 0) return { done:false, text:tr(h + "时" + m + "分", h + "h " + m + "m") };
-      return { done:false, text:tr(m + "分", m + "m") };
+      if (m > 0) return { done:false, text:tr(m + "分", m + "m") };
+      return { done:false, text:tr("即将更新", "soon") };
     }
 
     function resolveSort(inputs){
@@ -154,6 +162,7 @@
     }
 
     async function refreshData(env){
+      if (env && env.lang) activeLang = String(env.lang);
       const sort = resolveSort(env && env.inputs);
       if (loading){
         // A sort change arrived while a request was in flight: remember it and
@@ -193,30 +202,37 @@
     function showRow(s){
       const cd = countdown(s.airingAt * 1000);
       return h("Row", {
+          key: "air-" + s.id,
           fillWidth: true, gap: 11, padding: [7, 8], radius: 10,
           onClick: function(){ nav.push("detail", { id: s.id }); }
         },
         coverBox(s, 42, 58),
         h("Column", { fillWidth: true, gap: 3 },
-          h("Text", { fontSize: 13, fontWeight: 600 }, s.title),
-          h("Text", { fontSize: 11, textColor: "textMuted" },
+          h("Text", { fontSize: 13, fontWeight: 600, singleLine: true }, s.title),
+          h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true },
             "EP" + s.ep + " · " + (s.score ? ("★" + s.score) : "—") + " · " + timeLabel(s.airingAt))
         ),
-        h("Text", { fontSize: 12, fontWeight: 600, textColor: cd.done ? "success" : "accent" }, cd.text)
+        h("Text", { fontSize: 12, fontWeight: 600, textColor: cd.done ? "success" : "accent", singleLine: true, shrink: 0 }, cd.text)
       );
     }
 
     function renderList(){
       const rows = [];
       rows.push($ui.topBar({
-        icon: "tv",
+        icon: "calendar-days",
         title: tr("今日放送", "Airing Today"),
         subtitle: shows.length
           ? tr(shows.length + " 部即将更新", shows.length + " upcoming")
           : tr("暂无数据", "No data")
       }));
       rows.push($ui.divider());
-      if (lastError) rows.push(h("Text", { fontSize: 12, textColor: "danger" }, tr("抓取失败：", "Fetch failed: ") + lastError));
+      // With cached rows, use the persistent stale banner so the old data is
+      // clearly marked as stale rather than silently presented as live.
+      if (lastError && shows.length) {
+        rows.push($ui.staleError(tr("刷新失败，显示缓存数据：", "Refresh failed, showing cached data: ") + lastError));
+      } else if (lastError) {
+        rows.push(h("Text", { fontSize: 12, textColor: "danger" }, tr("抓取失败：", "Fetch failed: ") + lastError));
+      }
       if (!shows.length && !lastError) rows.push(h("Text", { fontSize: 12, textColor: "textMuted" }, loading ? tr("加载中…", "Loading…") : tr("未来 24 小时没有更新", "No episodes in the next 24 hours")));
       shows.forEach(function(s){ rows.push(showRow(s)); });
       return h("Column", { fillWidth: true, gap: 4 }, rows);
@@ -227,10 +243,19 @@
       for (let i=0;i<shows.length;i++){ if (shows[i].id == params.id){ s = shows[i]; break; } }
       if (!s) return { title: tr("详情", "Details"), backLabel: tr("返回", "Back"), body: h("Text", { fontSize: 12, textColor: "textMuted" }, tr("未找到", "Not found")) };
       const cd = countdown(s.airingAt * 1000);
+      const actions = [];
+      if (s.siteUrl) {
+        actions.push($ui.iconButton({
+          icon: "globe",
+          tooltip: "AniList",
+          onClick: function(){ $metrix.openURL(s.siteUrl); }
+        }));
+      }
       return {
         title: s.title,
         subtitle: "EP" + s.ep + " · " + cd.text,
         backLabel: tr("返回", "Back"),
+        actions: actions,
         body: h("Column", { fillWidth: true, gap: 12 },
           h("Row", { gap: 12, fillWidth: true },
             coverBox(s, 84, 118),
@@ -251,8 +276,9 @@
     }
 
     export default {
-      async scheduled(env){ await refreshData(env); },
+      async scheduled(env){ if (env && env.lang) activeLang = String(env.lang); await refreshData(env); },
       render(env){
+        if (env && env.lang) activeLang = String(env.lang);
         if (env && env.inputs) sortValue = resolveSort(env.inputs);
         const n = nextShow();
         let trayTitle = "Anime";
@@ -265,7 +291,7 @@
           trayTitle = "▶ !"; trayTip = tr("抓取失败", "Fetch failed");
         }
         return {
-          tray: { title: trayTitle, icon: "lucide:tv", tooltip: trayTip },
+          tray: { title: trayTitle, icon: "lucide:calendar-days", tooltip: trayTip },
           panel: $ui.navStack(nav, {
             list: function(){ return renderList(); },
             detail: function(p){ return renderDetail(p); }

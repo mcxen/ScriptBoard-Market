@@ -1,34 +1,83 @@
-<bar protocol-version="0" version="1.1.0" id="anime-trending" title="热度榜 · Anime Trending"
-     category="life" icon="flame" material="glass"
+<bar protocol-version="0" version="1.1.1" id="anime-trending" title="热度榜 · Anime Trending"
+     category="life" icon="trending-up" material="glass"
      description="AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending 排行列出热门番剧（封面、名次、评分、热度、下一集），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。"
      refresh="30m">
   <permissions>
     <network origin="https://graphql.anilist.co" />
     <network origin="https://s4.anilist.co" />
+    <storage />
   </permissions>
   <script><![CDATA[
     const ENDPOINT = "https://graphql.anilist.co";
     const nav = $ui.createNav("list");
+    const CACHE_KEY = "anime-trending:cache:v1";
 
     let shows = [];     // ranked [{rank,id,title,cover,dataUrl,score,pop,trending,eps,nextEp,nextAt,siteUrl}]
     let loading = false;
     let lastError = null;
 
-    function pad2(n){ return n < 10 ? "0" + n : "" + n; }
+    // Read $metrix.lang live on every render so SetLang takes effect without
+    // recreating the persistent realm. Unknown locales (ja/ru in sandbox)
+    // fall back to English; old hosts without $metrix.t default to Chinese.
+    let activeLang = "zh";
+    function tr(zh, en){
+      const l = String(activeLang || "zh").toLowerCase();
+      if (l.indexOf("zh") !== 0 && l !== "en") return en;
+      if ($metrix && typeof $metrix.t === "function") return $metrix.t(zh, en);
+      return l === "en" ? en : zh;
+    }
+    function pad2(n){
+      if ($metrix.format && typeof $metrix.format.pad2 === "function") return $metrix.format.pad2(n);
+      return n < 10 ? "0" + n : "" + n;
+    }
     function timeLabel(sec){
       const d = new Date(sec * 1000);
       return pad2(d.getMonth()+1) + "/" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
     }
     function countdown(ms){
       const diff = ms - Date.now();
-      if (diff <= 0) return { done:true, text:"已更新" };
+      if (diff <= 0) return { done:true, text:tr("已更新", "Aired") };
       const d = Math.floor(diff / 86400000);
       const h = Math.floor((diff % 86400000) / 3600000);
       const m = Math.floor((diff % 3600000) / 60000);
-      if (d > 0) return { done:false, text:d + "天" + h + "时" };
-      if (h > 0) return { done:false, text:h + "时" + m + "分" };
-      return { done:false, text:m + "分" };
+      if (d > 0) return { done:false, text:tr(d + "天" + h + "时", d + "d " + h + "h") };
+      if (h > 0) return { done:false, text:tr(h + "时" + m + "分", h + "h " + m + "m") };
+      if (m > 0) return { done:false, text:tr(m + "分", m + "m") };
+      return { done:false, text:tr("即将更新", "soon") };
     }
+
+    // Persist metadata only (remote cover URLs); base64 cover data URLs are
+    // memory-only to keep the KV payload small.
+    function persistCache(){
+      try {
+        $metrix.storage.setJSON(CACHE_KEY, {
+          savedAt: Date.now(),
+          shows: shows.map(function(s){
+            return { rank:s.rank, id:s.id, title:s.title, cover:s.cover, score:s.score, pop:s.pop,
+                     trending:s.trending, eps:s.eps, nextEp:s.nextEp, nextAt:s.nextAt, siteUrl:s.siteUrl };
+          })
+        });
+      } catch (e) { /* storage is best-effort */ }
+    }
+    function restoreCache(){
+      try {
+        let saved = $metrix.storage.getJSON(CACHE_KEY, null);
+        if (!saved || !Array.isArray(saved.shows)) {
+          const raw = $metrix.storage.get(CACHE_KEY, "");
+          if (raw) saved = JSON.parse(raw);
+        }
+        if (saved && Array.isArray(saved.shows)) {
+          shows = saved.shows.map(function(s, i){
+            return {
+              rank: s.rank || (i + 1), id:s.id, title:s.title, cover:s.cover || "", dataUrl:"",
+              score:s.score || 0, pop:s.pop || 0, trending:s.trending || 0,
+              eps:s.eps || 0, nextEp:s.nextEp || 0, nextAt:s.nextAt || 0, siteUrl:s.siteUrl || ""
+            };
+          });
+        }
+      } catch (e) { /* corrupt cache is ignored */ }
+    }
+    restoreCache();
 
     // 纯 JS base64 编码器（运行时 btoa 会按 UTF-8 处理高位字节，损坏图片二进制）
     const B64CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -69,12 +118,12 @@
         const body = await res.json();
         const list = (((body||{}).data||{}).Page||{}).media || [];
         shows = list.map(function(m, i){
-          const t = m.title || {};
+          const tt = m.title || {};
           const nx = m.nextAiringEpisode || {};
           return {
             rank: i + 1,
             id: m.id,
-            title: t.english || t.romaji || ("Anime " + m.id),
+            title: tt.english || tt.romaji || ("Anime " + m.id),
             cover: (m.coverImage||{}).medium || "",
             dataUrl: cached[m.id] || "",
             score: m.averageScore || 0,
@@ -87,11 +136,14 @@
           };
         });
         lastError = null;
+        persistCache();
         $metrix.invalidate();
         for (let i = 0; i < shows.length; i++){
           if (!shows[i].dataUrl){ shows[i].dataUrl = await coverToDataUrl(shows[i].cover); }
         }
       } catch (e) {
+        // Keep the last good snapshot (memory + storage) and surface the error
+        // via the stale banner instead of wiping the list or faking data.
         lastError = String(e && e.message ? e.message : e);
       } finally {
         loading = false; $metrix.invalidate();
@@ -104,27 +156,41 @@
     }
 
     function showRow(s){
-      const sub = "★" + s.score + " · 热度" + s.trending + (s.nextEp ? (" · EP" + s.nextEp + " " + countdown(s.nextAt * 1000).text) : "");
+      const sub = "★" + s.score + " · " + tr("热度", "Trending") + " " + s.trending +
+        (s.nextEp ? (" · EP" + s.nextEp + " " + countdown(s.nextAt * 1000).text) : "");
       return h("Row", {
+          key: "tr-" + s.id,
           fillWidth: true, gap: 11, padding: [7, 8], radius: 10,
           onClick: function(){ nav.push("detail", { id: s.id }); }
         },
         coverBox(s, 42, 58),
         h("Column", { fillWidth: true, gap: 3 },
-          h("Text", { fontSize: 13, fontWeight: 600 }, "#" + s.rank + " " + s.title),
-          h("Text", { fontSize: 11, textColor: "textMuted" }, sub)
+          h("Text", { fontSize: 13, fontWeight: 600, singleLine: true }, s.title),
+          h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true }, sub)
         ),
-        h("Text", { fontSize: 12, fontWeight: 700, textColor: "accent" }, "#" + s.rank)
+        h("Text", { fontSize: 12, fontWeight: 700, textColor: "accent", shrink: 0 }, "#" + s.rank)
       );
     }
 
     function renderList(){
       const top = shows[0];
       const rows = [];
-      rows.push($ui.topBar({ icon: "flame", title: "本季热度榜", subtitle: top ? ("No.1 " + top.title) : "暂无数据" }));
+      rows.push($ui.topBar({
+        icon: "trending-up",
+        title: tr("本季热度榜", "Trending This Season"),
+        subtitle: top
+          ? (tr("榜首 · ", "No.1 · ") + top.title)
+          : tr("暂无数据", "No data")
+      }));
       rows.push($ui.divider());
-      if (lastError) rows.push(h("Text", { fontSize: 12, textColor: "danger" }, "抓取失败：" + lastError));
-      if (!shows.length && !lastError) rows.push(h("Text", { fontSize: 12, textColor: "textMuted" }, loading ? "加载中…" : "暂无数据"));
+      if (lastError && shows.length) {
+        rows.push($ui.staleError(tr("刷新失败，显示缓存数据：", "Refresh failed, showing cached data: ") + lastError));
+      } else if (lastError) {
+        rows.push(h("Text", { fontSize: 12, textColor: "danger" }, tr("抓取失败：", "Fetch failed: ") + lastError));
+      }
+      if (!shows.length && !lastError) {
+        rows.push(h("Text", { fontSize: 12, textColor: "textMuted" }, loading ? tr("加载中…", "Loading…") : tr("暂无数据", "No data")));
+      }
       shows.forEach(function(s){ rows.push(showRow(s)); });
       return h("Column", { fillWidth: true, gap: 4 }, rows);
     }
@@ -132,40 +198,67 @@
     function renderDetail(params){
       let s = null;
       for (let i=0;i<shows.length;i++){ if (shows[i].id == params.id){ s = shows[i]; break; } }
-      if (!s) return { title: "详情", backLabel: "返回", body: h("Text", { fontSize: 12, textColor: "textMuted" }, "未找到") };
-      const cd = s.nextEp ? countdown(s.nextAt * 1000) : { done:true, text:"完结/未知" };
+      if (!s) return { title: tr("详情", "Details"), backLabel: tr("返回", "Back"), body: h("Text", { fontSize: 12, textColor: "textMuted" }, tr("未找到", "Not found")) };
+      const cd = s.nextEp ? countdown(s.nextAt * 1000) : { done:true, text:tr("完结/未知", "Finished/unknown") };
+      const actions = [];
+      if (s.siteUrl) {
+        actions.push($ui.iconButton({
+          icon: "globe",
+          tooltip: "AniList",
+          onClick: function(){ $metrix.openURL(s.siteUrl); }
+        }));
+      }
       return {
         title: s.title,
-        subtitle: "#" + s.rank + " · 热度 " + s.trending,
-        backLabel: "返回",
+        subtitle: "#" + s.rank + " · " + tr("热度", "Trending") + " " + s.trending,
+        backLabel: tr("返回", "Back"),
+        actions: actions,
         body: h("Column", { fillWidth: true, gap: 12 },
           h("Row", { gap: 12, fillWidth: true },
             coverBox(s, 84, 118),
             h("Column", { fillWidth: true, gap: 6, justify: "center" },
               h("Text", { fontSize: 22, fontWeight: 700, textColor: "accent" }, s.score ? (s.score + "") : "—"),
-              h("Text", { fontSize: 12, textColor: "textMuted" }, "综合评分"),
-              h("Text", { fontSize: 12, textColor: "textMuted" }, s.nextEp ? ("EP" + s.nextEp + " · " + cd.text + "后更新") : "暂无更新信息")
+              h("Text", { fontSize: 12, textColor: "textMuted" }, tr("综合评分", "Average score")),
+              h("Text", { fontSize: 12, textColor: "textMuted", singleLine: true },
+                s.nextEp ? ("EP" + s.nextEp + " · " + cd.text + " " + tr("后更新", "left")) : tr("暂无更新信息", "No upcoming episode"))
             )
           ),
           $ui.divider(),
           $ui.statGrid([
-            { label: "热度", value: String(s.trending) },
-            { label: "关注", value: String(s.pop) },
-            { label: "集数", value: s.eps ? String(s.eps) : "—" }
+            { label: tr("热度", "Trending"), value: String(s.trending) },
+            { label: tr("关注", "Popularity"), value: String(s.pop) },
+            { label: tr("集数", "Episodes"), value: s.eps ? String(s.eps) : "—" }
           ])
         )
       };
     }
 
+    // macOS menu bar titles should stay within ~12 characters; reserve room for
+    // the "#rank " prefix and the ellipsis.
+    function trayTitleFor(rank, name){
+      const prefix = "#" + rank + " ";
+      const budget = Math.max(4, 12 - prefix.length);
+      const s = String(name || "");
+      if (s.length <= budget) return prefix + s;
+      return prefix + s.slice(0, Math.max(1, budget - 1)) + "…";
+    }
+
     export default {
       async scheduled(){ await refreshData(); },
       render(env){
+        if (env && env.lang) activeLang = String(env.lang);
         const top = shows[0];
-        let trayTitle = top ? ("🔥 #1") : "🔥 Anime";
-        let trayTip = top ? ("热度第一：" + top.title + " ★" + top.score) : "本季热度榜";
-        if (!top && lastError){ trayTitle = "🔥 !"; trayTip = "抓取失败"; }
+        let trayTitle = tr("热度榜", "Trending");
+        let trayTip = tr("本季热度榜", "Trending This Season");
+        if (top){
+          trayTitle = trayTitleFor(top.rank, top.title);
+          trayTip = tr("热度第一：", "No.1: ") + top.title + " ★" + top.score;
+        } else if (lastError){
+          trayTitle = "!";
+          trayTip = tr("抓取失败", "Fetch failed");
+        }
         return {
-          tray: { title: trayTitle, icon: "lucide:flame", tooltip: trayTip },
+          tray: { title: trayTitle, icon: "lucide:trending-up", tooltip: trayTip },
           panel: $ui.navStack(nav, {
             list: function(){ return renderList(); },
             detail: function(p){ return renderDetail(p); }

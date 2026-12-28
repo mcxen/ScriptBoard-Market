@@ -4,14 +4,31 @@
 // falls back to fixed UTC offsets when the host is old or the zone is unknown.
 
 // Per-render language helper (the JS sandbox keeps a fresh realm per run, but
-// resolving lang on every call keeps meta/render consistent).
+// resolving lang on every call keeps meta/render consistent). Only Chinese is
+// localized; every other language (en/ja/ru/...) falls back to English.
+function isZhLang(lang) {
+  return /^zh/i.test(String(lang || ""));
+}
 function tOf(ctx) {
-  const en = !!ctx && /^en/i.test(ctx.lang || "");
-  return (zh, enText) => (en ? enText : zh);
+  const zh = isZhLang(ctx && ctx.lang);
+  return (zhText, enText) => (zh ? zhText : enText);
 }
 
 function pad(n) {
   return (n < 10 ? "0" : "") + n;
+}
+
+// Resolve the device-local UTC offset in seconds. New hosts inject ctx.tzOffset
+// (seconds, east positive); old hosts without the bridge fall back to the
+// runtime Date implementation, then UTC.
+function localOffsetSeconds(ctx, nowMs) {
+  const off = ctx && ctx.tzOffset;
+  if (typeof off === "number" && isFinite(off)) return off;
+  try {
+    return -new Date(nowMs).getTimezoneOffset() * 60;
+  } catch (_) {
+    return 0;
+  }
 }
 
 function localHHMM(nowMs, offSec) {
@@ -89,7 +106,7 @@ export function meta(a) {
   return {
     name: t("世界时钟", "World clock"),
     description: t("支持世界多时区、指针表盘与数字大表，离线可用", "World time zones, analog dial and digital clock, offline"),
-    version: "1.2.0",
+    version: "1.2.1",
     platforms: ["desktop", "mobile"],
     needs: [],
     icon: "calendar-days",
@@ -118,20 +135,22 @@ export function render(ctx) {
   const rawStyle = Number(ctx.view && ctx.view.style);
   const idx = rawStyle === 1 || rawStyle === 2 ? rawStyle : 0;
   const style = modes[idx];
-  const hhmm = localHHMM(ctx.now, ctx.tzOffset);
+  const nowMs = typeof ctx.now === "number" && isFinite(ctx.now) ? ctx.now : Date.now();
+  const hhmm = localHHMM(nowMs, localOffsetSeconds(ctx, nowMs));
 
   // fixed offset hours are the legacy fallback (also used when the host has
   // no IANA bridge); iana is the real zone name for DST-aware resolution.
+  // Kolkata is included to exercise half-hour offsets (UTC+5:30).
   const cityDefs = [
     { label: t("北京 / 上海", "Shanghai"), fixedOffsetMin: 480, iana: "Asia/Shanghai" },
     { label: t("东京", "Tokyo"), fixedOffsetMin: 540, iana: "Asia/Tokyo" },
+    { label: t("加尔各答", "Kolkata"), fixedOffsetMin: 330, iana: "Asia/Kolkata" },
     { label: t("伦敦", "London"), fixedOffsetMin: 0, iana: "Europe/London" },
     { label: t("纽约", "New York"), fixedOffsetMin: -300, iana: "America/New_York" },
     { label: t("旧金山", "San Francisco"), fixedOffsetMin: -480, iana: "America/Los_Angeles" },
   ];
 
   const hasZoned = typeof ctx.zonedTime === "function";
-  const nowMs = typeof ctx.now === "number" ? ctx.now : Date.now();
   const zones = cityDefs.map((c) => {
     const parts = resolveZoneParts(nowMs, c.iana, c.fixedOffsetMin, hasZoned ? ctx.zonedTime : null);
     // ClockZone spec only persists label+offset (hours, fractional supported);

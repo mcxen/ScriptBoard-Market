@@ -1,228 +1,87 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798427849579,
+  "updated_at": 1798443609998,
   "widgets": [
     {
-      "id": "makeup-mirror",
+      "id": "agy-resets",
       "kind": "bar",
-      "name": "化妆镜 · macOS",
+      "name": "AgyResets",
       "version": "1.0.1",
-      "author": "mcxen",
-      "category": "life",
-      "icon": "camera",
-      "description": "菜单栏原生化妆镜的启动入口说明（点击菜单栏镜子图标开启本机相机，预览由宿主原生窗口呈现，非面板内缩放/拖拽画布）；仅 macOS，需 camera-preview 权限。",
+      "author": "ScriptBoard 社区",
+      "category": "other",
+      "icon": "rotate-ccw",
+      "description": "追踪 Google Antigravity 中 Gemini 配额重置公告：毛玻璃顶栏、最近重置倒计时、累计/平均/最长间隔、26 周按重置类型着色热力图，以及可钻取的完整公告时间线与详情页。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
       "permissions": [
-        "camera-preview"
+        "network"
       ],
       "file": "widget.bar",
-      "sha256": "4e2a1638eb76f0c61098b477f15b768acf6c5f91271f16a148bc7b01f341dfd3",
-      "created_at": 1797652953170,
-      "updated_at": 1798427849579,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png",
-      "platforms": [
-        "macos"
-      ]
-    },
-    {
-      "id": "edge-health-glass",
-      "kind": "bar",
-      "name": "节点健康监控",
-      "version": "1.0.1",
-      "author": "ScriptBoard 官方",
-      "category": "system",
-      "icon": "gauge",
-      "description": "Apple 原生玻璃风格视觉布局模板（内置示例数据，非实时网络监控）/ Apple-native glass visual layout template with built-in sample data; not live network monitoring.",
-      "permissions": [],
-      "file": "widget.bar",
-      "sha256": "50fda79855b410e27bdefd0154ed0c6ebf718efca3142a4cc4ed73642b694f7d",
-      "created_at": 1796293474251,
-      "updated_at": 1798427849578
-    },
-    {
-      "id": "wifi-permit",
-      "kind": "bar",
-      "name": "Wi-Fi 通行证",
-      "version": "1.0.1",
-      "author": "mcxen",
-      "category": "system",
-      "icon": "wifi",
-      "description": "入境通行证风格的本机 Wi-Fi 信息卡：仅展示 net-wifi 真实探测数据，桥不可用或命令失败时显示可读错误与重试，不回退假 IP/MAC/信号；中英双语，访客密码仅存内存、不落盘。",
-      "permissions": [
-        "shell",
-        "storage"
-      ],
-      "file": "widget.bar",
-      "sha256": "4ddae13a0d682534b8df62bd044e56be6a791fc9580d8d23e23eda5be353f6f7",
-      "created_at": 1796575432063,
-      "updated_at": 1798427849577,
+      "sha256": "643c5ca340bf2cc311c118b45283cf1f462d43f05a4d346f7af16f9547c21e3a",
+      "created_at": 1796572815452,
+      "updated_at": 1798443609998,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
     {
-      "id": "magpie-quotas-card",
+      "id": "agy-resets-card",
       "kind": "js",
-      "name": "Magpie 额度卡片",
-      "version": "1.0.2",
-      "author": "mcxen",
-      "category": "dev",
-      "icon": "gauge",
-      "description": "ScriptBoard 首页卡片 & 菜单栏版 Magpie 监控组件：支持额度进度条、可搜索账号明细表与网关状态三视图，支持配置任意本机或远程 Magpie 地址及 Bearer 密钥。",
+      "name": "AgyResets · 卡片版",
+      "version": "1.0.1",
+      "author": "ScriptBoard 社区",
+      "category": "other",
+      "icon": "rotate-ccw",
+      "description": "跨端（桌面 + 移动端）追踪 Google Antigravity 中 Gemini 配额重置公告：支持 26 周热力图与可搜索公告时间线视图切换、三栏间隔统计与菜单栏托盘。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
       "permissions": [
         "network"
       ],
       "file": "widget.js",
-      "sha256": "64c51a5ca50fb6e1af0cdd3a44389d9589b798aff69e0ae626fe04f39b7a3822",
-      "created_at": 1797233803653,
-      "updated_at": 1798427849576
-    },
-    {
-      "id": "magpie-quotas",
-      "kind": "bar",
-      "name": "Magpie 额度",
-      "version": "1.1.0",
-      "author": "mcxen",
-      "category": "dev",
-      "icon": "gauge",
-      "description": "监控本机或远程 Magpie AI 网关的供应商订阅窗口、余额、重置倒计时、实时并发与 7 日额度趋势（基于 yetone/magpie 开源 API，支持自定义网关地址与 Bearer 密钥）。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.bar",
-      "sha256": "e62faddd61d4aef21d712dfb17e7599cd4b568da93cc20c7f0ecc126600df536",
-      "created_at": 1797233796341,
-      "updated_at": 1798427849575,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "id": "douban-daily-poster",
-      "kind": "bar",
-      "name": "豆瓣每日海报",
-      "version": "1.0.2",
-      "author": "mcxen",
-      "category": "life",
-      "icon": "film",
-      "description": "豆瓣每日电影海报：菜单栏常驻电影海报与评分，支持豆瓣高分 Top250、冷门有趣佳片、近期热门三套片单随机推荐，可上一张/下一张/换一张，并钻取查看剧情简介与完整详情。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.bar",
-      "sha256": "4cf1e71fd1a33c9a0603a5ddea8b5c9a1bdcac8e61ba77306f8b5e414d645c23",
-      "created_at": 1796717575220,
-      "updated_at": 1798427849574,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "id": "ip-dashboard",
-      "kind": "js",
-      "name": "IP 与网络看板",
-      "version": "1.1.1",
-      "author": "ScriptBoard 官方",
-      "category": "network",
-      "icon": "globe",
-      "description": "聚合出口 IPv4、地理位置属性与 6 站点 12 轮点阵连通性检测，支持一键隐私遮罩。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "d4ba7faaee35ed7179326e893cee0534492b2652342a7531cc1074b4315d80a6",
-      "created_at": 1796293452684,
-      "updated_at": 1798427849573
-    },
-    {
-      "id": "world-clock-map",
-      "kind": "bar",
-      "name": "世界时钟 · 地图版",
-      "version": "1.3.0",
-      "author": "ScriptBoard 官方",
-      "category": "life",
-      "icon": "globe",
-      "description": "极简毛玻璃多级交互世界时钟：点击任意城市进入二级世界地图页（Natural Earth 1:110m 点阵/轮廓双风格、实时昼夜晨昏线与坐标定位），支持返回与 Esc 回退。",
-      "permissions": [],
-      "file": "widget.bar",
-      "sha256": "42fc8e15bf8c3f8a15bd6540ba7ef0fde2ad47b77fca82a05f008d60cda23747",
-      "created_at": 1796296180396,
-      "updated_at": 1798427849572
-    },
-    {
-      "id": "world-clock",
-      "kind": "js",
-      "name": "世界时钟",
-      "version": "1.2.0",
-      "author": "ScriptBoard 官方",
-      "category": "life",
-      "icon": "calendar-days",
-      "description": "多时区世界时钟、模拟指针表盘与数字大表，纯离线可用并支持放进菜单栏。",
-      "permissions": [],
-      "file": "widget.js",
-      "sha256": "c80dc4b914afcc671eb2014e83cce3ea31ba606f3d125a0431498548b1c9aec5",
-      "created_at": 1796293458757,
-      "updated_at": 1798427849571
-    },
-    {
-      "id": "open-slum",
-      "kind": "bar",
-      "name": "Open SLUM 监控",
-      "version": "1.1.0",
-      "author": "mcxen",
-      "category": "network",
-      "icon": "activity",
-      "description": "查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。",
-      "permissions": [
-        "network",
-        "notifications"
-      ],
-      "file": "widget.bar",
-      "sha256": "20c35e54317b997df18081557ccc916995deeb217aafe318fd630229ea17bc95",
-      "created_at": 1797472555606,
-      "updated_at": 1798379203386,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
+      "sha256": "443990a431f036181d06d73a054d88b14b3f270ce10ec6294f5e4e3c9882becf",
+      "created_at": 1796572821093,
+      "updated_at": 1798443609998
     },
     {
       "id": "anime-airing",
       "kind": "bar",
       "name": "放送日历 · Anime Airing",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": "mcxen",
       "category": "life",
-      "icon": "tv",
+      "icon": "calendar-days",
       "description": "AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（含封面、标题、集数、评分、更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
       "permissions": [
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "dc80ad76969d9b2686c97172c5de1c1ffca18f957dbc4ec720e3e2532c2d00bb",
+      "sha256": "cf27de5a37749449be21bd4a21c35ca07da77c157f5e249673dc56a22b8291ef",
       "created_at": 1796711793472,
-      "updated_at": 1798379203385,
+      "updated_at": 1798443609998,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
     {
-      "id": "gold-kv",
-      "kind": "js",
-      "name": "黄金实时看板",
-      "version": "2.1.1",
-      "author": "ScriptBoard 官方",
-      "category": "finance",
-      "icon": "coins",
-      "description": "京东金融积存金与六大品牌足金实时行情，支持首页卡片与菜单栏双面视图。",
+      "id": "anime-trending",
+      "kind": "bar",
+      "name": "热度榜 · Anime Trending",
+      "version": "1.1.1",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "trending-up",
+      "description": "AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending 排行列出热门番剧（封面、名次、评分、热度、下一集），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
       "permissions": [
         "network"
       ],
-      "file": "widget.js",
-      "sha256": "01d62718df1a5fa6af58a8eb58e63dee184c9b3e5ac2ecd2fe9df0c3c16e90c3",
-      "created_at": 1796293440900,
-      "updated_at": 1798379203384
+      "file": "widget.bar",
+      "sha256": "2bfdd8217b954ce7e46df220efd7b563cd743e7e94d20ba0bb731e02fc0f0219",
+      "created_at": 1796712000753,
+      "updated_at": 1798443609998,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
     },
     {
       "id": "aqi-neon",
       "kind": "js",
       "name": "空气质量霓虹条",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": "ScriptBoard 官方",
       "category": "life",
       "icon": "wind",
@@ -231,32 +90,32 @@
         "network"
       ],
       "file": "widget.js",
-      "sha256": "2b54d64e156b2398e7e68d13e90fe4a82b7ef4a36d43ab8122c044404ad510bc",
+      "sha256": "bf65086d74ba4972543f4d1be7b1460dd6ad9d94384a475ff9a4ec8c90069a51",
       "created_at": 1796293455747,
-      "updated_at": 1798379203383
+      "updated_at": 1798443609998
     },
     {
-      "id": "fx-rates",
+      "id": "bing-wallpapers",
       "kind": "js",
-      "name": "实时汇率看板",
-      "version": "2.0.1",
+      "name": "必应每日壁纸",
+      "version": "1.2.1",
       "author": "ScriptBoard 官方",
-      "category": "finance",
-      "icon": "circle-dollar-sign",
-      "description": "10 种常见货币与人民币双向实时汇率，支持分时/7天/30天/90天面积曲线与菜单栏速览。",
+      "category": "life",
+      "icon": "sun",
+      "description": "必应每日 4K 高清壁纸轮播卡片，自动本地缓存历史图片并可一键打开来源。",
       "permissions": [
         "network"
       ],
       "file": "widget.js",
-      "sha256": "0bf156ce5a4053b6cf7e1e8fc38f1afcff0dcf24da678c3439638ee9ed12ef78",
-      "created_at": 1796293445350,
-      "updated_at": 1798379203382
+      "sha256": "ef4cf799ef96579f39b561c02d361cbcbab7f999eea7e3499d3dcc1682f81958",
+      "created_at": 1796293465046,
+      "updated_at": 1798443609998
     },
     {
       "id": "coolapk-reader",
       "kind": "bar",
       "name": "酷安阅读器",
-      "version": "1.1.3",
+      "version": "1.1.4",
       "author": "mcxen",
       "category": "life",
       "icon": "newspaper",
@@ -266,17 +125,232 @@
         "storage"
       ],
       "file": "widget.bar",
-      "sha256": "4dacbd0fc8b67bad496d7008abfe46f5c0dcad7171996dfb43c45bd5ace8e173",
+      "sha256": "db6c4488af0cf3eeddf98cdd04702fc2da69c261eb3ee163d3ae145a40eddee2",
       "created_at": 1798112521946,
-      "updated_at": 1798379203381,
+      "updated_at": 1798443609998,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
+    },
+    {
+      "id": "crypto-spot",
+      "kind": "js",
+      "name": "加密货币行情",
+      "version": "1.2.1",
+      "author": "ScriptBoard 官方",
+      "category": "finance",
+      "icon": "circle-dollar-sign",
+      "description": "BTC、ETH、SOL 等主流币种实时价格线、24h 涨跌、日 K 线与资金费率。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "6cdb209d2de3e31ccc7c7164c91415a9ce5c8a84be11cf3b698470f2f8e74725",
+      "created_at": 1796293449611,
+      "updated_at": 1798443609998
+    },
+    {
+      "id": "douban-daily-poster",
+      "kind": "bar",
+      "name": "豆瓣每日海报",
+      "version": "1.0.3",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "film",
+      "description": "豆瓣每日电影海报：菜单栏常驻电影海报与评分，支持豆瓣高分 Top250、冷门有趣佳片、近期热门三套片单随机推荐，可上一张/下一张/换一张，并钻取查看剧情简介与完整详情。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "6e0d90c5ff40ac94a83778dba21d5c82d2f1eae362a92b93c0c20c13081cf0ec",
+      "created_at": 1796717575220,
+      "updated_at": 1798443609998,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "id": "edge-health-glass",
+      "kind": "bar",
+      "name": "节点健康监控",
+      "version": "1.0.2",
+      "author": "ScriptBoard 官方",
+      "category": "system",
+      "icon": "gauge",
+      "description": "Apple 原生玻璃风格视觉布局模板（内置示例数据，非实时网络监控）/ Apple-native glass visual layout template with built-in sample data; not live network monitoring.",
+      "permissions": [],
+      "file": "widget.bar",
+      "sha256": "37e4925329e295925feac256734905fe2f49dc968bd466638fbf86074e38b5bd",
+      "created_at": 1796293474251,
+      "updated_at": 1798443609998
+    },
+    {
+      "id": "fx-rates",
+      "kind": "js",
+      "name": "实时汇率看板",
+      "version": "2.0.2",
+      "author": "ScriptBoard 官方",
+      "category": "finance",
+      "icon": "dollar-sign",
+      "description": "10 种常见货币与人民币双向实时汇率，支持分时/7天/30天/90天面积曲线与菜单栏速览。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "ba543ee1f4634c66f743e45b227d4a37a1053aa1a3c2fdcc1486ac1e09dc53cb",
+      "created_at": 1796293445350,
+      "updated_at": 1798443609998
+    },
+    {
+      "id": "gold-kv",
+      "kind": "js",
+      "name": "黄金实时看板",
+      "version": "2.1.2",
+      "author": "ScriptBoard 官方",
+      "category": "finance",
+      "icon": "coins",
+      "description": "京东金融积存金与六大品牌足金实时行情，支持首页卡片与菜单栏双面视图。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "90561f2a31bfc56d52af50d6dcef6fd8fbcc3d0abbbf4c19921f4b64e990c65e",
+      "created_at": 1796293440900,
+      "updated_at": 1798443609998
+    },
+    {
+      "id": "ip-dashboard",
+      "kind": "js",
+      "name": "IP 与网络看板",
+      "version": "1.1.2",
+      "author": "ScriptBoard 官方",
+      "category": "network",
+      "icon": "globe",
+      "description": "聚合出口 IPv4、地理位置属性与 6 站点 12 轮点阵连通性检测，支持一键隐私遮罩。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "846d871a0710b19ac7c965a6f65c66322150cb6ff507c9b12f2f8889c1786be3",
+      "created_at": 1796293452684,
+      "updated_at": 1798443609998
+    },
+    {
+      "id": "magpie-quotas",
+      "kind": "bar",
+      "name": "Magpie 额度",
+      "version": "1.1.1",
+      "author": "mcxen",
+      "category": "dev",
+      "icon": "gauge",
+      "description": "监控本机或远程 Magpie AI 网关的供应商订阅窗口、余额、重置倒计时、实时并发与 7 日额度趋势（基于 yetone/magpie 开源 API，支持自定义网关地址与 Bearer 密钥）。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "72840c306609f57c60fdfb2c93d01488b2829d2271e9a98b75868c8fefb195a0",
+      "created_at": 1797233796341,
+      "updated_at": 1798443609998,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "id": "magpie-quotas-card",
+      "kind": "js",
+      "name": "Magpie 额度卡片",
+      "version": "1.0.3",
+      "author": "mcxen",
+      "category": "dev",
+      "icon": "gauge",
+      "description": "ScriptBoard 首页卡片 & 菜单栏版 Magpie 监控组件：支持额度进度条、可搜索账号明细表与网关状态三视图，支持配置任意本机或远程 Magpie 地址及 Bearer 密钥。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "99e3613affc5b335cde2ee1f16338a60c554e42bea9642f4f565b2fc644c8532",
+      "created_at": 1797233803653,
+      "updated_at": 1798443609998
+    },
+    {
+      "id": "makeup-mirror",
+      "kind": "bar",
+      "name": "化妆镜 · macOS",
+      "version": "1.0.2",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "kubai:mirror",
+      "description": "菜单栏原生化妆镜的启动入口说明（点击菜单栏镜子图标开启本机相机，预览由宿主原生窗口呈现，非面板内缩放/拖拽画布）；仅 macOS，需 camera-preview 权限。",
+      "permissions": [
+        "camera-preview"
+      ],
+      "file": "widget.bar",
+      "sha256": "2cba96c1245320be4bd0ec9f7a7167766626d05abbd704b61a04dc1ab5a017f0",
+      "created_at": 1797652953170,
+      "updated_at": 1798443609998,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
+      "platforms": [
+        "macos"
+      ]
+    },
+    {
+      "id": "open-slum",
+      "kind": "bar",
+      "name": "Open SLUM 监控",
+      "version": "1.2.0",
+      "author": "mcxen",
+      "category": "network",
+      "icon": "activity",
+      "description": "查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。",
+      "permissions": [
+        "network",
+        "notifications",
+        "storage"
+      ],
+      "file": "widget.bar",
+      "sha256": "9dc272b832c33d6cd5fcdaf2faca9c7208bb2107fddc52698705e3bb5bed0411",
+      "created_at": 1797472555606,
+      "updated_at": 1798443609998,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "id": "sb-ping-bar",
+      "kind": "bar",
+      "name": "Ping 网络延迟监控",
+      "version": "1.2.1",
+      "author": "ScriptBoard 官方",
+      "category": "network",
+      "icon": "activity",
+      "description": "菜单栏实时 Ping 延迟、抖动、丢包率与历史趋势监测组件，支持多预设节点快速切换。",
+      "permissions": [
+        "shell"
+      ],
+      "file": "widget.bar",
+      "sha256": "2194365058d0e3ab33f48e868edae1a531565bd6f9cdbf7aecfb01a488ec1d61",
+      "created_at": 1796293471125,
+      "updated_at": 1798443609998
+    },
+    {
+      "id": "sb-weather-bar",
+      "kind": "bar",
+      "name": "天气状态栏",
+      "version": "1.0.1",
+      "author": "ScriptBoard 官方",
+      "category": "life",
+      "icon": "cloud-sun",
+      "description": "基于 Open-Meteo 的极简玻璃态菜单栏天气组件，含 12 小时趋势曲线与 6 日温度分布条。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "8ba97f8e54101982720d64ea4fa1234f93101a97da6b9f8d0a10b985c595a026",
+      "created_at": 1796293468105,
+      "updated_at": 1798443609998
     },
     {
       "id": "weather-pastel-cards",
       "kind": "bar",
       "name": "晴彩天气",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "author": "mcxen",
       "category": "life",
       "icon": "cloud-sun",
@@ -286,150 +360,78 @@
         "storage"
       ],
       "file": "widget.bar",
-      "sha256": "bea5ecb395d5f8d174b2e55f21bed22e305084b88e054c39d9d5c05a05bdfab8",
+      "sha256": "0f7318b227aa0e8e11cd69783aac4c4da7737fed08432fd87615e0a65aae8415",
       "created_at": 1798195963768,
-      "updated_at": 1798195963768,
+      "updated_at": 1798443609998,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
     {
-      "id": "anime-trending",
+      "id": "wifi-permit",
       "kind": "bar",
-      "name": "热度榜 · Anime Trending",
-      "version": "1.1.0",
+      "name": "Wi-Fi 通行证",
+      "version": "1.0.2",
       "author": "mcxen",
-      "category": "life",
-      "icon": "flame",
-      "description": "AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending 排行列出热门番剧（封面、名次、评分、热度、下一集），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
+      "category": "system",
+      "icon": "wifi",
+      "description": "入境通行证风格的本机 Wi-Fi 信息卡：仅展示 net-wifi 真实探测数据，桥不可用或命令失败时显示可读错误与重试，不回退假 IP/MAC/信号；中英双语，访客密码仅存内存、不落盘。",
       "permissions": [
-        "network"
+        "shell",
+        "storage"
       ],
       "file": "widget.bar",
-      "sha256": "657c21da175dff502065f81e1f1c23cf01eb63c27a183985fb9a4caf9ff7d761",
-      "created_at": 1796712000753,
-      "updated_at": 1796712891022,
+      "sha256": "6d9fed6418351303e4e2af16495addca555694ca03919aac995131234311ea13",
+      "created_at": 1796575432063,
+      "updated_at": 1798443609998,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
     {
-      "id": "agy-resets-card",
+      "id": "world-clock",
       "kind": "js",
-      "name": "AgyResets · 卡片版",
-      "version": "1.0.0",
-      "author": "ScriptBoard 社区",
-      "category": "other",
-      "icon": "rotate-ccw",
-      "description": "跨端（桌面 + 移动端）追踪 Google Antigravity 中 Gemini 配额重置公告：支持 26 周热力图与可搜索公告时间线视图切换、三栏间隔统计与菜单栏托盘。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "09f3c7103e6d1ea0c565bb7765c52eb54877f7d2abe83bec622f9f8306af827f",
-      "created_at": 1796572821093,
-      "updated_at": 1796572821093
-    },
-    {
-      "id": "agy-resets",
-      "kind": "bar",
-      "name": "AgyResets",
-      "version": "1.0.0",
-      "author": "ScriptBoard 社区",
-      "category": "other",
-      "icon": "rotate-ccw",
-      "description": "追踪 Google Antigravity 中 Gemini 配额重置公告：毛玻璃顶栏、最近重置倒计时、累计/平均/最长间隔、26 周按重置类型着色热力图，以及可钻取的完整公告时间线与详情页。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.bar",
-      "sha256": "2166056f25771d9c63d79a1a0a787e60bbadd240afb8505e9f7cd958ae88e0cb",
-      "created_at": 1796572815452,
-      "updated_at": 1796572815452,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "id": "sb-ping-bar",
-      "kind": "bar",
-      "name": "Ping 网络延迟监控",
-      "version": "1.2.0",
-      "author": "ScriptBoard 官方",
-      "category": "network",
-      "icon": "activity",
-      "description": "菜单栏实时 Ping 延迟、抖动、丢包率与历史趋势监测组件，支持多预设节点快速切换。",
-      "permissions": [
-        "shell"
-      ],
-      "file": "widget.bar",
-      "sha256": "ad463fd37209d3368ffe61a3a9ac98bf9d9579fb7f3bf489566e0f5bb0c8cd5c",
-      "created_at": 1796293471125,
-      "updated_at": 1796293471125
-    },
-    {
-      "id": "sb-weather-bar",
-      "kind": "bar",
-      "name": "天气状态栏",
-      "version": "1.0.0",
+      "name": "世界时钟",
+      "version": "1.2.1",
       "author": "ScriptBoard 官方",
       "category": "life",
-      "icon": "cloud-sun",
-      "description": "基于 Open-Meteo 的极简玻璃态菜单栏天气组件，含 12 小时趋势曲线与 6 日温度分布条。",
-      "permissions": [
-        "network",
-        "shell"
-      ],
-      "file": "widget.bar",
-      "sha256": "ecfe7c3b38dbe7ef9682f74fb2fdd70ffc3a5392350b355540e89249640f1550",
-      "created_at": 1796293468105,
-      "updated_at": 1796293468105
+      "icon": "calendar-days",
+      "description": "多时区世界时钟、模拟指针表盘与数字大表，纯离线可用并支持放进菜单栏。",
+      "permissions": [],
+      "file": "widget.js",
+      "sha256": "31914c30f5140c4af9cd9025fe18ac4f2bfbad83b18e4a126ae28f15ffde33bc",
+      "created_at": 1796293458757,
+      "updated_at": 1798443609998
     },
     {
-      "id": "bing-wallpapers",
-      "kind": "js",
-      "name": "必应每日壁纸",
-      "version": "1.2.0",
+      "id": "world-clock-map",
+      "kind": "bar",
+      "name": "世界时钟 · 地图版",
+      "version": "1.4.0",
       "author": "ScriptBoard 官方",
       "category": "life",
-      "icon": "sun",
-      "description": "必应每日 4K 高清壁纸轮播卡片，自动本地缓存历史图片并可一键打开来源。",
+      "icon": "globe",
+      "description": "极简毛玻璃多级交互世界时钟：点击任意城市进入二级世界地图页（Natural Earth 1:110m 点阵/轮廓双风格、实时昼夜晨昏线与坐标定位），支持返回与 Esc 回退。",
       "permissions": [
-        "network"
+        "storage"
       ],
-      "file": "widget.js",
-      "sha256": "bf7b04afa6e6fb29cc8eb09465eef0cbe5b1745f869a620bef48e2525691ba84",
-      "created_at": 1796293465046,
-      "updated_at": 1796293465046
+      "file": "widget.bar",
+      "sha256": "0e3fae379b4a21f7c08c4a6a3c5f5a409eb1583b161d43f83ec60d7c4856311a",
+      "created_at": 1796296180396,
+      "updated_at": 1798443609998
     },
     {
       "id": "year-countdown",
       "kind": "js",
       "name": "年度与节日倒计时",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "ScriptBoard 官方",
       "category": "life",
       "icon": "bell",
       "description": "自动计算年度进度、月底、季末与下个周末倒计时，纯离线可用。",
       "permissions": [],
       "file": "widget.js",
-      "sha256": "c699aa30e1cb477fbf451e3682540a576121375c7ca0d924c6e0a49935e10200",
+      "sha256": "ee52d36e5b9cc96dfa39b1a79a914b7f88084c77caca33f93b48ed3cd083143a",
       "created_at": 1796293461836,
-      "updated_at": 1796293461836
-    },
-    {
-      "id": "crypto-spot",
-      "kind": "js",
-      "name": "加密货币行情",
-      "version": "1.2.0",
-      "author": "ScriptBoard 官方",
-      "category": "finance",
-      "icon": "trending-up",
-      "description": "BTC、ETH、SOL 等主流币种实时价格线、24h 涨跌、日 K 线与资金费率。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "3628005b1dea6bef99fae799b93556a9fb5b4986f6864506e2e919fa8fe58653",
-      "created_at": 1796293449611,
-      "updated_at": 1796293449611
+      "updated_at": 1798443609998
     }
   ]
 }

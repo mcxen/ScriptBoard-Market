@@ -26,7 +26,7 @@ export function meta(a) {
   return {
     name: t("空气质量", "Air quality"),
     description: t("用进度条展示所选城市的 US AQI、PM2.5 与 PM10 等级", "Progress bars for US AQI, PM2.5 and PM10"),
-    version: "1.1.1",
+    version: "1.1.2",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "wind",
@@ -108,12 +108,23 @@ export function render(ctx) {
     };
   }
 
-  const lv = levelInfo(aqi, t);
+  // AQI may be absent while particulate readings are present. Never label a
+  // missing AQI as "Good" (levelInfo(0)); only grade when a real AQI exists.
+  const hasAqi = aqi > 0;
+  const lv = hasAqi ? levelInfo(aqi, t) : null;
   const c25 = pmColor(pm25, 35, 75);
   const c10 = pmColor(pm10, 50, 150);
   // Numeric dim value: 1 = segmented, anything else (incl. unset) = neon.
   const style = (ctx.view && Number(ctx.view.style) === 1) ? "segmented" : "neon";
   const aqiText = fmt.number ? fmt.number(Math.round(aqi), 0) : String(Math.round(aqi));
+  const bigText = hasAqi
+    ? "AQI " + aqiText
+    : pm25 > 0
+      ? "PM2.5 " + pm25.toFixed(1)
+      : "PM10 " + pm10.toFixed(1);
+  const subText = hasAqi
+    ? place + " · " + lv.label
+    : place + " · " + t("仅颗粒物数据", "Particulate data only");
   const items = [];
   if (aqi > 0) {
     items.push({ name: "US AQI", value: Math.round(aqi), max: 300, unit: "", color: lv.color, to: lv.to });
@@ -128,8 +139,8 @@ export function render(ctx) {
   return {
     title: title,
     icon: "wind",
-    big: aqi > 0 ? "AQI " + aqiText : pm25.toFixed(1),
-    sub: place + " · " + lv.label,
+    big: bigText,
+    sub: subText,
     lines: cur.time ? [String(cur.time).replace("T", " ")] : [],
     progressBar: {
       style: style,

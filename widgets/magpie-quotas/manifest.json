@@ -2,7 +2,7 @@
   "id": "magpie-quotas",
   "kind": "bar",
   "name": "Magpie 额度",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "mcxen",
   "category": "dev",
   "icon": "gauge",
@@ -11,9 +11,9 @@
     "network"
   ],
   "file": "widget.bar",
-  "sha256": "e62faddd61d4aef21d712dfb17e7599cd4b568da93cc20c7f0ecc126600df536",
+  "sha256": "72840c306609f57c60fdfb2c93d01488b2829d2271e9a98b75868c8fefb195a0",
   "created_at": 1797233796341,
-  "updated_at": 1798427849575,
+  "updated_at": 1798443609998,
   "preview": "preview.png",
   "preview_dark": "preview-dark.png"
 }

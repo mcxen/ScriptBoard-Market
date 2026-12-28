@@ -33,7 +33,7 @@ export function meta(a) {
       "京东金融秒级实时金价、周大福官方牌价与金投网品牌门市金价",
       "JD Finance live gold, Chow Tai Fook official prices & brand store quotes"
     ),
-    version: "2.1.1",
+    version: "2.1.2",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "coins",
@@ -173,7 +173,7 @@ export function render(ctx) {
         title: "¥--",
         tooltip: title + ": " + String(why),
         mono: true,
-        click: "panel",
+        click: "menu",
         icon: "dot",
         refreshSec: 15,
       },
@@ -182,7 +182,11 @@ export function render(ctx) {
     };
   }
 
-  const kind = (ctx.view && ctx.view.kind) || 0;
+  // Coerce dim values: current hosts send numeric ctx.view values, but older
+  // hosts / string dims may deliver "1" — strict === comparisons would silently
+  // fall through to the default view.
+  const kindRaw = ctx.view && ctx.view.kind;
+  const kind = kindRaw === undefined || kindRaw === null || kindRaw === "" ? 0 : Number(kindRaw) || 0;
   // Spot reference used for store-row diff badges; without a live JD quote
   // there is no independent spot, so diff badges are omitted (previously the
   // never-declared ctx.sources.gold legacy mock always yielded 0 here).
@@ -338,7 +342,14 @@ export function render(ctx) {
     stats.push({ label: t("周大福金条", "CTF Bar"), value: ctf.bar.toFixed(0) });
   }
 
-  const bigNum = liveJD ? liveJD.price : storeRows.length > 0 ? storeRows[0].v : ctf.jewelry;
+  let bigNum = liveJD ? liveJD.price : storeRows.length > 0 ? storeRows[0].v : 0;
+  if (!bigNum && ctf) {
+    bigNum = ctf.jewelry || ctf.bar || ctf.craftBar || ctf.recycle || 0;
+  }
+  if (!bigNum && kv.length > 0) {
+    const m = String(kv[0].value == null ? "" : kv[0].value).match(/-?\d+(?:\.\d+)?/);
+    if (m) bigNum = parseFloat(m[0]);
+  }
   const bigStr = fmt.number
     ? fmt.number(bigNum, { decimals: 2, grouping: false })
     : bigNum.toFixed(2);
@@ -390,7 +401,7 @@ export function render(ctx) {
       title: "¥" + trayVal,
       tooltip: title + " · " + subStr,
       mono: true,
-      click: "panel",
+      click: "menu",
       icon: "dot",
       refreshSec: 15,
     },

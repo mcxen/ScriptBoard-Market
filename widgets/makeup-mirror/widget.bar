@@ -1,5 +1,6 @@
-<bar protocol-version="0" version="1.0.1" id="sb-mirror" title="化妆镜"
+<bar protocol-version="0" version="1.0.2" id="sb-mirror" title="化妆镜"
      category="life" icon="kubai:mirror" platforms="macos" material="glass"
+     surfaces="panel,detail" detail-layout="centered"
      description="菜单栏原生化妆镜的启动入口说明面板：点击菜单栏镜子图标开启本机相机，相机预览由宿主原生窗口呈现，并非面板内缩放/拖拽画布。/ Entry panel for the native menu-bar makeup mirror: click the mirror icon in the menu bar to start the local camera; the preview is rendered by a native host window, not an in-panel canvas.">
   <permissions>
     <camera-preview />
@@ -14,22 +15,114 @@
   <script><![CDATA[
     export default {
       render(env) {
-        const [title, hint, note] = ({
-          zh: ["化妆镜", "点击菜单栏的镜子图标开启本机相机。关闭面板即停止预览。",
-               "本面板仅为启动入口：相机画面由宿主原生窗口呈现，不提供面板内缩放、拖拽或镜像画布。"],
-          ja: ["メイクミラー", "メニューバーの鏡をクリックしてカメラを起動します。閉じると停止します。",
-               "このパネルは起動入口のみです。カメラ映像はホストのネイティブウィンドウに表示され、パネル内での拡大・ドラッグ・反転はできません。"],
-          ru: ["Зеркало", "Нажмите на зеркало в строке меню, чтобы включить камеру. Закройте панель, чтобы выключить её.",
-               "Эта панель — только точка входа: изображение камеры открывается в нативном окне хоста; масштабирование, перетаскивание и отражение внутри панели не поддерживаются."]
-        })[env.lang] || ["Makeup Mirror", "Click the mirror in the Mac menu bar to start the local camera. Closing the panel stops it.",
-          "This panel is only the launch entry. The camera view opens in a native host window; there is no in-panel zoom, drag or mirror canvas."];
+        const lang = (env && env.lang) || "zh";
+        const L = ({
+          zh: {
+            title: "化妆镜",
+            hint: "点击菜单栏的镜子图标开启本机相机。关闭面板即停止预览。",
+            note: "本面板仅为启动入口：相机画面由宿主原生窗口呈现，不提供面板内缩放、拖拽或镜像画布。",
+            detailBtn: "使用说明与隐私",
+            usageTitle: "使用方式",
+            usage: "1. 点击菜单栏中的镜子图标打开化妆镜；\n2. 在原生窗口中可滚轮缩放、拖动画面、水平镜像或恢复原始画面；\n3. 关闭面板即停止相机预览。",
+            sizeTitle: "镜面尺寸",
+            size: "在组件设置中选择 340×256、400×320（默认）或 480×384，下次打开化妆镜时生效；尺寸仅影响原生窗口大小。",
+            privacyTitle: "隐私说明",
+            privacy: "相机画面仅在本机实时显示，不录制、不保存、不上传；首次使用需在系统弹窗中授权摄像头权限，可随时在系统设置中撤回。"
+          },
+          en: {
+            title: "Makeup Mirror",
+            hint: "Click the mirror in the Mac menu bar to start the local camera. Closing the panel stops it.",
+            note: "This panel is only the launch entry. The camera view opens in a native host window; there is no in-panel zoom, drag or mirror canvas.",
+            detailBtn: "Usage & privacy",
+            usageTitle: "How to use",
+            usage: "1. Click the mirror icon in the menu bar to open the mirror;\n2. In the native window you can scroll to zoom, drag the view, flip horizontally or reset;\n3. Closing the panel stops the camera preview.",
+            sizeTitle: "Mirror size",
+            size: "Choose 340×256, 400×320 (default) or 480×384 in component settings; it takes effect the next time the mirror opens and only changes the native window size.",
+            privacyTitle: "Privacy",
+            privacy: "The camera preview stays on this Mac only. It is never recorded, saved or uploaded. Camera permission is requested by macOS on first use and can be revoked in System Settings at any time."
+          },
+          ja: {
+            title: "メイクミラー",
+            hint: "メニューバーの鏡をクリックしてカメラを起動します。閉じると停止します。",
+            note: "このパネルは起動入口のみです。カメラ映像はホストのネイティブウィンドウに表示され、パネル内での拡大・ドラッグ・反転はできません。",
+            detailBtn: "使い方とプライバシー",
+            usageTitle: "使い方",
+            usage: "1. メニューバーの鏡アイコンをクリックしてミラーを開きます。\n2. ネイティブウィンドウでスクロール拡大、ドラッグ移動、水平反転、リセットができます。\n3. パネルを閉じるとカメラプレビューが停止します。",
+            sizeTitle: "ミラーサイズ",
+            size: "コンポーネント設定で 340×256、400×320（既定）、480×384 を選択すると、次回起動時に反映されます。ネイティブウィンドウのサイズのみ変更されます。",
+            privacyTitle: "プライバシー",
+            privacy: "カメラ映像はこの Mac 上でのみ表示され、録画・保存・アップロードはされません。初回利用時に macOS の許可ダイアログが表示され、システム設定でいつでも取り消せます。"
+          },
+          ru: {
+            title: "Зеркало",
+            hint: "Нажмите на зеркало в строке меню, чтобы включить камеру. Закройте панель, чтобы выключить её.",
+            note: "Эта панель — только точка входа: изображение камеры открывается в нативном окне хоста; масштабирование, перетаскивание и отражение внутри панели не поддерживаются.",
+            detailBtn: "Как пользоваться и конфиденциальность",
+            usageTitle: "Как пользоваться",
+            usage: "1. Нажмите значок зеркала в строке меню, чтобы открыть зеркало;\n2. В нативном окне можно масштабировать прокруткой, перетаскивать вид, отражать по горизонтали и сбрасывать;\n3. Закрытие панели останавливает предпросмотр камеры.",
+            sizeTitle: "Размер зеркала",
+            size: "Выберите 340×256, 400×320 (по умолчанию) или 480×384 в настройках компонента; размер применится при следующем открытии и меняет только размер нативного окна.",
+            privacyTitle: "Конфиденциальность",
+            privacy: "Видео с камеры отображается только на этом Mac, не записывается, не сохраняется и не отправляется. Разрешение запрашивает macOS при первом использовании; его можно отозвать в Системных настройках."
+          }
+        })[lang] || ({
+          title: "Makeup Mirror",
+          hint: "Click the mirror in the Mac menu bar to start the local camera. Closing the panel stops it.",
+          note: "This panel is only the launch entry. The camera view opens in a native host window; there is no in-panel zoom, drag or mirror canvas.",
+          detailBtn: "Usage & privacy",
+          usageTitle: "How to use",
+          usage: "1. Click the mirror icon in the menu bar to open the mirror;\n2. In the native window you can scroll to zoom, drag the view, flip horizontally or reset;\n3. Closing the panel stops the camera preview.",
+          sizeTitle: "Mirror size",
+          size: "Choose 340×256, 400×320 (default) or 480×384 in component settings; it takes effect the next time the mirror opens and only changes the native window size.",
+          privacyTitle: "Privacy",
+          privacy: "The camera preview stays on this Mac only. It is never recorded, saved or uploaded. Camera permission is requested by macOS on first use and can be revoked in System Settings at any time."
+        });
+
+        // Older hosts may not expose $metrix.openDetail; the button is then a
+        // no-op instead of throwing during render or click.
+        const openDetail = () => {
+          try {
+            if (typeof $metrix !== "undefined" && $metrix &&
+                typeof $metrix.openDetail === "function") {
+              $metrix.openDetail();
+            }
+          } catch (e) { /* detail surface unsupported */ }
+        };
+
+        const panel = h("Column", { padding: 18, gap: 12, preferredWidth: 320 },
+          h("Icon", { name: "kubai:mirror", size: 28 }),
+          h("Text", { fontSize: 16, fontWeight: 600 }, L.title),
+          h("Text", { fontSize: 13, textColor: "textMuted" }, L.hint),
+          h("Text", { fontSize: 11, textColor: "textFaint", lineHeight: 1.5 }, L.note),
+          h("Button", {
+            key: "open-detail",
+            variant: "ghost",
+            icon: "info",
+            fillWidth: true,
+            onClick: openDetail
+          }, L.detailBtn)
+        );
+
+        const detail = h("Column", { padding: [24, 28], gap: 12, preferredWidth: 460 },
+          h("Row", { gap: 10, align: "center" },
+            h("Icon", { name: "kubai:mirror", size: 22 }),
+            h("Text", { fontSize: 18, fontWeight: 600 }, L.title)),
+          h("Text", { fontSize: 13, textColor: "textMuted", lineHeight: 1.6 }, L.hint),
+          h("Divider"),
+          h("Text", { fontSize: 13, fontWeight: 600 }, L.usageTitle),
+          h("Text", { fontSize: 13, lineHeight: 1.7 }, L.usage),
+          h("Text", { fontSize: 13, fontWeight: 600 }, L.sizeTitle),
+          h("Text", { fontSize: 13, textColor: "textMuted", lineHeight: 1.7 }, L.size),
+          h("Text", { fontSize: 13, fontWeight: 600 }, L.privacyTitle),
+          h("Text", { fontSize: 13, textColor: "textMuted", lineHeight: 1.7 }, L.privacy),
+          h("Divider"),
+          h("Text", { fontSize: 11, textColor: "textFaint", lineHeight: 1.6 }, L.note)
+        );
+
         return {
-          tray: { icon: "kubai:mirror", iconTemplate: true, tooltip: title },
-          panel: h("Column", { padding: 18, gap: 12, preferredWidth: 320 },
-            h("Icon", { name: "kubai:mirror", size: 28 }),
-            h("Text", { fontSize: 16, fontWeight: 600 }, title),
-            h("Text", { fontSize: 13, textColor: "textMuted" }, hint),
-            h("Text", { fontSize: 11, textColor: "textFaint", lineHeight: 1.5 }, note))
+          tray: { icon: "kubai:mirror", iconTemplate: true, tooltip: L.title },
+          panel: panel,
+          detail: detail
         };
       }
     };

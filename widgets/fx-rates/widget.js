@@ -46,7 +46,7 @@ export function meta(a) {
       "CNY 与常见货币实时汇率、分时/历史曲线与菜单栏多币种速览",
       "Real-time CNY exchange rates, intraday & historical curves, and menu bar tracker"
     ),
-    version: "2.0.1",
+    version: "2.0.2",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "dollar-sign",
@@ -151,6 +151,7 @@ function parseYahooChart(src, isIntraday, tz) {
   const marketTime = num(m.regularMarketTime);
   if (spot <= 0 && values.length === 0) return null;
   return {
+    source: "yahoo",
     spot: spot,
     prevClose: prevClose,
     dayHigh: dayHigh,
@@ -176,6 +177,7 @@ function parseFrankfurterSeries(src) {
   }
   if (values.length === 0) return null;
   return {
+    source: "frankfurter",
     spot: values[values.length - 1],
     prevClose: values.length > 1 ? values[values.length - 2] : values[0],
     dayHigh: 0,
@@ -200,24 +202,6 @@ function parseBasketCNY(src) {
     if (v > 0) out[keys[i]] = v;
   }
   return Object.keys(out).length > 0 ? out : null;
-}
-
-function sampleUSD(t) {
-  const values = [];
-  const labels = [];
-  for (let i = 0; i < 30; i++) {
-    values.push(7.12 + 0.06 * Math.sin(i / 4) - i * 0.003);
-    labels.push(t("第" + (i + 1) + "天", "D" + (i + 1)));
-  }
-  return {
-    spot: values[values.length - 1],
-    prevClose: values[values.length - 2],
-    dayHigh: 7.18,
-    dayLow: 7.03,
-    marketTime: 0,
-    labels: labels,
-    values: values,
-  };
 }
 
 function decimalsFor(v) {
@@ -257,7 +241,6 @@ export function render(ctx) {
   const spotFallback = parseSpotFallback(ctx.sources && ctx.sources.intraday);
   const basket = parseBasketCNY(ctx.sources && ctx.sources.basket);
 
-  let note = "";
   let spotCNY = 0;
   let prevCNY = 0;
   let dayHighCNY = 0;
@@ -292,7 +275,12 @@ export function render(ctx) {
     refValCNY = intra.prevClose > 0 ? intra.prevClose : intra.values[0];
     modeLabel = t("实时分时", "1D Live");
   } else if (daily && daily.values.length >= 2) {
-    const n = range > 1 ? range : 7;
+    // Frankfurter's {start}..{end} window is fixed to the last 30 days by the
+    // host, so a 90D request can only show ~30 points: label the real span.
+    const requested = range > 1 ? range : 7;
+    const n = daily.source === "frankfurter" && requested > daily.values.length
+      ? daily.values.length
+      : requested;
     seriesLabels = daily.labels.slice(-n);
     seriesValues = daily.values.slice(-n);
     if (spotCNY > 0 && seriesValues.length > 0) {
@@ -310,43 +298,49 @@ export function render(ctx) {
     modeLabel = t("实时分时", "1D Live");
   }
 
-  // Fallback for offline/error: USD uses sample curve so tests & offline preview stay rich; others degrade cleanly.
-  if (spotCNY <= 0 && seriesValues.length === 0) {
-    const errSrc = (ctx.sources && (ctx.sources.intraday || ctx.sources.daily)) || {};
+  // Quick currency switch buttons are needed in both success and error states.
+  const switchActions = [];
+  for (let i = 0; i < QUICK_SWITCH.length; i++) {
+    const code = QUICK_SWITCH[i];
+    switchActions.push({
+      id: "fx-" + code,
+      label: code,
+      style: code === base ? "primary" : "",
+      action: "set_var:base=" + code,
+    });
+  }
+
+  // Offline / all sources failed: never invent a rate or curve. Show "--" with
+  // the real reason and keep the menubar + switcher usable.
+  if (spotCNY <= 0) {
+    const errSrc = (ctx.sources && (ctx.sources.intraday || ctx.sources.daily || ctx.sources.basket)) || {};
     const why = errSrc.error ? String(errSrc.error) : t("无数据", "no data");
-    if (base === "USD") {
-      const s = sampleUSD(t);
-      spotCNY = s.spot;
-      prevCNY = s.prevClose;
-      dayHighCNY = s.dayHigh;
-      dayLowCNY = s.dayLow;
-      seriesLabels = s.labels;
-      seriesValues = s.values;
-      refValCNY = s.prevClose;
-      modeLabel = t("近 30 天", "30D");
-      note = t("示例数据：", "Sample data: ") + why;
-    } else {
-      const pairTitle = dir === 0 ? base + " / CNY" : "CNY / " + base;
-      const errMsg = t("未能取到实时汇率：", "Could not fetch live rate: ") + why;
-      return {
-        title: pairTitle,
-        icon: "dollar-sign",
-        big: "--",
-        sub: errMsg,
-        lines: [errMsg],
-        menubar: {
-          title: base + " --",
-          tooltip: pairTitle + " · " + errMsg,
-          mono: true,
-          click: "panel",
-          icon: "dot",
-          refreshSec: 30,
-        },
-        menu: [{ label: t("立即刷新", "Refresh now"), action: "refresh" }],
-        chart: null,
-        layout: { title: "show" },
-      };
-    }
+    const pairTitle = dir === 0 ? base + " / CNY" : "CNY / " + base;
+    const errMsg = t("未能取到实时汇率：", "Could not fetch live rate: ") + why;
+    return {
+      title: pairTitle,
+      icon: "dollar-sign",
+      big: "--",
+      sub: errMsg,
+      lines: [errMsg],
+      menubar: {
+        title: base + " --",
+        tooltip: pairTitle + " · " + errMsg,
+        mono: true,
+        click: "menu",
+        icon: "dot",
+        refreshSec: 30,
+      },
+      menu: [{ label: t("立即刷新", "Refresh now"), action: "refresh" }],
+      actions: switchActions,
+      chart: null,
+      layout: { title: "show" },
+    };
+  }
+
+  // A basket-only fallback gives a spot quote but no series: say so honestly.
+  if (seriesValues.length === 0) {
+    modeLabel = t("参考汇率", "Reference rate");
   }
 
   // Apply direction (0: base -> CNY, 1: CNY -> base).
@@ -414,7 +408,9 @@ export function render(ctx) {
     { label: t("快捷换算", "Convert"), value: convHint },
   ];
 
-  // Build chart with main area curve + dashed reference baseline.
+  // Build chart with the main curve (cards shade line charts as an area) plus
+  // a dashed reference baseline. "line" is the registered JS chart type;
+  // "area" is a render style, not a WidgetSpec type.
   let chart = null;
   if (pts.length >= 2) {
     const series = [{ name: pair, color: curveColor, points: pts }];
@@ -429,7 +425,7 @@ export function render(ctx) {
       });
     }
     chart = {
-      type: "area",
+      type: "line",
       series: series,
       labels: seriesLabels,
       xLabels: [String(seriesLabels[0]), String(seriesLabels[seriesLabels.length - 1])],
@@ -462,17 +458,8 @@ export function render(ctx) {
     { label: t("立即刷新", "Refresh now"), action: "refresh" }
   );
 
-  // Declarative quick currency switch & copy buttons on the card.
-  const actions = [];
-  for (let i = 0; i < QUICK_SWITCH.length; i++) {
-    const code = QUICK_SWITCH[i];
-    actions.push({
-      id: "fx-" + code,
-      label: code,
-      style: code === base ? "primary" : "",
-      action: "set_var:base=" + code,
-    });
-  }
+  // Copy button joins the shared quick-switch row.
+  const actions = switchActions.slice();
   actions.push({
     id: "fx-copy",
     label: t("复制", "Copy"),
@@ -480,21 +467,18 @@ export function render(ctx) {
     action: "copy:" + pair + " " + bigStr,
   });
 
-  const lines = [];
-  if (note) lines.push(note);
-
   return {
     title: title,
     icon: "dollar-sign",
     big: bigStr,
     sub: sub,
-    lines: lines,
+    lines: [],
     stats: stats,
     menubar: {
       title: (dir === 0 ? base : "CNY") + " " + fmtTrayRate(spot),
       tooltip: pair + " " + bigStr + " (" + signed(pct, 2) + "%) · " + convHint,
       mono: true,
-      click: "panel",
+      click: "menu",
       icon: "dot",
       refreshSec: 30,
     },

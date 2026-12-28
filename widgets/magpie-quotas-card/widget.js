@@ -106,7 +106,7 @@ export function meta(a) {
       "监控本地 Magpie AI 网关的各供应商订阅窗口、余额、重置时间与 30 日调用统计",
       "Monitor local Magpie AI gateway provider quota windows, balances, reset times, and 30d usage"
     ),
-    version: "1.0.2",
+    version: "1.0.3",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "gauge",
@@ -350,6 +350,20 @@ export function render(ctx) {
       lines: [securityWarning, String(errMsg)].filter(Boolean),
       chart: null,
       layout: { title: "show" },
+      // Keep the tray present with an honest "--" state and a refresh action
+      // instead of silently dropping the menu bar item on transient errors.
+      menubar: {
+        title: "--",
+        tooltip: t("Magpie 未连接", "Magpie unreachable") + ": " + String(errMsg),
+        mono: true,
+        click: "menu",
+        icon: "pulse",
+        refreshSec: 60,
+      },
+      menu: [
+        { label: t("刷新数据", "Refresh"), action: "refresh" },
+        { label: t("打开 Magpie Web", "Open Magpie Web"), url: gatewayUrl },
+      ],
     };
   }
   if (typeof log === "function") log("OK " + gatewayUrl + " -> " + qSrc.data.length + " accounts");
@@ -405,7 +419,9 @@ export function render(ctx) {
     stats.push({ label: t("30日请求", "30d Calls"), value: String(usageCalls) });
   }
 
-  const view = (ctx && ctx.view && ctx.view.view) || 0;
+  // Coerce dim value (older hosts may deliver ctx.view.view as a string).
+  const viewRaw = ctx && ctx.view && ctx.view.view;
+  const view = viewRaw === undefined || viewRaw === null || viewRaw === "" ? 0 : (Number(viewRaw) || 0);
   let outChart = null;
   let outProgressBar = null;
 
@@ -586,7 +602,7 @@ export function render(ctx) {
       title: trayTitle,
       tooltip: `Magpie ${version ? "v" + version : ""} · ${sub}`,
       mono: true,
-      click: "panel",
+      click: "menu",
       icon: "pulse",
       refreshSec: 60,
     },

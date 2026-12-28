@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.3.0"
+     version="1.4.0"
      id="world-clock-map"
      title="世界时钟 · 地图"
      category="life"
@@ -18,6 +18,7 @@
       { id: "tokyo",        code: "TYO", name: "东京",   en: "Tokyo",       region: "日本",     regionEn: "Japan",        iana: "Asia/Tokyo",        tz: "UTC+9",  offsetMin: 540,  lat: 35.68,  lon: 139.69 },
       { id: "singapore",    code: "SGP", name: "新加坡", en: "Singapore",   region: "新加坡",   regionEn: "Singapore",    iana: "Asia/Singapore",    tz: "UTC+8",  offsetMin: 480,  lat: 1.35,   lon: 103.82 },
       { id: "dubai",        code: "DXB", name: "迪拜",   en: "Dubai",       region: "阿联酋",   regionEn: "UAE",          iana: "Asia/Dubai",        tz: "UTC+4",  offsetMin: 240,  lat: 25.20,  lon: 55.27 },
+      { id: "kolkata",      code: "CCU", name: "加尔各答", en: "Kolkata",    region: "印度",     regionEn: "India",        iana: "Asia/Kolkata",      tz: "UTC+5:30", offsetMin: 330, lat: 22.57,  lon: 88.36 },
       { id: "london",       code: "LDN", name: "伦敦",   en: "London",      region: "英国",     regionEn: "UK",           iana: "Europe/London",     tz: "UTC+0",  offsetMin: 0,    lat: 51.51,  lon: -0.13 },
       { id: "paris",        code: "PAR", name: "巴黎",   en: "Paris",       region: "法国",     regionEn: "France",       iana: "Europe/Paris",      tz: "UTC+1",  offsetMin: 60,   lat: 48.86,  lon: 2.35 },
       { id: "newyork",      code: "NYC", name: "纽约",   en: "New York",    region: "美国",     regionEn: "USA",          iana: "America/New_York",  tz: "UTC-5",  offsetMin: -300, lat: 40.71,  lon: -74.01 },
@@ -28,21 +29,88 @@
     const WEEKDAYS_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
     const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-    const nav = $ui.createNav("list");
+    // ---- Compatibility shims for older hosts (missing $ui.nav / $metrix.t / storage) ----
+    const ui = (typeof $ui !== "undefined" && $ui) ? $ui : null;
+    const nav = (ui && typeof ui.createNav === "function") ? ui.createNav("list") : null;
+    const storage = (typeof $metrix !== "undefined" && $metrix && $metrix.storage) ? $metrix.storage : null;
+    let envLang = "";
+    function kvGet(k, dft) {
+      try { const v = storage && storage.get ? storage.get(k, dft) : null; return v == null ? dft : v; }
+      catch (_) { return dft; }
+    }
+    function kvSet(k, v) { try { if (storage && storage.set) storage.set(k, v); } catch (_) {} }
+    function invalidate() {
+      try { if (typeof $metrix !== "undefined" && $metrix && $metrix.invalidate) $metrix.invalidate(); } catch (_) {}
+    }
+    function copyText(text) {
+      try { if (typeof $metrix !== "undefined" && $metrix && $metrix.copy) $metrix.copy(text); } catch (_) {}
+    }
+    function navPush(route, params) { try { if (nav && nav.push) nav.push(route, params); } catch (_) {} }
+    function navReplace(route, params) { try { if (nav && nav.replace) nav.replace(route, params); } catch (_) {} }
+    function uiNavStack(routes, opts) {
+      if (ui && typeof ui.navStack === "function") return ui.navStack(nav, routes, opts);
+      const o = opts || {};
+      return h("Column", {
+        preferredWidth: o.preferredWidth || 300,
+        padding: o.padding || [10, 16, 16, 16],
+        gap: o.gap || 12
+      }, routes && typeof routes.list === "function" ? routes.list() : null);
+    }
+    function uiDivider() {
+      if (ui && typeof ui.divider === "function") return ui.divider();
+      return h("Box", { fillWidth: true, height: 1, background: "border" });
+    }
+    function uiNavRow(o) {
+      if (ui && typeof ui.navRow === "function") return ui.navRow(o);
+      return h("Row", { fillWidth: true, alignItems: "center", gap: 8, padding: [6, 4], onClick: o.onClick },
+        h("Icon", { name: o.icon || "globe", size: 16, textColor: o.iconColor || "textMuted" }),
+        h("Column", { shrink: 1, gap: 1 },
+          h("Text", { fontSize: 13, fontWeight: 600, singleLine: true }, o.title),
+          h("Text", { fontSize: 10.5, textColor: "textMuted", singleLine: true }, o.subtitle)),
+        h("Spacer"),
+        h("Text", { fontSize: 12, fontFeatures: "tnum", singleLine: true }, o.value));
+    }
+    function uiIconButton(o) {
+      if (ui && typeof ui.iconButton === "function") return ui.iconButton(o);
+      return h("Button", { key: o.key, onClick: o.onClick, tooltip: o.tooltip }, o.tooltip || o.icon || "");
+    }
+    function uiHero(o) {
+      if (ui && typeof ui.hero === "function") return ui.hero(o);
+      return h("Column", { fillWidth: true, gap: 4, padding: [8, 0] },
+        h("Text", { fontSize: o.fontSize || 34, fontWeight: 300, fontFeatures: "tnum" }, o.value),
+        h("Text", { fontSize: 12, textColor: "textMuted" }, (o.label || "") + " " + (o.secondary || "")));
+    }
+    function uiWorldMap(o) {
+      if (ui && typeof ui.worldMap === "function") return ui.worldMap(o);
+      return h("Box", { fillWidth: true, height: o.height || 152, radius: 10, background: "surfaceSubtle" },
+        h("Text", { fontSize: 11, textColor: "textMuted", align: "center" }, "World map unavailable on this host"));
+    }
+
     let pinnedId = "beijing";
     let use12h = false;
     let mapStyle = "dots";
     let copied = false;
 
-    // Live language helper: $metrix.t reads the current lang on every call,
-    // so persistent-realm renders after SetLang translate immediately.
-    function tr(zh, en) { return $metrix.t(zh, en); }
-    function isEn() { return !/^zh/i.test($metrix.lang || "zh"); }
+    // Live language helper: $metrix.t reads the current lang on every call when
+    // available; old hosts fall back to env.lang / built-in zh-en dictionaries.
+    function isEn() {
+      let l = envLang || "zh";
+      try { if (typeof $metrix !== "undefined" && $metrix && $metrix.lang) l = $metrix.lang; } catch (_) {}
+      return !/^zh/i.test(String(l));
+    }
+    function tr(zh, en) {
+      try {
+        if (typeof $metrix !== "undefined" && $metrix && typeof $metrix.t === "function") return $metrix.t(zh, en);
+      } catch (_) { /* fall through */ }
+      return isEn() ? en : zh;
+    }
     function cityName(c) { return tr(c.name, c.en || c.name); }
     function regionName(c) { return tr(c.region, c.regionEn || c.region); }
 
     function pad2(n) {
-      if ($metrix.format && typeof $metrix.format.pad2 === "function") return $metrix.format.pad2(n);
+      try {
+        if (typeof $metrix !== "undefined" && $metrix.format && typeof $metrix.format.pad2 === "function") return $metrix.format.pad2(n);
+      } catch (_) {}
       return (n < 10 ? "0" : "") + n;
     }
 
@@ -50,10 +118,10 @@
     // synchronously at module load (storage.get is sync in the bar sandbox).
     (function restorePrefs() {
       try {
-        const savedPin = $metrix.storage.get("pinnedId", "");
+        const savedPin = kvGet("pinnedId", "");
         if (savedPin && CITIES.some(c => c.id === savedPin)) pinnedId = savedPin;
-        if ($metrix.storage.get("use12h", "") === "1") use12h = true;
-        const savedStyle = $metrix.storage.get("mapStyle", "");
+        if (kvGet("use12h", "") === "1") use12h = true;
+        const savedStyle = kvGet("mapStyle", "");
         if (savedStyle === "dots" || savedStyle === "vector") mapStyle = savedStyle;
       } catch (_) { /* storage unavailable: defaults */ }
     })();
@@ -70,7 +138,7 @@
     // result for an unknown zone / thrown bridge error) use the fixed offset.
     function zoneParts(city, nowMs) {
       const fixedMin = typeof city.offsetMin === "number" ? city.offsetMin : 0;
-      if (city.iana && typeof $metrix.zonedTime === "function") {
+      if (city.iana && typeof $metrix !== "undefined" && $metrix && typeof $metrix.zonedTime === "function") {
         let p = null;
         try {
           p = $metrix.zonedTime(nowMs, city.iana);
@@ -150,7 +218,8 @@
     }
 
     function formatDiffHours(city, nowMs, cityOffsetMin) {
-      const localOffsetMin = -new Date(nowMs).getTimezoneOffset();
+      let localOffsetMin = 0;
+      try { localOffsetMin = -new Date(nowMs).getTimezoneOffset(); } catch (_) { localOffsetMin = 0; }
       const cityMin = typeof cityOffsetMin === "number" ? cityOffsetMin : city.offsetMin;
       const diffMin = cityMin - localOffsetMin;
       if (diffMin === 0) return tr("本地", "Local");
@@ -177,9 +246,10 @@
 
     export default {
       async scheduled() {
-        $metrix.invalidate();
+        invalidate();
       },
       render(env) {
+        envLang = (env && env.lang) || envLang || "zh";
         const nowMs = Date.now();
         const pinned = cityById(pinnedId);
         const pinnedP = zoneParts(pinned, nowMs);
@@ -187,20 +257,20 @@
 
         const toggle12h = () => {
           use12h = !use12h;
-          $metrix.storage.set("use12h", use12h ? "1" : "0");
-          $metrix.invalidate();
+          kvSet("use12h", use12h ? "1" : "0");
+          invalidate();
         };
 
         const toggleMapStyle = () => {
           mapStyle = mapStyle === "dots" ? "vector" : "dots";
-          $metrix.storage.set("mapStyle", mapStyle);
-          $metrix.invalidate();
+          kvSet("mapStyle", mapStyle);
+          invalidate();
         };
 
         const setPinned = (id) => {
           pinnedId = id;
-          $metrix.storage.set("pinnedId", id);
-          $metrix.invalidate();
+          kvSet("pinnedId", id);
+          invalidate();
         };
 
         return {
@@ -221,7 +291,7 @@
               })
             ]
           },
-          panel: $ui.navStack(nav, {
+          panel: uiNavStack({
             list: () => h("Column", { fillWidth: true, gap: 10 },
               h("Row", { fillWidth: true, alignItems: "center", gap: 6, height: 26 },
                 h("Icon", { name: "globe", fontSize: 13, textColor: "textMuted" }),
@@ -240,7 +310,7 @@
                   onClick: toggle12h
                 }, h("Text", { fontSize: 11.5, fontWeight: 500, fontFeatures: "tnum", textColor: "textMuted" }, use12h ? "12h" : "24h"))
               ),
-              $ui.divider(),
+              uiDivider(),
               h("Scroll", { fillWidth: true, maxHeight: 416 },
                 h("Column", { fillWidth: true, gap: 2 },
                   CITIES.map(c => {
@@ -248,7 +318,7 @@
                     const phase = formatDayPhase(p.hour);
                     const diff = formatDiffHours(c, nowMs, p.offsetMinutes);
                     const sub = regionName(c) + " · " + formatOffsetLabel(p.offsetMinutes) + abbrSuffix(p) + " · " + diff;
-                    return $ui.navRow({
+                    return uiNavRow({
                       key: c.id,
                       icon: phase.icon,
                       iconPlain: true,
@@ -257,7 +327,7 @@
                       subtitle: sub,
                       value: formatClock(p, false),
                       active: c.id === pinnedId,
-                      onClick: () => { copied = false; nav.push("map", { id: c.id }); }
+                      onClick: () => { copied = false; navPush("map", { id: c.id }); }
                     });
                   })
                 )
@@ -274,10 +344,10 @@
               const isPinned = city.id === pinnedId;
 
               const copyTime = () => {
-                $metrix.copy(cityName(city) + " " + dateStr + " " + formatClock(p, false) + " (" + offsetLabel + ")");
+                copyText(cityName(city) + " " + dateStr + " " + formatClock(p, false) + " (" + offsetLabel + ")");
                 copied = true;
-                $metrix.invalidate();
-                setTimeout(() => { copied = false; $metrix.invalidate(); }, 1400);
+                invalidate();
+                setTimeout(() => { copied = false; invalidate(); }, 1400);
               };
 
               return {
@@ -285,14 +355,14 @@
                 subtitle: regionName(city),
                 backLabel: tr("返回", "Back"),
                 actions: [
-                  $ui.iconButton({
+                  uiIconButton({
                     key: "toggleMapStyle",
                     icon: "layers",
                     color: mapStyle === "vector" ? "accent" : "textMuted",
                     tooltip: mapStyle === "dots" ? tr("切换为矢量轮廓地图", "Switch to vector map") : tr("切换为点阵世界地图", "Switch to dot map"),
                     onClick: toggleMapStyle
                   }),
-                  $ui.iconButton({
+                  uiIconButton({
                     key: "pinCity",
                     icon: "pin",
                     color: isPinned ? "accent" : "textMuted",
@@ -300,7 +370,8 @@
                     tooltip: isPinned ? tr("当前菜单栏主时钟", "Current menu bar clock") : tr("设为菜单栏主时钟", "Set as menu bar clock"),
                     onClick: () => setPinned(city.id)
                   }),
-                  $ui.iconButton({
+                  uiIconButton({
+                    key: "copyTime",
                     icon: "copy",
                     status: copied ? "ok" : "",
                     tooltip: tr("复制当地时间", "Copy local time"),
@@ -308,7 +379,7 @@
                   })
                 ],
                 body: [
-                  $ui.hero({
+                  uiHero({
                     value: formatClock(p, false),
                     fontSize: 44,
                     fontWeight: 300,
@@ -324,8 +395,8 @@
                       { icon: "map-pin", value: formatLon(city), tooltip: tr("经度", "Longitude") }
                     ]
                   }),
-                  $ui.divider(),
-                  $ui.worldMap({
+                  uiDivider(),
+                  uiWorldMap({
                     height: 152,
                     style: mapStyle,
                     frameless: true,
@@ -341,7 +412,7 @@
                       active: c.id === city.id,
                       pulse: c.id === city.id
                     })),
-                    onSelect: (id) => { copied = false; nav.replace("map", { id }); }
+                    onSelect: (id) => { copied = false; navReplace("map", { id }); }
                   }),
                   h("Text", { fontSize: 11, textColor: "textFaint", singleLine: true }, tr("点击地图城市切换 · Esc 返回", "Tap a city on the map · Esc to go back"))
                 ]

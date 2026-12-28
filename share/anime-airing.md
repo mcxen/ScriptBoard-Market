@@ -18,6 +18,6 @@ AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/anime-airing/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/anime-airing/preview-dark.png" width="310" alt="Preview">
 
-mcxen · v1.1.1 · [查看组件源码](../widgets/anime-airing/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/anime-airing/en.html)
+mcxen · v1.1.2 · [查看组件源码](../widgets/anime-airing/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/anime-airing/en.html)
 
 </details>

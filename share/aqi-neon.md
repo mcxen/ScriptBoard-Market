@@ -18,6 +18,6 @@
 
 
 
-ScriptBoard 官方 · v1.1.1 · [查看组件源码](../widgets/aqi-neon/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/aqi-neon/en.html)
+ScriptBoard 官方 · v1.1.2 · [查看组件源码](../widgets/aqi-neon/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/aqi-neon/en.html)
 
 </details>

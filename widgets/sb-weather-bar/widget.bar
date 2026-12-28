@@ -1,23 +1,102 @@
-<bar protocol-version="0" version="1.0.0" id="sb-weather" title="Weather"
-     category="weather" icon="cloud.sun" description="Current conditions, 12-hour and 6-day forecasts for any city, via Open-Meteo."
+<bar protocol-version="0" version="1.0.1" id="sb-weather" title="天气 Weather"
+     category="weather" icon="cloud.sun" description="Current conditions, 12-hour and 6-day forecasts for any city, via Open-Meteo. 基于 Open-Meteo 的天气状态栏。"
      license="MIT" homepage="https://open-meteo.com/" refresh="15m" material="glass">
   <permissions>
     <network origin="https://api.open-meteo.com" />
     <network origin="https://geocoding-api.open-meteo.com" />
   </permissions>
   <inputs>
-    <input name="location" type="string" label="Location" default="Hangzhou" help="City name, or coordinates such as 52.52,13.41." required="true" />
-    <input name="units" type="select" label="Units" default="metric">
+    <input name="location" type="string" label="Location / 城市" default="Hangzhou" help="City name, or coordinates such as 52.52,13.41. 城市名或经纬度。" required="true" />
+    <input name="units" type="select" label="Units / 单位" default="metric">
       <option value="metric" label="Metric (°C, km/h)" />
       <option value="imperial" label="Imperial (°F, mph)" />
     </input>
   </inputs>
-  <script apis="shell"><![CDATA[
+  <script><![CDATA[
     const h = (type, props, ...children) => ({
       type,
       props: props || {},
       children: children.flat().filter(c => c !== null && c !== undefined && c !== false),
     });
+
+    // ---------- i18n (zh / en; other languages fall back to English) ----------
+    let LANG = "en";
+    function setLang(env) {
+      const l = (env && env.lang) || "en";
+      LANG = /^zh/i.test(String(l)) ? "zh" : "en";
+    }
+    const I18N = {
+      zh: {
+        appName: "天气",
+        refresh: "刷新",
+        refreshing: "刷新中…",
+        updated: "已更新",
+        refreshFailed: "刷新失败",
+        refreshFailedWith: "刷新失败：",
+        attribution: "天气数据由 Open-Meteo.com 提供",
+        feelsLike: "体感温度",
+        wind: "风速",
+        humidity: "湿度",
+        rainChance: "今日降水概率",
+        now: "现在",
+        temperature: "气温",
+        today: "今天",
+        tryAgain: "重试",
+        trayDefault: "天气",
+        weekdays: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"],
+        cond: {
+          clear: "晴", mostlyClear: "大部晴朗", partlyCloudy: "多云", overcast: "阴",
+          fog: "雾", drizzle: "毛毛雨", showers: "阵雨", rain: "雨", snow: "雪", thunderstorm: "雷阵雨",
+        },
+        errInvalid: "天气数据格式无效。",
+        errMalformed: "天气服务返回了无法解析的 JSON。",
+        errNetwork: "网络请求失败，请检查网络连接。",
+        errTimeout: "请求超时，请稍后重试。",
+        errCoords: "坐标超出范围（纬度 ±90，经度 ±180）。",
+        errLocationRequired: "请先配置城市或坐标。",
+        errLocationNotFound: "未找到城市：",
+        errIncomplete: "天气数据不完整。",
+        errEmptyRange: "预报时段为空。",
+        errHttp: "Open-Meteo HTTP ",
+        staleBanner: "刷新失败，当前显示上次缓存数据：",
+      },
+      en: {
+        appName: "Weather",
+        refresh: "Refresh",
+        refreshing: "Refreshing...",
+        updated: "Updated",
+        refreshFailed: "Refresh failed",
+        refreshFailedWith: "Refresh failed: ",
+        attribution: "Weather data by Open-Meteo.com",
+        feelsLike: "Feels like",
+        wind: "Wind",
+        humidity: "Humidity",
+        rainChance: "Chance of rain today",
+        now: "Now",
+        temperature: "Temperature",
+        today: "Today",
+        tryAgain: "Try again",
+        trayDefault: "Weather",
+        weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+        cond: {
+          clear: "Clear", mostlyClear: "Mostly clear", partlyCloudy: "Partly cloudy", overcast: "Overcast",
+          fog: "Fog", drizzle: "Drizzle", showers: "Showers", rain: "Rain", snow: "Snow", thunderstorm: "Thunderstorm",
+        },
+        errInvalid: "Invalid weather payload.",
+        errMalformed: "Malformed JSON from weather service.",
+        errNetwork: "Network request failed. Check your connection.",
+        errTimeout: "Request timed out. Please try again.",
+        errCoords: "Coordinates out of range (lat ±90, lon ±180).",
+        errLocationRequired: "Please configure a location.",
+        errLocationNotFound: "Location not found: ",
+        errIncomplete: "Incomplete weather payload.",
+        errEmptyRange: "Empty forecast range.",
+        errHttp: "Open-Meteo HTTP ",
+        staleBanner: "Refresh failed; showing last cached data: ",
+      },
+    };
+    const T = key => (I18N[LANG] && I18N[LANG][key] != null ? I18N[LANG][key] : (I18N.en[key] != null ? I18N.en[key] : key));
+    const CT = key => I18N[LANG].cond[key] || I18N.en.cond[key] || key;
 
     const mkSvg = inner =>
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
@@ -28,7 +107,7 @@
       sun: mkSvg('<circle cx="12" cy="12" r="4"/>' + p("M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41")),
       moon: mkSvg(p("M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401")),
       cloudSun: mkSvg(p("M12 2v2m-7.07.93l1.41 1.41M20 12h2m-2.93-7.07l-1.41 1.41m-1.713 6.31a4 4 0 0 0-5.925-4.128M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6")),
-      cloudMoon: mkSvg(p("M13 16a3 3 0 0 1 0 6H7a5 5 0 1 1 4.9-6zm5.376-1.488a6 6 0 0 0 3.461-4.127c.148-.625-.659-.97-1.248-.714a4 4 0 0 1-5.259-5.26c.255-.589-.09-1.395-.716-1.248a6 6 0 0 0-4.594 5.36")),
+      cloudMoon: mkSvg(p("M13 16a3 3 0 1 0 0 6H7a5 5 0 1 1 4.9-6zm5.376-1.488a6 6 0 0 0 3.461-4.127c.148-.625-.659-.97-1.248-.714a4 4 0 0 1-5.259-5.26c.255-.589-.09-1.395-.716-1.248a6 6 0 0 0-4.594 5.36")),
       cloud: mkSvg(p("M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9")),
       fog: mkSvg(p(CLOUD_ARC + "M16 17H7m10 4H9")),
       drizzle: mkSvg(p(CLOUD_ARC + "M8 19v1m0-6v1m8 4v1m0-6v1m-4 6v1m0-6v1")),
@@ -49,37 +128,55 @@
     function conditionFor(code, isDay) {
       if (code === 0) {
         return isDay
-          ? { label: "Clear", icon: GLYPHS.sun, tint: "warning", tray: "lucide:sun" }
-          : { label: "Clear", icon: GLYPHS.moon, tint: null, tray: "lucide:moon" };
+          ? { label: CT("clear"), icon: GLYPHS.sun, tint: "warning", tray: "lucide:sun" }
+          : { label: CT("clear"), icon: GLYPHS.moon, tint: null, tray: "lucide:moon" };
       }
       if (code <= 2) {
         return {
-          label: code === 1 ? "Mostly clear" : "Partly cloudy",
+          label: code === 1 ? CT("mostlyClear") : CT("partlyCloudy"),
           icon: isDay ? GLYPHS.cloudSun : GLYPHS.cloudMoon,
           tint: isDay ? "warning" : null,
           tray: isDay ? "lucide:cloud-sun" : "lucide:cloud-moon",
         };
       }
-      if (code === 3) return { label: "Overcast", icon: GLYPHS.cloud, tint: null, tray: "lucide:cloud" };
-      if (code <= 48) return { label: "Fog", icon: GLYPHS.fog, tint: null, tray: "lucide:cloud-fog" };
-      if (code <= 57) return { label: "Drizzle", icon: GLYPHS.drizzle, tint: "accent", tray: "lucide:cloud-drizzle" };
+      if (code === 3) return { label: CT("overcast"), icon: GLYPHS.cloud, tint: null, tray: "lucide:cloud" };
+      if (code <= 48) return { label: CT("fog"), icon: GLYPHS.fog, tint: null, tray: "lucide:cloud-fog" };
+      if (code <= 57) return { label: CT("drizzle"), icon: GLYPHS.drizzle, tint: "accent", tray: "lucide:cloud-drizzle" };
       if (code <= 67 || (code >= 80 && code <= 82)) {
-        return { label: code >= 80 ? "Showers" : "Rain", icon: GLYPHS.rain, tint: "accent", tray: "lucide:cloud-rain" };
+        return { label: code >= 80 ? CT("showers") : CT("rain"), icon: GLYPHS.rain, tint: "accent", tray: "lucide:cloud-rain" };
       }
       if (code <= 77 || code === 85 || code === 86) {
-        return { label: "Snow", icon: GLYPHS.snow, tint: null, tray: "lucide:cloud-snow" };
+        return { label: CT("snow"), icon: GLYPHS.snow, tint: null, tray: "lucide:cloud-snow" };
       }
-      return { label: "Thunderstorm", icon: GLYPHS.storm, tint: "warning", tray: "lucide:cloud-lightning" };
+      return { label: CT("thunderstorm"), icon: GLYPHS.storm, tint: "warning", tray: "lucide:cloud-lightning" };
     }
 
     const PANEL_W = 300;
     const PAD = 16;
-    const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const fmtDeg = v => Math.round(v) + "°";
     const hourText = iso => String(iso || "").slice(11, 13);
-    const dayText = (iso, idx) => idx === 0 ? "Today" : WEEKDAYS[new Date(iso + "T12:00:00Z").getUTCDay()];
+    const dayText = (iso, idx) => idx === 0 ? T("today") : T("weekdays")[new Date(iso + "T12:00:00Z").getUTCDay()];
 
-    let state = null;
+    // ---------- Persisted last-good snapshot (SWR across restarts) ----------
+    const storage = (typeof $metrix !== "undefined" && $metrix && $metrix.storage) ? $metrix.storage : null;
+    const CACHE_KEY = "lastGoodV1";
+    function cacheLoad() {
+      try {
+        if (!storage || typeof storage.get !== "function") return null;
+        const raw = storage.get(CACHE_KEY);
+        if (!raw) return null;
+        const obj = typeof raw === "string" ? JSON.parse(raw) : raw;
+        return obj && obj.state ? obj.state : null;
+      } catch (_) { return null; }
+    }
+    function cacheSave(next) {
+      try {
+        if (!storage || typeof storage.set !== "function") return;
+        storage.set(CACHE_KEY, JSON.stringify({ at: Date.now(), state: next }));
+      } catch (_) { /* storage best-effort */ }
+    }
+
+    let state = cacheLoad();
     let lastError = null;
     let pending = null;
     let refreshStatus = "";
@@ -88,7 +185,7 @@
 
     function mustNum(v) {
       if (typeof v !== "number" || !Number.isFinite(v)) {
-        throw new Error("Invalid weather payload.");
+        throw new Error(T("errInvalid"));
       }
       return v;
     }
@@ -98,15 +195,34 @@
     }
 
     async function fetchJSON(url) {
-      const resp = await fetch(url);
+      let ctrl = null;
+      let timer = null;
+      try {
+        if (typeof AbortController !== "undefined") {
+          ctrl = new AbortController();
+          timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 12000);
+          if (timer && timer.unref) timer.unref();
+        }
+      } catch (_) { ctrl = null; }
+      let resp;
+      try {
+        resp = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      } catch (e) {
+        if (e && (e.name === "AbortError" || /aborted|timeout/i.test(String(e.message || e)))) {
+          throw new Error(T("errTimeout"));
+        }
+        throw new Error(T("errNetwork"));
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
       const bodyText = await resp.text();
       if (!resp.ok) {
-        throw new Error("Open-Meteo HTTP " + resp.status);
+        throw new Error(T("errHttp") + resp.status);
       }
       try {
         return JSON.parse(bodyText);
       } catch (_) {
-        throw new Error("Malformed JSON from weather service.");
+        throw new Error(T("errMalformed"));
       }
     }
 
@@ -117,7 +233,7 @@
         const lat = Number(m[1]);
         const lon = Number(m[2]);
         if (Math.abs(lat) > 90 || Math.abs(lon) > 180) {
-          throw new Error("Coordinates out of range.");
+          throw new Error(T("errCoords"));
         }
         return { name: lat.toFixed(2) + ", " + lon.toFixed(2), region: "", lat, lon };
       }
@@ -125,11 +241,12 @@
         return geoCache.get(query);
       }
       const data = await fetchJSON(
-        "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(query) + "&count=1&language=en&format=json"
+        "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(query) +
+        "&count=1&language=" + (LANG === "zh" ? "zh" : "en") + "&format=json"
       );
       const first = data && Array.isArray(data.results) ? data.results[0] : null;
       if (!first || !Number.isFinite(first.latitude) || !Number.isFinite(first.longitude)) {
-        throw new Error("Location not found: " + query);
+        throw new Error(T("errLocationNotFound") + query);
       }
       const place = {
         name: first.name || query,
@@ -145,7 +262,7 @@
       const inputs = (env && env.inputs) || {};
       const query = String(inputs.location ?? "").trim();
       if (!query) {
-        throw new Error("Please configure a location.");
+        throw new Error(T("errLocationRequired"));
       }
       const imperial = inputs.units === "imperial";
       const place = await resolvePlace(query);
@@ -162,7 +279,7 @@
       const hr = payload && payload.hourly;
       const dl = payload && payload.daily;
       if (!cur || !hr || !dl || !Array.isArray(hr.time) || !Array.isArray(dl.time)) {
-        throw new Error("Incomplete weather payload.");
+        throw new Error(T("errIncomplete"));
       }
       const hours = hr.time.map((t, i) => ({
         t,
@@ -179,7 +296,7 @@
         rain: maybeProb(dl.precipitation_probability_max?.[i]),
       }));
       if (hours.length < 2 || days.length === 0) {
-        throw new Error("Empty forecast range.");
+        throw new Error(T("errEmptyRange"));
       }
       return {
         place,
@@ -207,6 +324,7 @@
         .then(next => {
           state = next;
           lastError = null;
+          cacheSave(next);
           if (trackOutcome) refreshStatus = "ok";
         })
         .catch(err => {
@@ -266,15 +384,15 @@
 
     function refreshActionBtn(onRefresh) {
       if (pending) {
-        return actionBtn(GLYPHS.refresh, "Refreshing...", null, true, "accent", "accentSurface");
+        return actionBtn(GLYPHS.refresh, T("refreshing"), null, true, "accent", "accentSurface");
       }
       if (refreshStatus === "ok") {
-        return actionBtn(GLYPHS.check, "Updated", onRefresh, false, "success", "successSurface");
+        return actionBtn(GLYPHS.check, T("updated"), onRefresh, false, "success", "successSurface");
       }
       if (refreshStatus === "error") {
-        return actionBtn(GLYPHS.alert, lastError ? "Refresh failed: " + lastError : "Refresh failed", onRefresh, false, "danger", "dangerSurface");
+        return actionBtn(GLYPHS.alert, lastError ? T("refreshFailedWith") + lastError : T("refreshFailed"), onRefresh, false, "danger", "dangerSurface");
       }
-      return actionBtn(GLYPHS.refresh, "Refresh", onRefresh, false);
+      return actionBtn(GLYPHS.refresh, T("refresh"), onRefresh, false);
     }
 
     function headerRow(place, fallbackName, onRefresh) {
@@ -282,10 +400,12 @@
         "Row",
         { alignItems: "center", gap: 6, height: 26 },
         iconNode(GLYPHS.pin, 13, "textMuted"),
-        h("Text", { fontSize: 13, fontWeight: 600, singleLine: true }, place ? place.name : fallbackName || "Weather"),
+        h("Text", { fontSize: 13, fontWeight: 600, singleLine: true }, place ? place.name : fallbackName || T("appName")),
         place && place.region ? mutedText(place.region, { singleLine: true, shrink: 1 }) : null,
         h("Spacer"),
-        actionBtn(GLYPHS.external, "Weather data by Open-Meteo.com", () => $metrix.openURL("https://open-meteo.com/")),
+        actionBtn(GLYPHS.external, T("attribution"), () => {
+          if ($metrix && typeof $metrix.openURL === "function") $metrix.openURL("https://open-meteo.com/");
+        }),
         refreshActionBtn(onRefresh)
       );
     }
@@ -320,10 +440,10 @@
         h(
           "Row",
           { gap: 14 },
-          metric(GLYPHS.feels, fmtDeg(d.feels), "Feels like"),
-          metric(GLYPHS.wind, Math.round(d.wind) + " " + (d.imperial ? "mph" : "km/h"), "Wind"),
-          metric(GLYPHS.humidity, Math.round(d.humidity) + "%", "Humidity"),
-          metric(GLYPHS.rainChance, Number.isFinite(today.rain) ? Math.round(today.rain) + "%" : "—", "Chance of rain today")
+          metric(GLYPHS.feels, fmtDeg(d.feels), T("feelsLike")),
+          metric(GLYPHS.wind, Math.round(d.wind) + " " + (d.imperial ? "mph" : "km/h"), T("wind")),
+          metric(GLYPHS.humidity, Math.round(d.humidity) + "%", T("humidity")),
+          metric(GLYPHS.rainChance, Number.isFinite(today.rain) ? Math.round(today.rain) + "%" : "—", T("rainChance"))
         )
       );
     }
@@ -336,7 +456,7 @@
         return h(
           "Column",
           { grow: 1, basis: 0, alignItems: "center", gap: 5 },
-          mutedText(i === 0 ? "Now" : hourText(x.t), { fontSize: 11, fontFeatures: "tnum" }),
+          mutedText(i === 0 ? T("now") : hourText(x.t), { fontSize: 11, fontFeatures: "tnum" }),
           iconNode(cond.icon, 18, cond.tint),
           h("Text", { fontSize: 13, fontWeight: 600, fontFeatures: "tnum" }, fmtDeg(x.temp)),
           showWet ? h("Text", { fontSize: 10, fontWeight: 500, textColor: "accent", fontFeatures: "tnum" }, x.rain >= 30 ? Math.round(x.rain) + "%" : " ") : null
@@ -357,7 +477,7 @@
           strokeWidth: 2,
           xDomain: [-0.5, cols.length - 0.5],
           series: [{
-            name: "Temperature",
+            name: T("temperature"),
             color: "accent",
             fill: { from: 0.16, to: 0 },
             points: d.hours.slice(0, 13).map((x, i) => ({ x: i / 2, y: x.temp })),
@@ -419,7 +539,7 @@
         { grow: 1, alignItems: "center", justify: "center", gap: 8, padding: [0, 12] },
         iconNode(GLYPHS.alert, 22, "danger"),
         h("Text", { fontSize: 13, fontWeight: 600, textAlign: "center", wrap: true }, message),
-        h("Button", { onClick: retry }, "Try again")
+        h("Button", { onClick: retry }, T("tryAgain"))
       );
     }
 
@@ -427,17 +547,19 @@
 
     export default {
       async scheduled(env) {
+        setLang(env);
         await triggerLoad(env);
       },
       render(env) {
+        setLang(env);
         const refresh = () => { void triggerLoad(env, true); };
         const cond = state ? conditionFor(state.code, state.day) : null;
         const tray = {
           title: state ? fmtDeg(state.temp) : "",
           ...(cond ? { icon: cond.tray, iconTemplate: true } : {}),
-          tooltip: state ? state.place.name + " · " + cond.label : "Weather",
+          tooltip: state ? state.place.name + " · " + cond.label : T("trayDefault"),
           error: lastError || "",
-          menu: [{ label: "Refresh", onClick: refresh }],
+          menu: [{ label: T("refresh"), onClick: refresh }],
         };
         let sections;
         if (state) {
@@ -445,7 +567,7 @@
             lastError
               ? h("Row", { gap: 6, alignItems: "center", padding: [6, 8], radius: 8, background: "surfaceHover" },
                   iconNode(GLYPHS.alert, 12, "danger"),
-                  h("Text", { fontSize: 12, textColor: "danger", wrap: true, shrink: 1 }, lastError))
+                  h("Text", { fontSize: 12, textColor: "danger", wrap: true, shrink: 1 }, T("staleBanner") + lastError))
               : null,
             heroBlock(state),
             divider(),

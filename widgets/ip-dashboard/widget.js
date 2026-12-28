@@ -30,14 +30,16 @@ function maskIP(ip) {
 }
 
 function catLabel(cat) {
+  // Bilingual category labels; the previous hard-coded English map leaked
+  // "Crypto / Dev / Static" into the Chinese detail table.
   const m = {
-    social: "Social",
+    social: t("社交", "Social"),
     ai: "AI",
-    crypto: "Crypto",
-    tools: "Tools",
-    speed: "Speed",
-    dev: "Dev",
-    static: "Static",
+    crypto: t("加密", "Crypto"),
+    tools: t("工具", "Tools"),
+    speed: t("测速", "Speed"),
+    dev: t("开发", "Dev"),
+    static: t("静态", "Static"),
   };
   return m[cat] || "";
 }
@@ -94,7 +96,7 @@ export function meta(a) {
   return {
     name: t("IP 与网络看板", "IP & Network"),
     description: t("当前 IP、地理位置、6 站点 12 轮网络连通性与网站分流出口汇总", "Local IP, geolocation, 12-round connectivity matrix, and split-routing exit summary"),
-    version: "1.1.1",
+    version: "1.1.2",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "globe",
@@ -216,7 +218,12 @@ export function render(ctx) {
     };
   });
 
-  const groupVal = (ctx.view && typeof ctx.view.group === "number") ? ctx.view.group : 0;
+  // Coerce dim values: current hosts send numeric ctx.view.group, but older
+  // hosts may provide strings; a strict typeof check silently reset filters.
+  const groupRaw = ctx.view && ctx.view.group;
+  const groupVal = groupRaw === undefined || groupRaw === null || groupRaw === ""
+    ? 0
+    : (Number(groupRaw) || 0);
   const rows = [];
   for (let i = 0; i < splits.length; i++) {
     const sp = splits[i];

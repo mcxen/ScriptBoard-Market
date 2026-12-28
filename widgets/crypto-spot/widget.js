@@ -16,7 +16,7 @@ export function meta(a) {
       "所选币种的实时价格线、现货、日 K 线和资金费率",
       "Spot price, a live price line, daily candles and funding rate for a coin"
     ),
-    version: "1.2.0",
+    version: "1.2.1",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "circle-dollar-sign",
@@ -139,10 +139,13 @@ function empty(title, why, lines) {
 
 export function render(ctx) {
   EN = ctx.lang === "en";
-  const coin = COINS.includes(ctx.vars.coin) ? ctx.vars.coin : "BTC";
+  // Defensive guards: older hosts / bare sandboxes may omit vars or view.
+  const vars = (ctx && ctx.vars) || {};
+  const view = (ctx && ctx.view) || {};
+  const coin = COINS.includes(vars.coin) ? vars.coin : "BTC";
   const title = coin + " · USDT";
-  const sources = ctx.sources || {};
-  const n = ctx.view.range ?? 30;
+  const sources = (ctx && ctx.sources) || {};
+  const n = view.range ?? 30;
   const live = n === 0;
   let bars = barsOf(sources.klines);
   if (!live && n > 0 && bars.length > n) bars = bars.slice(-n);
@@ -173,6 +176,12 @@ export function render(ctx) {
     if (hi > 0 && lo > 0) {
       lines.push(t("24h ", "24h ") + lo.toFixed(0) + " – " + hi.toFixed(0));
     }
+  } else if (lastBar) {
+    // Ticker failed: the headline is the last daily candle close, not a live quote.
+    lines.push(t("实时行情不可用，显示日线收盘价", "Live ticker unavailable; showing last daily close"));
+  }
+  if (!live && !lastBar && sources.klines && sources.klines.error) {
+    lines.push(t("日 K 线暂不可用：", "Daily candles unavailable: ") + String(sources.klines.error));
   }
   const fund = sources.funding && !sources.funding.error ? sources.funding : null;
   if (fund && fund.lastFundingRate != null) {

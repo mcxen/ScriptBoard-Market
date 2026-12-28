@@ -2,14 +2,14 @@
   "id": "world-clock",
   "kind": "js",
   "name": "世界时钟",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": "ScriptBoard 官方",
   "category": "life",
   "icon": "calendar-days",
   "description": "多时区世界时钟、模拟指针表盘与数字大表，纯离线可用并支持放进菜单栏。",
   "permissions": [],
   "file": "widget.js",
-  "sha256": "c80dc4b914afcc671eb2014e83cce3ea31ba606f3d125a0431498548b1c9aec5",
+  "sha256": "31914c30f5140c4af9cd9025fe18ac4f2bfbad83b18e4a126ae28f15ffde33bc",
   "created_at": 1796293458757,
-  "updated_at": 1798427849571
+  "updated_at": 1798443609998
 }

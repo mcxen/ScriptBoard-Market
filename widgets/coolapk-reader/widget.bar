@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.1.3"
+     version="1.1.4"
      id="coolapk-reader"
      title="酷安阅读器"
      category="life"
@@ -13,6 +13,7 @@
     <network origin="https://api.coolapk.com" />
     <network origin="https://api2.coolapk.com" />
     <network origin="https://image.coolapk.com" />
+    <network origin="https://*.coolapk.com" />
     <network origin="https://www.coolapk.com" />
     <network origin="https://account.coolapk.com" />
     <storage />
@@ -245,6 +246,7 @@ let lastFetchAt = 0;
 let lastFetchAtByMode = {};
 let tokenCache = { deviceCode: "", ts: 0, token: "" };
 let lastSyncedManualCookie = "";
+let lastSyncedManualNames = [];
 let cookiesApiOk = null;
 let cookieSyncFailed = false;
 
@@ -348,12 +350,37 @@ function cookiesApiAvailable() {
 }
 // 手动输入的 cookie 同步进宿主 CookieJar（.coolapk.com 域），之后请求不再手动拼 Cookie 头，
 // 避免 Go http.Client Jar 与显式 Cookie header 追加导致的重名（如两个 uid）。
+function credentialCookieNames() {
+  const names = {};
+  try {
+    if ($metrix && $metrix.credentials && typeof $metrix.credentials.cookies === "function") {
+      const c = $metrix.credentials.cookies(CRED_ID) || {};
+      Object.keys(c).forEach(k => { if (c[k] != null && String(c[k]) !== "") names[k] = 1; });
+    }
+  } catch (e) {}
+  return names;
+}
 function syncManualCookies() {
   if (cookie === lastSyncedManualCookie) return;
+  const prevNames = lastSyncedManualNames.slice();
+  const nextPairs = cookie ? parseCookiePairs(cookie) : [];
+  const nextNames = nextPairs.map(p => p.name);
   lastSyncedManualCookie = cookie;
-  if (!cookie || !cookiesApiAvailable()) return;
+  lastSyncedManualNames = nextNames;
+  if (!cookiesApiAvailable()) {
+    // 旧宿主无 CookieJar API：请求头回退路径直接读 cookie 输入，清空即失效，无需删除。
+    return;
+  }
   try {
-    parseCookiePairs(cookie).forEach(pair => {
+    const credNames = credentialCookieNames();
+    // 输入被清空或从 A 串换成 B 串时，删除仅由手动路径写入、且不被 WebView 凭据持有的旧名，
+    // 避免旧 uid/token 残留在 Jar 中继续被发送（凭据卫生）。
+    prevNames.forEach(name => {
+      if (nextNames.indexOf(name) < 0 && !credNames[name]) {
+        try { $metrix.cookies.delete("https://www.coolapk.com", name); } catch (e) {}
+      }
+    });
+    nextPairs.forEach(pair => {
       let value = pair.value;
       // 非 ASCII（如中文 username）按开源参考做法编码后写入
       if (/[^\x20-\x7E]/.test(value)) value = encodeURIComponent(value);
@@ -888,21 +915,18 @@ async function loadMode(key, opts) {
   try {
     const data = await fetchData(listUrl(reqMode, 1));
     const list = normalizeList(data).slice(0, 50);
-    if (seq !== feedSeq && reqMode !== mode) {
-      // 旧频道晚回来：只更新自己的缓存槽，不覆盖当前可见视图
-      slot.feeds = list;
-      slot.updatedAt = Date.now();
-      saveStore();
-      return;
-    }
+    // 每个频道槽有 slot.loading 互斥，因此该响应一定是本槽唯一在途请求；
+    // 始终更新自己的缓存槽。是否刷新可见引用只取决于“该槽是否就是当前模式”，
+    // 不依赖全局 seq：快速 A→B→A 切换时，A 的旧请求晚回来也必须回填当前列表，
+    // 否则可见 feeds 仍指向旧数组且不会自动重拉。
     slot.feeds = list;
     slot.updatedAt = Date.now();
     saveStore();
-    if (reqMode === mode && seq === feedSeq) {
+    if (reqMode === mode) {
       feeds = slot.feeds;
     }
   } catch (e) {
-    if (reqMode === mode && seq === feedSeq) lastError = String(e && e.message || e);
+    if (reqMode === mode) lastError = String(e && e.message || e);
   } finally {
     slot.loading = false;
     if (reqMode === mode) { loading = false; $metrix.invalidate(); }
@@ -1106,8 +1130,14 @@ async function openPost(id, goDetail, opts) {
         detailBlockedUntil = Date.now() + RISK_COOLDOWN_MS;
       }
       if (detail) {
-        detailNotice = tr("detailRiskCached");
-        if (shouldTryUserFallback(matched)) tryUserFeedFallback(selectedId, seq);
+        // 有列表摘要可展示：风控类错误沿用“风控缓存”提示；普通 4xx/5xx/网络错误
+        // 必须如实标注正文刷新失败，不能把服务端故障误称为风控降级。
+        if (e && (e.kind === "captcha" || e.kind === "rate" || e.kind === "blocked")) {
+          detailNotice = tr("detailRiskCached");
+          if (shouldTryUserFallback(matched)) tryUserFeedFallback(selectedId, seq);
+        } else {
+          detailNotice = tr("detailLoadFailed") + " " + String(e && e.message || e);
+        }
       } else {
         detailError = tr("detailLoadFailed") + " " + String(e && e.message || e);
       }
@@ -1429,6 +1459,30 @@ export default {
 
     const renderPanelArticle = () => {
       if (!detail) {
+        // 选中了帖子但正文拉取失败（且无列表缓存）时，必须给出错误与重试，
+        // 不能被通用“选择一篇帖子”空态吞掉（旧实现 detailError 分支不可达）。
+        if (detailError || selectedId) {
+          return {
+            title: tr("panelTitle"), backLabel: tr("backToList"),
+            body: h("Column", { fillWidth: true, gap: 10 },
+              $ui.staleError(detailError || tr("detailLoadFailed")),
+              h("Row", { gap: 8, wrap: true },
+                h("Button", {
+                  key: "panel-art-retry", variant: "primary", icon: "refresh-cw",
+                  onClick: () => selectedId ? openPost(selectedId, false, { force: true }) : refreshFeeds(true)
+                }, tr("retry")),
+                !auth.loggedIn ? h("Button", {
+                  key: "panel-art-login", variant: "soft", icon: "kubai:log-in",
+                  disabled: auth.authenticating, onClick: triggerLogin
+                }, auth.authenticating ? tr("loginBusy") : tr("detailRetryLogin")) : null,
+                h("Button", {
+                  key: "panel-art-dev", variant: "ghost", icon: "kubai:shield-alert",
+                  onClick: () => { confirmDeviceReset = !confirmDeviceReset; $metrix.invalidate(); }
+                }, tr("resetDev"))
+              )
+            )
+          };
+        }
         return {
           title: tr("panelTitle"), backLabel: tr("backToList"),
           body: $ui.emptyState({ icon: "layers", title: tr("selectPost"), compact: true })

@@ -2,19 +2,20 @@
   "id": "open-slum",
   "kind": "bar",
   "name": "Open SLUM 监控",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "mcxen",
   "category": "network",
   "icon": "activity",
   "description": "查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。",
   "permissions": [
     "network",
-    "notifications"
+    "notifications",
+    "storage"
   ],
   "file": "widget.bar",
-  "sha256": "20c35e54317b997df18081557ccc916995deeb217aafe318fd630229ea17bc95",
+  "sha256": "9dc272b832c33d6cd5fcdaf2faca9c7208bb2107fddc52698705e3bb5bed0411",
   "created_at": 1797472555606,
-  "updated_at": 1798379203386,
+  "updated_at": 1798443609998,
   "preview": "preview.png",
   "preview_dark": "preview-dark.png"
 }

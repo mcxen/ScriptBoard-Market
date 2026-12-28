@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.1.0"
+     version="1.1.1"
      id="magpie-quotas"
      title="Magpie 额度"
      category="developer"
@@ -33,6 +33,13 @@
     const DEFAULT_BASE_URL = "http://127.0.0.1:3425";
     const CACHE_KEY = "magpie_quotas_cache_v1";
     const TRAY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/><path d="M8 19h8"/></svg>';
+
+    // This component ships zh + en copy; ja/ru fall back to English rather
+    // than silently rendering Chinese.
+    function isEnLang(env) {
+      const l = env && env.lang ? String(env.lang) : "zh";
+      return l === "en" || l === "ja" || l === "ru";
+    }
 
     const nav = $ui.createNav("overview");
 
@@ -147,7 +154,7 @@
     function gatewaySecurityNotice(env) {
       const key = String((env && env.inputs && env.inputs.apiKey) || "").trim();
       if (!key) return "";
-      const en = env.lang === "en";
+      const en = isEnLang(env);
       const base = normalizeBaseUrl(env.inputs && env.inputs.baseUrl);
       if (insecureBearerReason(base + "/v1/magpie/quotas", { Authorization: "Bearer " + key })) {
         return insecureBearerMessage(base, en);
@@ -453,7 +460,7 @@
     async function refreshNow(forceLive) {
       if (loading) return;
       const env = lastEnv || {};
-      const en = env.lang === "en";
+      const en = isEnLang(env);
       const base = normalizeBaseUrl(env.inputs && env.inputs.baseUrl);
       const headers = authHeaders(env);
       const mode = String((env.inputs && env.inputs.queryMode) || "kept");
@@ -536,8 +543,8 @@
         let qs = "?days=7&provider=" + encodeURIComponent(provider);
         if (user) qs += "&user=" + encodeURIComponent(user);
         const historyUrl = base + "/v1/magpie/quotas/history" + qs;
-        assertSecureRequest(historyUrl, headers, env.lang === "en");
-        const res = await fetchJSON(historyUrl, { method: "GET", headers: headers }, env.lang === "en");
+        assertSecureRequest(historyUrl, headers, isEnLang(env));
+        const res = await fetchJSON(historyUrl, { method: "GET", headers: headers }, isEnLang(env));
         const arr = Array.isArray(res && res.data) ? res.data : [];
         const matched = arr.find(function (it) {
           return it.provider === provider && (!user || !it.user || String(it.user).toLowerCase() === String(user).toLowerCase());
@@ -676,12 +683,12 @@
         )
       ];
 
-      if (card.kind === "balance" && card.balance) {
+      if (card.kind === "balance" && card.balance != null) {
         children.push(
           h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
             h("Text", { fontSize: 11.5, textColor: "textMuted" }, en ? "Balance" : "可用余额"),
             h("Spacer"),
-            h("Text", { fontSize: 13, fontWeight: 600, fontFeatures: "tnum", textColor: "accent" }, String(card.balance))
+            h("Text", { fontSize: 13, fontWeight: 600, fontFeatures: "tnum", textColor: "accent" }, String(card.balanceText || card.balance))
           )
         );
       }
@@ -711,7 +718,7 @@
     }
 
     function renderOverview(env, nowMs) {
-      const en = env.lang === "en";
+      const en = isEnLang(env);
       const base = normalizeBaseUrl(env.inputs && env.inputs.baseUrl);
       const includeAside = !!(env.inputs && env.inputs.showAside);
       const securityNotice = gatewaySecurityNotice(env);
@@ -950,7 +957,7 @@
     }
 
     function renderDetailPage(params, env, nowMs) {
-      const en = env.lang === "en";
+      const en = isEnLang(env);
       const quotas = state && Array.isArray(state.quotas) ? state.quotas : [];
       const card = quotas.find(function (c, i) { return cardKey(c, i) === params.key; }) ||
         quotas.find(function (c) { return c.provider === params.provider && (!params.user || c.user === params.user); }) ||
@@ -1090,7 +1097,7 @@
     }
 
     function renderFullDetail(env, nowMs, embedded) {
-      const en = env.lang === "en";
+      const en = isEnLang(env);
       const securityNotice = gatewaySecurityNotice(env);
       const quotas = state && Array.isArray(state.quotas) ? state.quotas : [];
       const conc = state && state.concurrency ? state.concurrency : null;
@@ -1127,7 +1134,7 @@
 
       const cardBlocks = quotas.map(function (c, i) {
         const ws = visibleWindows(c, true);
-        return h("Column", { key: cardKey(c, i), fillWidth: true, gap: 6, padding: [8, 0] },
+        const blockChildren = [
           h("Row", { fillWidth: true, alignItems: "center", gap: 8 },
             $ui.dot(c.last ? "accent" : toneForRemaining(cardMinRemaining(c), !!c.error), c.last ? "pulse" : "none", 8),
             h("Text", { fontSize: 14, fontWeight: 600 }, String(c.name || c.provider)),
@@ -1135,10 +1142,35 @@
             c.last ? $ui.badge(en ? "ACTIVE" : "当前路由", "accent") : null,
             h("Spacer"),
             h("Text", { fontSize: 12, textColor: "textMuted" }, cardIdentity(c))
-          ),
-          ...ws.map(function (w) { return renderWindowDetailBlock(w, nowMs, en); }),
-          c.error || c.readError ? h("Text", { fontSize: 11.5, textColor: "danger" }, String(c.error || c.readError)) : null
-        );
+          )
+        ];
+        // Balance-type accounts may carry no percent windows; render the
+        // balance itself instead of an empty card body.
+        if (c.kind === "balance" && c.balance != null) {
+          blockChildren.push(
+            h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
+              h("Text", { fontSize: 12.5, textColor: "textMuted" }, en ? "Balance" : "可用余额"),
+              h("Spacer"),
+              h("Text", { fontSize: 14, fontWeight: 600, textColor: "accent" }, String(c.balanceText || c.balance))
+            )
+          );
+        }
+        if (Array.isArray(c.balanceSplit) && c.balanceSplit.length > 0) {
+          for (let k = 0; k < c.balanceSplit.length; k++) {
+            const part = c.balanceSplit[k];
+            blockChildren.push($ui.kv(part.label || (en ? "Part" : "分项"), String(part.amount != null ? part.amount : (part.value || "--"))));
+          }
+        }
+        if (c.sharedBalance) {
+          blockChildren.push($ui.kv(en ? "Shared wallet" : "共享余额", c.sharedBalance));
+        }
+        for (let w = 0; w < ws.length; w++) {
+          blockChildren.push(renderWindowDetailBlock(ws[w], nowMs, en));
+        }
+        if (c.error || c.readError) {
+          blockChildren.push(h("Text", { fontSize: 11.5, textColor: "danger" }, String(c.error || c.readError)));
+        }
+        return h("Column", { key: cardKey(c, i), fillWidth: true, gap: 6, padding: [8, 0] }, blockChildren);
       });
 
       return h("Scroll", { fillWidth: true, grow: 1 },
@@ -1167,7 +1199,7 @@
     }
 
     function buildTray(env, nowMs) {
-      const en = env.lang === "en";
+      const en = isEnLang(env);
       const quotas = state && Array.isArray(state.quotas) ? state.quotas : [];
       const active = pickHeroCard(quotas);
       const conc = state && state.concurrency ? state.concurrency : null;
@@ -1248,7 +1280,7 @@
             detail: function (params) { return renderDetailPage(params || {}, env || {}, nowMs); },
             full: function () {
               const e = env || {};
-              const en = e.lang === "en";
+              const en = isEnLang(e);
               const ver = state && state.hello && state.hello.version ? state.hello.version : "";
               return {
                 title: en ? "Full Dashboard" : "完整看板",

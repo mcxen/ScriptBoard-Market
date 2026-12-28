@@ -2,18 +2,18 @@
   "id": "anime-airing",
   "kind": "bar",
   "name": "放送日历 · Anime Airing",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "author": "mcxen",
   "category": "life",
-  "icon": "tv",
+  "icon": "calendar-days",
   "description": "AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（含封面、标题、集数、评分、更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
   "permissions": [
     "network"
   ],
   "file": "widget.bar",
-  "sha256": "dc80ad76969d9b2686c97172c5de1c1ffca18f957dbc4ec720e3e2532c2d00bb",
+  "sha256": "cf27de5a37749449be21bd4a21c35ca07da77c157f5e249673dc56a22b8291ef",
   "created_at": 1796711793472,
-  "updated_at": 1798379203385,
+  "updated_at": 1798443609998,
   "preview": "preview.png",
   "preview_dark": "preview-dark.png"
 }
