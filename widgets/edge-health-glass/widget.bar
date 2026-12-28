@@ -1,10 +1,10 @@
 <bar protocol-version="0"
-     version="1.0.0"
+     version="1.0.1"
      id="native-glass"
      title="Edge Health"
      category="system"
      icon="gauge"
-     description="Frameless Apple-native glass monitor modeled on Weather Bar with 48px light Hero typography, monotone curve, and 4px range distribution bars."
+     description="Apple 原生玻璃风格视觉布局模板（内置示例数据，非实时网络监控）/ Apple-native glass visual layout template with built-in sample data; not live network monitoring."
      refresh="1m"
      material="glass">
   <inputs>
@@ -63,12 +63,21 @@
             $ui.topBar({
               icon: "map-pin",
               title: name,
-              subtitle: "Global Edge",
+              subtitle: "Sample data · 示例数据",
               loading: false,
-              externalURL: "https://example.com",
               onRefresh: refresh
             }),
             $ui.staleError(lastError),
+            h("Box", {
+              fillWidth: true,
+              borderWidth: 1,
+              borderColor: "border",
+              radius: 8,
+              padding: [6, 9]
+            },
+              h("Text", { fontSize: 10, textColor: "textMuted" },
+                "内置示例数据，非实时网络监控 / Built-in sample data, not live monitoring")
+            ),
             $ui.hero({
               value: String(curMs),
               unit: "ms",

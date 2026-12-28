@@ -1,5 +1,6 @@
-<bar protocol-version="0" version="1.0.0" id="sb-mirror" title="化妆镜"
-     category="life" icon="kubai:mirror" platforms="macos" material="glass">
+<bar protocol-version="0" version="1.0.1" id="sb-mirror" title="化妆镜"
+     category="life" icon="kubai:mirror" platforms="macos" material="glass"
+     description="菜单栏原生化妆镜的启动入口说明面板：点击菜单栏镜子图标开启本机相机，相机预览由宿主原生窗口呈现，并非面板内缩放/拖拽画布。/ Entry panel for the native menu-bar makeup mirror: click the mirror icon in the menu bar to start the local camera; the preview is rendered by a native host window, not an in-panel canvas.">
   <permissions>
     <camera-preview />
   </permissions>
@@ -13,17 +14,22 @@
   <script><![CDATA[
     export default {
       render(env) {
-        const [title, hint] = ({
-          zh: ["化妆镜", "点击菜单栏的镜子图标开启本机相机。关闭面板即停止预览。"],
-          ja: ["メイクミラー", "メニューバーの鏡をクリックしてカメラを起動します。閉じると停止します。"],
-          ru: ["Зеркало", "Нажмите на зеркало в строке меню, чтобы включить камеру. Закройте панель, чтобы выключить её."]
-        })[env.lang] || ["Makeup Mirror", "Click the mirror in the Mac menu bar to start the local camera. Closing the panel stops it."];
+        const [title, hint, note] = ({
+          zh: ["化妆镜", "点击菜单栏的镜子图标开启本机相机。关闭面板即停止预览。",
+               "本面板仅为启动入口：相机画面由宿主原生窗口呈现，不提供面板内缩放、拖拽或镜像画布。"],
+          ja: ["メイクミラー", "メニューバーの鏡をクリックしてカメラを起動します。閉じると停止します。",
+               "このパネルは起動入口のみです。カメラ映像はホストのネイティブウィンドウに表示され、パネル内での拡大・ドラッグ・反転はできません。"],
+          ru: ["Зеркало", "Нажмите на зеркало в строке меню, чтобы включить камеру. Закройте панель, чтобы выключить её.",
+               "Эта панель — только точка входа: изображение камеры открывается в нативном окне хоста; масштабирование, перетаскивание и отражение внутри панели не поддерживаются."]
+        })[env.lang] || ["Makeup Mirror", "Click the mirror in the Mac menu bar to start the local camera. Closing the panel stops it.",
+          "This panel is only the launch entry. The camera view opens in a native host window; there is no in-panel zoom, drag or mirror canvas."];
         return {
           tray: { icon: "kubai:mirror", iconTemplate: true, tooltip: title },
-          panel: h("Column", { padding: 18, gap: 12 },
+          panel: h("Column", { padding: 18, gap: 12, preferredWidth: 320 },
             h("Icon", { name: "kubai:mirror", size: 28 }),
             h("Text", { fontSize: 16, fontWeight: 600 }, title),
-            h("Text", { fontSize: 13, textColor: "textMuted" }, hint))
+            h("Text", { fontSize: 13, textColor: "textMuted" }, hint),
+            h("Text", { fontSize: 11, textColor: "textFaint", lineHeight: 1.5 }, note))
         };
       }
     };

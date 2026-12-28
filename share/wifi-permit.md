@@ -2,7 +2,7 @@
 
 # Wi-Fi 通行证
 
-入境通行证风格的本机 Wi-Fi 信息卡：锯齿邮票边、防伪等高线底纹、中英双语网络档案与可扫码纯文本 / 连网二维码。
+入境通行证风格的本机 Wi-Fi 信息卡：仅展示 net-wifi 真实探测数据，桥不可用或命令失败时显示可读错误与重试，不回退假 IP/MAC/信号；中英双语，访客密码仅存内存、不落盘。
 
 **[下载盯盯板](https://github.com/mcxen/ScriptBoard/releases/latest)**　 ·　 [打开组件 / 选择系统](https://b.xpai.uk/ScriptBoard-Market/w/wifi-permit/)　 ·　 [保存二维码海报](https://b.xpai.uk/ScriptBoard-Market/w/wifi-permit/poster.png)
 
@@ -18,6 +18,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/wifi-permit/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/wifi-permit/preview-dark.png" width="310" alt="Preview">
 
-mcxen · v1.0.0 · [查看组件源码](../widgets/wifi-permit/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/wifi-permit/en.html)
+mcxen · v1.0.1 · [查看组件源码](../widgets/wifi-permit/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/wifi-permit/en.html)
 
 </details>

@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.2.1"
+     version="1.3.0"
      id="world-clock-map"
      title="世界时钟 · 地图"
      category="life"
@@ -11,16 +11,18 @@
     <storage />
   </permissions>
   <script><![CDATA[
+    // iana is the real IANA zone used by $metrix.zonedTime (DST-aware);
+    // tz/offsetMin are the legacy fixed-offset fallback for old hosts.
     const CITIES = [
-      { id: "beijing",      code: "BJ",  name: "北京",   en: "Beijing",     region: "中国",     regionEn: "China",        tz: "UTC+8",  offsetMin: 480,  lat: 39.90,  lon: 116.41 },
-      { id: "tokyo",        code: "TYO", name: "东京",   en: "Tokyo",       region: "日本",     regionEn: "Japan",        tz: "UTC+9",  offsetMin: 540,  lat: 35.68,  lon: 139.69 },
-      { id: "singapore",    code: "SGP", name: "新加坡", en: "Singapore",   region: "新加坡",   regionEn: "Singapore",    tz: "UTC+8",  offsetMin: 480,  lat: 1.35,   lon: 103.82 },
-      { id: "dubai",        code: "DXB", name: "迪拜",   en: "Dubai",       region: "阿联酋",   regionEn: "UAE",          tz: "UTC+4",  offsetMin: 240,  lat: 25.20,  lon: 55.27 },
-      { id: "london",       code: "LDN", name: "伦敦",   en: "London",      region: "英国",     regionEn: "UK",           tz: "UTC+0",  offsetMin: 0,    lat: 51.51,  lon: -0.13 },
-      { id: "paris",        code: "PAR", name: "巴黎",   en: "Paris",       region: "法国",     regionEn: "France",       tz: "UTC+1",  offsetMin: 60,   lat: 48.86,  lon: 2.35 },
-      { id: "newyork",      code: "NYC", name: "纽约",   en: "New York",    region: "美国",     regionEn: "USA",          tz: "UTC-5",  offsetMin: -300, lat: 40.71,  lon: -74.01 },
-      { id: "sanfrancisco", code: "SFO", name: "旧金山", en: "San Francisco", region: "美国",   regionEn: "USA",          tz: "UTC-8",  offsetMin: -480, lat: 37.77,  lon: -122.42 },
-      { id: "sydney",       code: "SYD", name: "悉尼",   en: "Sydney",      region: "澳大利亚", regionEn: "Australia",    tz: "UTC+11", offsetMin: 660,  lat: -33.87, lon: 151.21 }
+      { id: "beijing",      code: "BJ",  name: "北京",   en: "Beijing",     region: "中国",     regionEn: "China",        iana: "Asia/Shanghai",     tz: "UTC+8",  offsetMin: 480,  lat: 39.90,  lon: 116.41 },
+      { id: "tokyo",        code: "TYO", name: "东京",   en: "Tokyo",       region: "日本",     regionEn: "Japan",        iana: "Asia/Tokyo",        tz: "UTC+9",  offsetMin: 540,  lat: 35.68,  lon: 139.69 },
+      { id: "singapore",    code: "SGP", name: "新加坡", en: "Singapore",   region: "新加坡",   regionEn: "Singapore",    iana: "Asia/Singapore",    tz: "UTC+8",  offsetMin: 480,  lat: 1.35,   lon: 103.82 },
+      { id: "dubai",        code: "DXB", name: "迪拜",   en: "Dubai",       region: "阿联酋",   regionEn: "UAE",          iana: "Asia/Dubai",        tz: "UTC+4",  offsetMin: 240,  lat: 25.20,  lon: 55.27 },
+      { id: "london",       code: "LDN", name: "伦敦",   en: "London",      region: "英国",     regionEn: "UK",           iana: "Europe/London",     tz: "UTC+0",  offsetMin: 0,    lat: 51.51,  lon: -0.13 },
+      { id: "paris",        code: "PAR", name: "巴黎",   en: "Paris",       region: "法国",     regionEn: "France",       iana: "Europe/Paris",      tz: "UTC+1",  offsetMin: 60,   lat: 48.86,  lon: 2.35 },
+      { id: "newyork",      code: "NYC", name: "纽约",   en: "New York",    region: "美国",     regionEn: "USA",          iana: "America/New_York",  tz: "UTC-5",  offsetMin: -300, lat: 40.71,  lon: -74.01 },
+      { id: "sanfrancisco", code: "SFO", name: "旧金山", en: "San Francisco", region: "美国",   regionEn: "USA",          iana: "America/Los_Angeles", tz: "UTC-8", offsetMin: -480, lat: 37.77,  lon: -122.42 },
+      { id: "sydney",       code: "SYD", name: "悉尼",   en: "Sydney",      region: "澳大利亚", regionEn: "Australia",    iana: "Australia/Sydney",  tz: "UTC+11", offsetMin: 660,  lat: -33.87, lon: 151.21 }
     ];
 
     const WEEKDAYS_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -63,14 +65,59 @@
       return CITIES[0];
     }
 
-    function cityDate(city, nowMs) {
-      return new Date(nowMs + city.offsetMin * 60000);
+    // Resolve wall-clock parts for a city. New hosts expose
+    // $metrix.zonedTime(ms, iana) with DST-aware offsets; old hosts (or a null
+    // result for an unknown zone / thrown bridge error) use the fixed offset.
+    function zoneParts(city, nowMs) {
+      const fixedMin = typeof city.offsetMin === "number" ? city.offsetMin : 0;
+      if (city.iana && typeof $metrix.zonedTime === "function") {
+        let p = null;
+        try {
+          p = $metrix.zonedTime(nowMs, city.iana);
+        } catch (_) {
+          p = null;
+        }
+        if (p && typeof p === "object" && isFinite(p.hour) && isFinite(p.minute)) {
+          let offMin = p.offsetMinutes;
+          if (typeof offMin !== "number" && typeof p.offsetSeconds === "number") {
+            offMin = Math.round(p.offsetSeconds / 60);
+          }
+          if (typeof offMin !== "number" || !isFinite(offMin)) offMin = fixedMin;
+          return {
+            source: "iana",
+            year: p.year,
+            month: p.month,
+            day: p.day,
+            hour: p.hour,
+            minute: p.minute,
+            second: typeof p.second === "number" ? p.second : 0,
+            weekday: typeof p.weekday === "number" ? p.weekday : 0,
+            offsetMinutes: offMin,
+            abbreviation: p.abbreviation || "",
+            zone: p.zone || city.iana
+          };
+        }
+      }
+      const d = new Date(nowMs + fixedMin * 60000);
+      return {
+        source: "fixed",
+        year: d.getUTCFullYear(),
+        month: d.getUTCMonth() + 1,
+        day: d.getUTCDate(),
+        hour: d.getUTCHours(),
+        minute: d.getUTCMinutes(),
+        second: d.getUTCSeconds(),
+        weekday: d.getUTCDay(),
+        offsetMinutes: fixedMin,
+        abbreviation: "",
+        zone: city.iana || city.tz || ""
+      };
     }
 
-    function formatClock(d, withSec) {
-      let hh = d.getUTCHours();
-      const mm = pad2(d.getUTCMinutes());
-      const ss = pad2(d.getUTCSeconds());
+    function formatClock(p, withSec) {
+      let hh = p.hour;
+      const mm = pad2(p.minute);
+      const ss = pad2(p.second || 0);
       if (use12h) {
         const suf = hh >= 12 ? " PM" : " AM";
         hh = hh % 12;
@@ -80,6 +127,21 @@
       return pad2(hh) + ":" + mm + (withSec ? ":" + ss : "");
     }
 
+    function formatOffsetLabel(offsetMin) {
+      const min = Number(offsetMin) || 0;
+      const sign = min < 0 ? "-" : "+";
+      const abs = Math.abs(min);
+      const h = Math.floor(abs / 60);
+      const m = abs % 60;
+      return "UTC" + sign + h + (m ? ":" + pad2(m) : "");
+    }
+
+    // Go zone abbreviations for zones without DST can be numeric (e.g. "+08");
+    // only surface alphabetic abbreviations like JST/EST/GMT.
+    function abbrSuffix(p) {
+      return p && p.abbreviation && /[A-Za-z]/.test(p.abbreviation) ? " " + p.abbreviation : "";
+    }
+
     function formatDayPhase(hour) {
       if (hour >= 6 && hour < 9)   return { label: tr("清晨", "Dawn"), icon: "sun",  color: "warning" };
       if (hour >= 9 && hour < 17)  return { label: tr("白天", "Day"), icon: "sun",  color: "warning" };
@@ -87,9 +149,10 @@
       return { label: tr("夜晚", "Night"), icon: "moon", color: "accent" };
     }
 
-    function formatDiffHours(city, nowMs) {
+    function formatDiffHours(city, nowMs, cityOffsetMin) {
       const localOffsetMin = -new Date(nowMs).getTimezoneOffset();
-      const diffMin = city.offsetMin - localOffsetMin;
+      const cityMin = typeof cityOffsetMin === "number" ? cityOffsetMin : city.offsetMin;
+      const diffMin = cityMin - localOffsetMin;
       if (diffMin === 0) return tr("本地", "Local");
       const sign = diffMin > 0 ? "+" : "-";
       const absH = Math.abs(diffMin) / 60;
@@ -97,11 +160,11 @@
       return sign + hStr + "h";
     }
 
-    function formatDateLabel(d) {
-      const wd = (isEn() ? WEEKDAYS_EN : WEEKDAYS_ZH)[d.getUTCDay()];
+    function formatDateLabel(p) {
+      const wd = (isEn() ? WEEKDAYS_EN : WEEKDAYS_ZH)[p.weekday];
       return isEn()
-        ? wd + ", " + (d.getUTCMonth() + 1) + " " + d.getUTCDate()
-        : (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日 " + wd;
+        ? wd + ", " + p.month + " " + p.day
+        : p.month + "月" + p.day + "日 " + wd;
     }
 
     function formatLat(city) {
@@ -119,7 +182,7 @@
       render(env) {
         const nowMs = Date.now();
         const pinned = cityById(pinnedId);
-        const pinnedD = cityDate(pinned, nowMs);
+        const pinnedP = zoneParts(pinned, nowMs);
         const utcD = new Date(nowMs);
 
         const toggle12h = () => {
@@ -142,17 +205,20 @@
 
         return {
           tray: {
-            title: pinned.code + " " + formatClock(pinnedD, false),
+            title: pinned.code + " " + formatClock(pinnedP, false),
             icon: "lucide:globe",
-            tooltip: cityName(pinned) + " " + formatClock(pinnedD, false) + " (" + pinned.tz + ")",
+            tooltip: cityName(pinned) + " " + formatClock(pinnedP, false) + " (" + formatOffsetLabel(pinnedP.offsetMinutes) + abbrSuffix(pinnedP) + ")",
             menu: [
               { label: use12h ? tr("切换为 24 小时制", "Switch to 24-hour") : tr("切换为 12 小时制", "Switch to 12-hour"), onClick: toggle12h },
               { label: mapStyle === "dots" ? tr("切换为矢量轮廓地图", "Switch to vector map") : tr("切换为点阵世界地图", "Switch to dot map"), onClick: toggleMapStyle },
               { separator: true },
-              ...CITIES.slice(0, 5).map(c => ({
-                label: (c.id === pinnedId ? "✓ " : "") + cityName(c) + "  " + formatClock(cityDate(c, nowMs), false),
-                onClick: () => setPinned(c.id)
-              }))
+              ...CITIES.slice(0, 5).map(c => {
+                const cp = zoneParts(c, nowMs);
+                return {
+                  label: (c.id === pinnedId ? "✓ " : "") + cityName(c) + "  " + formatClock(cp, false),
+                  onClick: () => setPinned(c.id)
+                };
+              })
             ]
           },
           panel: $ui.navStack(nav, {
@@ -178,10 +244,10 @@
               h("Scroll", { fillWidth: true, maxHeight: 416 },
                 h("Column", { fillWidth: true, gap: 2 },
                   CITIES.map(c => {
-                    const d = cityDate(c, nowMs);
-                    const phase = formatDayPhase(d.getUTCHours());
-                    const diff = formatDiffHours(c, nowMs);
-                    const sub = regionName(c) + " · " + c.tz + " · " + diff;
+                    const p = zoneParts(c, nowMs);
+                    const phase = formatDayPhase(p.hour);
+                    const diff = formatDiffHours(c, nowMs, p.offsetMinutes);
+                    const sub = regionName(c) + " · " + formatOffsetLabel(p.offsetMinutes) + abbrSuffix(p) + " · " + diff;
                     return $ui.navRow({
                       key: c.id,
                       icon: phase.icon,
@@ -189,7 +255,7 @@
                       iconColor: phase.color,
                       title: cityName(c),
                       subtitle: sub,
-                      value: formatClock(d, false),
+                      value: formatClock(p, false),
                       active: c.id === pinnedId,
                       onClick: () => { copied = false; nav.push("map", { id: c.id }); }
                     });
@@ -200,14 +266,15 @@
 
             map: (params) => {
               const city = cityById(params.id || pinnedId);
-              const d = cityDate(city, nowMs);
-              const phase = formatDayPhase(d.getUTCHours());
-              const diff = formatDiffHours(city, nowMs);
-              const dateStr = formatDateLabel(d);
+              const p = zoneParts(city, nowMs);
+              const phase = formatDayPhase(p.hour);
+              const diff = formatDiffHours(city, nowMs, p.offsetMinutes);
+              const dateStr = formatDateLabel(p);
+              const offsetLabel = formatOffsetLabel(p.offsetMinutes) + abbrSuffix(p);
               const isPinned = city.id === pinnedId;
 
               const copyTime = () => {
-                $metrix.copy(cityName(city) + " " + dateStr + " " + formatClock(d, false) + " (" + city.tz + ")");
+                $metrix.copy(cityName(city) + " " + dateStr + " " + formatClock(p, false) + " (" + offsetLabel + ")");
                 copied = true;
                 $metrix.invalidate();
                 setTimeout(() => { copied = false; $metrix.invalidate(); }, 1400);
@@ -219,12 +286,14 @@
                 backLabel: tr("返回", "Back"),
                 actions: [
                   $ui.iconButton({
+                    key: "toggleMapStyle",
                     icon: "layers",
                     color: mapStyle === "vector" ? "accent" : "textMuted",
                     tooltip: mapStyle === "dots" ? tr("切换为矢量轮廓地图", "Switch to vector map") : tr("切换为点阵世界地图", "Switch to dot map"),
                     onClick: toggleMapStyle
                   }),
                   $ui.iconButton({
+                    key: "pinCity",
                     icon: "pin",
                     color: isPinned ? "accent" : "textMuted",
                     background: isPinned ? "accentSurface" : "",
@@ -240,12 +309,12 @@
                 ],
                 body: [
                   $ui.hero({
-                    value: formatClock(d, false),
+                    value: formatClock(p, false),
                     fontSize: 44,
                     fontWeight: 300,
                     letterSpacing: -1.6,
                     label: phase.label,
-                    secondary: dateStr + " · " + city.tz,
+                    secondary: dateStr + " · " + offsetLabel,
                     icon: phase.icon,
                     iconColor: phase.color,
                     iconSize: 40,

@@ -4,6 +4,100 @@
 let EN = false;
 const t = (zh, en) => (EN ? en : zh);
 
+// Parse a user-pasted gateway without relying on the URL global (the card JS
+// runtime does not provide it). Returns {base, host, proto}.
+//   http://host:8080 | http://host:8080/ | http://host:8080/v1 |
+//   http://host:8080/v1/ | host:8080  ->  http://host:8080
+// A reverse-proxy path prefix other than a trailing /v1 is preserved.
+function parseGateway(raw) {
+  const fallback = { base: "http://127.0.0.1:3425", host: "127.0.0.1", proto: "http:" };
+  let s = String(raw == null ? "" : raw).trim();
+  if (!s) return fallback;
+  let proto = "http:";
+  const sm = /^([a-z][a-z0-9+.-]*):\/\//i.exec(s);
+  if (sm) {
+    proto = sm[1].toLowerCase() + ":";
+    s = s.slice(sm[0].length);
+  }
+  // Drop any query/fragment pasted into the base.
+  const q = s.search(/[?#]/);
+  if (q >= 0) s = s.slice(0, q);
+  let hostport = s;
+  let path = "";
+  const slash = s.indexOf("/");
+  if (slash >= 0) {
+    hostport = s.slice(0, slash);
+    path = s.slice(slash);
+  }
+  path = path.replace(/\/+$/, "");
+  if (/\/v1$/i.test(path)) path = path.replace(/\/v1$/i, "");
+  path = path.replace(/\/+$/, "");
+  if (!hostport) return fallback;
+  const at = hostport.lastIndexOf("@");
+  if (at >= 0) hostport = hostport.slice(at + 1);
+  let host = hostport;
+  if (hostport.charAt(0) === "[") {
+    const close = hostport.indexOf("]");
+    if (close > 0) host = hostport.slice(1, close);
+  } else {
+    const colon = hostport.lastIndexOf(":");
+    if (colon >= 0) host = hostport.slice(0, colon);
+  }
+  const base = proto + "//" + hostport + (path && path !== "/" ? path : "");
+  return { base, host: host.toLowerCase().replace(/\.$/, ""), proto };
+}
+
+function normalizeGateway(raw) {
+  return parseGateway(raw).base;
+}
+
+function isLoopbackHostname(hostname) {
+  const h = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  return h === "localhost" || h === "127.0.0.1" || h === "::1" || h.endsWith(".localhost");
+}
+
+// True when the gateway is plain HTTP to a non-loopback host.
+function isInsecureBearerGateway(gateway) {
+  const g = parseGateway(gateway);
+  return g.proto === "http:" && !isLoopbackHostname(g.host);
+}
+
+// The host expands {gateway} with a raw string replacement at request time
+// (engine.ExpandVars): no vars transforms, no URL encoding, and meta(ctx) only
+// receives {lang} (no chosen vars), so a declarative template cannot normalize
+// the value itself. Enumerate suffix/scheme forms as host fallback candidates;
+// the first candidate that returns valid JSON wins. The default bare-origin
+// input always succeeds on candidate #1 with no extra request.
+function v1SourceCandidates(pathWithQuery) {
+  const p = String(pathWithQuery).replace(/^\/+/, "");
+  const pNoV1 = p.replace(/^v1\//i, "");
+  return [
+    "{gateway}/" + p,
+    "{gateway}" + p,
+    "{gateway}/" + pNoV1,
+    "{gateway}" + pNoV1,
+    "http://{gateway}/" + p,
+    "http://{gateway}" + p,
+    "http://{gateway}/" + pNoV1,
+    "http://{gateway}" + pNoV1,
+  ];
+}
+
+function apiSourceCandidates(pathWithQuery) {
+  const p = String(pathWithQuery).replace(/^\/+/, "");
+  return [
+    "{gateway}/" + p,
+    "{gateway}" + p,
+    "http://{gateway}/" + p,
+    "http://{gateway}" + p,
+  ];
+}
+
+const QUOTAS_CANDIDATES = v1SourceCandidates("v1/magpie/quotas?kept=1");
+const USAGE_CANDIDATES = v1SourceCandidates("v1/magpie/usage");
+const CONCURRENCY_CANDIDATES = v1SourceCandidates("v1/magpie/concurrency");
+const HELLO_CANDIDATES = apiSourceCandidates("api/hello");
+
 export function meta(a) {
   EN = !!a && a.lang === "en";
   return {
@@ -12,7 +106,7 @@ export function meta(a) {
       "监控本地 Magpie AI 网关的各供应商订阅窗口、余额、重置时间与 30 日调用统计",
       "Monitor local Magpie AI gateway provider quota windows, balances, reset times, and 30d usage"
     ),
-    version: "1.0.1",
+    version: "1.0.2",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "gauge",
@@ -35,7 +129,7 @@ export function meta(a) {
         label: t("网关地址", "Gateway Origin"),
         default: "http://127.0.0.1:3425",
         placeholder: "http://127.0.0.1:3425",
-        help: t("支持本机或远程 Magpie 地址（如 http://127.0.0.1:3425 或 http://host:port/v1/）", "Local or remote Magpie URL (e.g. http://127.0.0.1:3425 or http://host:port/v1/)"),
+        help: t("支持本机或远程 Magpie 地址（如 http://127.0.0.1:3425 或 http://host:port/v1/）；可省略协议与末尾 /v1，组件会自动兼容。远程网关请优先使用 HTTPS，明文 HTTP 仅建议本机回环使用。", "Local or remote Magpie URL (e.g. http://127.0.0.1:3425 or http://host:port/v1/); scheme and trailing /v1 are optional. Prefer HTTPS for remote gateways; plain HTTP is only recommended for loopback."),
       },
       {
         key: "apiKey",
@@ -48,36 +142,24 @@ export function meta(a) {
     ],
     sources: {
       quotas: {
-        url: "{gateway}/v1/magpie/quotas?kept=1",
+        url: QUOTAS_CANDIDATES[0],
         headers: { Authorization: "Bearer {apiKey}" },
-        fallbacks: [
-          "{gateway}/magpie/quotas?kept=1",
-          "{gateway}magpie/quotas?kept=1",
-          "{gateway}v1/magpie/quotas?kept=1",
-        ],
+        fallbacks: QUOTAS_CANDIDATES.slice(1),
       },
       hello: {
-        url: "{gateway}/api/hello",
+        url: HELLO_CANDIDATES[0],
         headers: { Authorization: "Bearer {apiKey}" },
-        fallbacks: ["{gateway}api/hello"],
+        fallbacks: HELLO_CANDIDATES.slice(1),
       },
       usage: {
-        url: "{gateway}/v1/magpie/usage",
+        url: USAGE_CANDIDATES[0],
         headers: { Authorization: "Bearer {apiKey}" },
-        fallbacks: [
-          "{gateway}/magpie/usage",
-          "{gateway}magpie/usage",
-          "{gateway}v1/magpie/usage",
-        ],
+        fallbacks: USAGE_CANDIDATES.slice(1),
       },
       concurrency: {
-        url: "{gateway}/v1/magpie/concurrency",
+        url: CONCURRENCY_CANDIDATES[0],
         headers: { Authorization: "Bearer {apiKey}" },
-        fallbacks: [
-          "{gateway}/magpie/concurrency",
-          "{gateway}magpie/concurrency",
-          "{gateway}v1/magpie/concurrency",
-        ],
+        fallbacks: CONCURRENCY_CANDIDATES.slice(1),
       },
     },
     live: { sources: ["concurrency"], every: 15 },
@@ -243,8 +325,19 @@ export function render(ctx) {
   const helloSrc = ctx && ctx.sources && ctx.sources.hello;
   const usageSrc = ctx && ctx.sources && ctx.sources.usage;
   const concSrc = ctx && ctx.sources && ctx.sources.concurrency;
-  const rawGateway = String((ctx && ctx.vars && ctx.vars.gateway) || "http://127.0.0.1:3425").trim().replace(/\/+$/, "");
-  const gatewayUrl = rawGateway.replace(/\/v1$/i, "") || "http://127.0.0.1:3425";
+  const rawGateway = String((ctx && ctx.vars && ctx.vars.gateway) || "");
+  const gatewayUrl = normalizeGateway(rawGateway);
+  const apiKey = String((ctx && ctx.vars && ctx.vars.apiKey) || "").trim();
+  // Capability boundary: declarative source headers are expanded and sent by
+  // the host before render() runs, so the card cannot block a plain-HTTP
+  // Bearer request itself. Warn loudly in the UI and recommend HTTPS.
+  const insecureBearer = !!apiKey && isInsecureBearerGateway(gatewayUrl);
+  const securityWarning = insecureBearer
+    ? t(
+        "安全警告：网关为非本机明文 HTTP，宿主声明式数据源会携带 Bearer 密钥且卡片无法在发送前拦截；请改用 HTTPS，或清空网关密钥。",
+        "Security warning: non-loopback plain-HTTP gateway; the host declarative sources send the Bearer key and the card cannot intercept before send. Use HTTPS or clear the key."
+      )
+    : "";
 
   if (!qSrc || qSrc.error || !Array.isArray(qSrc.data)) {
     const errMsg = (qSrc && qSrc.error) || t(`无法连接 ${gatewayUrl}`, `Cannot reach ${gatewayUrl}`);
@@ -254,7 +347,7 @@ export function render(ctx) {
       icon: "gauge",
       big: "--",
       sub: t("Magpie 未连接", "Magpie unreachable"),
-      lines: [String(errMsg)],
+      lines: [securityWarning, String(errMsg)].filter(Boolean),
       chart: null,
       layout: { title: "show" },
     };
@@ -374,7 +467,16 @@ export function render(ctx) {
       },
     };
   } else if (view === 2) {
-    const kvItems = [
+    const kvItems = [];
+    if (insecureBearer) {
+      kvItems.push({
+        label: t("明文密钥风险", "Plaintext key risk"),
+        value: t("请改用 HTTPS", "Use HTTPS"),
+        sub: gatewayUrl,
+        status: "err",
+      });
+    }
+    kvItems.push(
       {
         label: "Magpie",
         value: version ? "v" + version : t("在线", "Online"),
@@ -399,7 +501,7 @@ export function render(ctx) {
         sub: usageSrc && usageSrc.credits ? `${Math.round(usageSrc.credits)} credits` : "",
         status: "info",
       },
-    ];
+    );
     for (let i = 0; i < cards.length; i++) {
       const c = cards[i];
       const pw = primaryWindow(c);
@@ -473,7 +575,10 @@ export function render(ctx) {
     icon: "gauge",
     big: big,
     sub: sub,
-    lines: version ? [`Magpie v${version} · ${cards.length} ${t("个账号", "accounts")}`] : [],
+    lines: [
+      securityWarning,
+      version ? `Magpie v${version} · ${cards.length} ${t("个账号", "accounts")}` : "",
+    ].filter(Boolean),
     stats: stats,
     chart: outChart,
     layout: { title: "show", stats: "bottom" },

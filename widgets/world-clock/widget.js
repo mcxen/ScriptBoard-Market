@@ -1,20 +1,13 @@
 // 霓虹世界时钟：纯离线，支持一键切换多时区世界时钟、霓虹模拟指针表盘与数字大表，也支持放进菜单栏。
 // Language: meta({lang}) and render(ctx) both get lang ("zh" or "en").
-let EN = false;
-const t = (zh, en) => (EN ? en : zh);
+// Time zones: prefers host IANA bridge ctx.zonedTime(ms, iana) (DST-aware);
+// falls back to fixed UTC offsets when the host is old or the zone is unknown.
 
-export function meta(a) {
-  EN = !!a && a.lang === "en";
-  return {
-    name: t("世界时钟", "World clock"),
-    description: t("支持世界多时区、指针表盘与数字大表，离线可用", "World time zones, analog dial and digital clock, offline"),
-    version: "1.1.0",
-    platforms: ["desktop", "mobile"],
-    needs: [],
-    icon: "calendar-days",
-    menubar: true,
-    sources: {},
-  };
+// Per-render language helper (the JS sandbox keeps a fresh realm per run, but
+// resolving lang on every call keeps meta/render consistent).
+function tOf(ctx) {
+  const en = !!ctx && /^en/i.test(ctx.lang || "");
+  return (zh, enText) => (en ? enText : zh);
 }
 
 function pad(n) {
@@ -27,20 +20,130 @@ function localHHMM(nowMs, offSec) {
   return pad(Math.floor(s / 3600)) + ":" + pad(Math.floor((s % 3600) / 60));
 }
 
+// Fixed-offset fallback wall-clock parts (UTC math, no sandbox Intl needed).
+function fixedParts(epochMs, fixedOffsetMin) {
+  const d = new Date(epochMs + fixedOffsetMin * 60000);
+  return {
+    source: "fixed",
+    year: d.getUTCFullYear(),
+    month: d.getUTCMonth() + 1,
+    day: d.getUTCDate(),
+    hour: d.getUTCHours(),
+    minute: d.getUTCMinutes(),
+    second: d.getUTCSeconds(),
+    weekday: d.getUTCDay(),
+    offsetMinutes: fixedOffsetMin,
+    abbreviation: "",
+    zone: "",
+  };
+}
+
+// Resolve wall-clock parts for one city. zonedTimeFn is ctx.zonedTime when the
+// host provides it; null/throw/unknown-zone all degrade to the fixed offset.
+export function resolveZoneParts(epochMs, ianaZone, fixedOffsetMin, zonedTimeFn) {
+  if (typeof zonedTimeFn === "function") {
+    let p = null;
+    try {
+      p = zonedTimeFn(epochMs, ianaZone);
+    } catch (_) {
+      p = null;
+    }
+    if (p && typeof p === "object" && isFinite(p.hour) && isFinite(p.minute)) {
+      let offMin = p.offsetMinutes;
+      if (typeof offMin !== "number" && typeof p.offsetSeconds === "number") {
+        offMin = Math.round(p.offsetSeconds / 60);
+      }
+      if (typeof offMin !== "number" || !isFinite(offMin)) offMin = fixedOffsetMin;
+      return {
+        source: "iana",
+        year: p.year,
+        month: p.month,
+        day: p.day,
+        hour: p.hour,
+        minute: p.minute,
+        second: typeof p.second === "number" ? p.second : 0,
+        weekday: typeof p.weekday === "number" ? p.weekday : 0,
+        offsetMinutes: offMin,
+        abbreviation: p.abbreviation || "",
+        zone: p.zone || ianaZone,
+      };
+    }
+  }
+  const fb = fixedParts(epochMs, fixedOffsetMin);
+  fb.zone = ianaZone;
+  return fb;
+}
+
+// Format a signed minute offset as UTC-5 / UTC+5:30 / UTC+0.
+export function formatOffsetMinutes(offsetMin) {
+  const min = Number(offsetMin) || 0;
+  const sign = min < 0 ? "-" : "+";
+  const abs = Math.abs(min);
+  const h = Math.floor(abs / 60);
+  const m = abs % 60;
+  return "UTC" + sign + h + (m ? ":" + pad(m) : "");
+}
+
+export function meta(a) {
+  const t = tOf(a || {});
+  return {
+    name: t("世界时钟", "World clock"),
+    description: t("支持世界多时区、指针表盘与数字大表，离线可用", "World time zones, analog dial and digital clock, offline"),
+    version: "1.2.0",
+    platforms: ["desktop", "mobile"],
+    needs: [],
+    icon: "calendar-days",
+    menubar: true,
+    sources: {},
+    // ctx.view only carries numbers (engine.View map[string]float64), so the
+    // style dim uses numeric option values aligned with the render mode index.
+    dims: [
+      {
+        key: "style",
+        label: t("表盘样式", "Clock style"),
+        options: [
+          { value: 0, label: t("世界时钟", "World") },
+          { value: 1, label: t("模拟指针", "Analog") },
+          { value: 2, label: t("数字大表", "Digital") },
+        ],
+      },
+    ],
+  };
+}
+
 export function render(ctx) {
-  EN = ctx.lang === "en";
+  ctx = ctx || {};
+  const t = tOf(ctx);
   const modes = ["world", "analog", "digital"];
-  const idx = (ctx.view && ctx.view.style) || 0;
-  const style = modes[idx] || "world";
+  const rawStyle = Number(ctx.view && ctx.view.style);
+  const idx = rawStyle === 1 || rawStyle === 2 ? rawStyle : 0;
+  const style = modes[idx];
   const hhmm = localHHMM(ctx.now, ctx.tzOffset);
 
-  const zones = [
-    { label: t("北京 / 上海", "Shanghai"), offset: 8 },
-    { label: t("东京", "Tokyo"), offset: 9 },
-    { label: t("伦敦", "London"), offset: 0 },
-    { label: t("纽约", "New York"), offset: -5 },
-    { label: t("旧金山", "San Francisco"), offset: -8 },
+  // fixed offset hours are the legacy fallback (also used when the host has
+  // no IANA bridge); iana is the real zone name for DST-aware resolution.
+  const cityDefs = [
+    { label: t("北京 / 上海", "Shanghai"), fixedOffsetMin: 480, iana: "Asia/Shanghai" },
+    { label: t("东京", "Tokyo"), fixedOffsetMin: 540, iana: "Asia/Tokyo" },
+    { label: t("伦敦", "London"), fixedOffsetMin: 0, iana: "Europe/London" },
+    { label: t("纽约", "New York"), fixedOffsetMin: -300, iana: "America/New_York" },
+    { label: t("旧金山", "San Francisco"), fixedOffsetMin: -480, iana: "America/Los_Angeles" },
   ];
+
+  const hasZoned = typeof ctx.zonedTime === "function";
+  const nowMs = typeof ctx.now === "number" ? ctx.now : Date.now();
+  const zones = cityDefs.map((c) => {
+    const parts = resolveZoneParts(nowMs, c.iana, c.fixedOffsetMin, hasZoned ? ctx.zonedTime : null);
+    // ClockZone spec only persists label+offset (hours, fractional supported);
+    // pass the DST-correct current offset so the host-drawn world dial is right.
+    return {
+      label: c.label,
+      offset: parts.offsetMinutes / 60,
+      tz: c.iana,
+      offsetLabel: formatOffsetMinutes(parts.offsetMinutes),
+      source: parts.source,
+    };
+  });
 
   return {
     title: t("世界时钟", "World clock"),

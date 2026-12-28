@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.0.1"
+     version="1.1.0"
      id="magpie-quotas"
      title="Magpie 额度"
      category="developer"
@@ -81,6 +81,93 @@
         Accept: "application/json",
         Authorization: "Bearer " + key
       };
+    }
+
+    // --- Plain-HTTP Bearer protection -------------------------------------
+    // The host <network> policy intentionally keeps http://* for self-hosted
+    // LAN gateways, but a Bearer token must never leave the machine over
+    // plain HTTP to a non-loopback host. Every fetch path goes through
+    // secureFetch() (and refresh/history preflight) so the request is blocked
+    // before it is issued. Loopback hostnames: localhost / 127.0.0.1 / ::1.
+    const LOOPBACK_HOSTS = { localhost: true, "127.0.0.1": true, "::1": true };
+
+    function normalizeHostname(hostname) {
+      return String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+    }
+
+    function isLoopbackHost(hostname) {
+      const h = normalizeHostname(hostname);
+      if (!h) return false;
+      if (LOOPBACK_HOSTS[h]) return true;
+      // foo.localhost resolves to loopback on most platforms.
+      return h.length > 10 && h.slice(-10) === ".localhost";
+    }
+
+    function urlHost(url) {
+      try {
+        return new URL(url).hostname;
+      } catch (_) {
+        return "";
+      }
+    }
+
+    function hasBearerHeader(headers) {
+      if (!headers) return false;
+      return Object.keys(headers).some(function (k) {
+        return k.toLowerCase() === "authorization" && /^Bearer\s+\S+/i.test(String(headers[k] || ""));
+      });
+    }
+
+    // Returns "" when the request may be sent, otherwise a stable reason code.
+    function insecureBearerReason(url, headers) {
+      if (!hasBearerHeader(headers)) return "";
+      let u;
+      try {
+        u = new URL(url);
+      } catch (_) {
+        return ""; // invalid URL is reported by fetch itself
+      }
+      if (u.protocol === "http:" && !isLoopbackHost(u.hostname)) {
+        return "insecure-bearer";
+      }
+      return "";
+    }
+
+    function insecureBearerMessage(base, en) {
+      const host = urlHost(base) || base || "";
+      return en
+        ? "Blocked: the Gateway Key (Bearer token) cannot be sent over plain HTTP to a non-loopback host (" +
+          host + "). Use an HTTPS gateway or a local address such as http://127.0.0.1:3425."
+        : "已拦截：为保护网关密钥，禁止通过非本机明文 HTTP 地址发送 Bearer 令牌（" +
+          host + "）。请改用 HTTPS 网关，或使用本机回环地址（如 http://127.0.0.1:3425）。";
+    }
+
+    // Render-time config warning so the banner is visible even before the
+    // first scheduled refresh settles.
+    function gatewaySecurityNotice(env) {
+      const key = String((env && env.inputs && env.inputs.apiKey) || "").trim();
+      if (!key) return "";
+      const en = env.lang === "en";
+      const base = normalizeBaseUrl(env.inputs && env.inputs.baseUrl);
+      if (insecureBearerReason(base + "/v1/magpie/quotas", { Authorization: "Bearer " + key })) {
+        return insecureBearerMessage(base, en);
+      }
+      return "";
+    }
+
+    function assertSecureRequest(url, headers, en) {
+      if (insecureBearerReason(url, headers)) {
+        const err = new Error(insecureBearerMessage(url, en));
+        err.code = "INSECURE_BEARER";
+        throw err;
+      }
+    }
+
+    // Single choke point for every network call in this component.
+    function secureFetch(url, opts, en) {
+      opts = opts || {};
+      assertSecureRequest(url, opts.headers, en);
+      return fetch(url, opts);
     }
 
     function clampPct(n) {
@@ -339,7 +426,7 @@
     }
 
     async function fetchJSON(url, opts, en) {
-      const resp = await fetch(url, opts);
+      const resp = await secureFetch(url, opts, en);
       const txt = await resp.text();
       if (!resp.ok) {
         $metrix.log("[HTTP " + resp.status + "] " + url + (txt ? " -> " + txt.slice(0, 160) : ""));
@@ -349,9 +436,9 @@
       return JSON.parse(txt);
     }
 
-    async function fetchAuxSafe(url, opts) {
+    async function fetchAuxSafe(url, opts, en) {
       try {
-        const resp = await fetch(url, opts);
+        const resp = await secureFetch(url, opts, en);
         if (!resp.ok) {
           $metrix.log("[aux HTTP " + resp.status + "] " + url);
           return null;
@@ -380,11 +467,12 @@
       $metrix.invalidate();
 
       try {
+        assertSecureRequest(reqUrl, headers, en);
         const [quotasRes, helloRes, concRes, usageRes] = await Promise.all([
           fetchJSON(reqUrl, { method: "GET", headers: headers }, en),
-          fetchAuxSafe(base + "/api/hello", { method: "GET", headers: headers }),
-          fetchAuxSafe(base + "/v1/magpie/concurrency", { method: "GET", headers: headers }),
-          fetchAuxSafe(base + "/v1/magpie/usage", { method: "GET", headers: headers })
+          fetchAuxSafe(base + "/api/hello", { method: "GET", headers: headers }, en),
+          fetchAuxSafe(base + "/v1/magpie/concurrency", { method: "GET", headers: headers }, en),
+          fetchAuxSafe(base + "/v1/magpie/usage", { method: "GET", headers: headers }, en)
         ]);
 
         const list = Array.isArray(quotasRes && quotasRes.data) ? quotasRes.data : [];
@@ -409,7 +497,9 @@
       } catch (e) {
         const errMsg = formatFetchError(e);
         $metrix.log("[error] " + reqUrl + " -> " + errMsg);
-        if (errMsg.indexOf("offline mode") >= 0) {
+        if (e && e.code === "INSECURE_BEARER") {
+          lastError = errMsg;
+        } else if (errMsg.indexOf("offline mode") >= 0) {
           lastError = en
             ? "Offline mode is enabled (" + errMsg + ")"
             : "当前处于离线模式（" + errMsg + "）";
@@ -445,7 +535,9 @@
       try {
         let qs = "?days=7&provider=" + encodeURIComponent(provider);
         if (user) qs += "&user=" + encodeURIComponent(user);
-        const res = await fetchJSON(base + "/v1/magpie/quotas/history" + qs, { method: "GET", headers: headers }, env.lang === "en");
+        const historyUrl = base + "/v1/magpie/quotas/history" + qs;
+        assertSecureRequest(historyUrl, headers, env.lang === "en");
+        const res = await fetchJSON(historyUrl, { method: "GET", headers: headers }, env.lang === "en");
         const arr = Array.isArray(res && res.data) ? res.data : [];
         const matched = arr.find(function (it) {
           return it.provider === provider && (!user || !it.user || String(it.user).toLowerCase() === String(user).toLowerCase());
@@ -622,6 +714,7 @@
       const en = env.lang === "en";
       const base = normalizeBaseUrl(env.inputs && env.inputs.baseUrl);
       const includeAside = !!(env.inputs && env.inputs.showAside);
+      const securityNotice = gatewaySecurityNotice(env);
       const rawQuotas = state && Array.isArray(state.quotas) ? state.quotas : [];
       const version = state && state.hello && state.hello.version ? state.hello.version : "";
       const conc = state && state.concurrency ? state.concurrency : null;
@@ -634,9 +727,10 @@
         onClick: function () { $metrix.openURL(base); }
       });
       const fullBtn = $ui.iconButton({
+        key: "panel-full-view",
         icon: "maximize-2",
         tooltip: en ? "Open Full View" : "打开完整看板",
-        onClick: function () { $metrix.openDetail(); }
+        onClick: function () { nav.push("full"); }
       });
 
       const headerBar = $ui.topBar({
@@ -665,7 +759,7 @@
           $ui.empty({
             icon: "gauge",
             title: en ? "Magpie Not Connected" : "未连接到 Magpie",
-            subtitle: lastError || (en ? "Start Magpie locally at " + base : "请先启动本地 Magpie（默认端口 3425）"),
+            subtitle: lastError || securityNotice || (en ? "Start Magpie locally at " + base : "请先启动本地 Magpie（默认端口 3425）"),
             actionLabel: en ? "Retry" : "重新连接",
             onAction: function () { refreshNow(true); }
           })
@@ -780,7 +874,7 @@
 
       return h("Column", { fillWidth: true, grow: 1, minHeight: 0, gap: 10 },
         headerBar,
-        lastError ? $ui.staleError(lastError) : null,
+        (securityNotice || lastError) ? $ui.staleError(securityNotice || lastError) : null,
         heroNode,
         $ui.divider(),
         filterBar,
@@ -995,25 +1089,28 @@
       };
     }
 
-    function renderFullDetail(env, nowMs) {
+    function renderFullDetail(env, nowMs, embedded) {
       const en = env.lang === "en";
+      const securityNotice = gatewaySecurityNotice(env);
       const quotas = state && Array.isArray(state.quotas) ? state.quotas : [];
       const conc = state && state.concurrency ? state.concurrency : null;
       const usage = state && state.usage ? state.usage : null;
       const version = state && state.hello && state.hello.version ? state.hello.version : "";
+      const fullTopBar = embedded ? null : $ui.topBar({
+        icon: "gauge",
+        title: en ? "Magpie Quota Monitor" : "Magpie 供应商额度监控",
+        subtitle: version ? "v" + version : "",
+        loading: loading,
+        onRefresh: function () { refreshNow(true); }
+      });
 
       if (!state) {
-        return h("Column", { fillWidth: true, padding: 24, gap: 16 },
-          $ui.topBar({
-            icon: "gauge",
-            title: "Magpie Quota Monitor",
-            loading: loading,
-            onRefresh: function () { refreshNow(true); }
-          }),
+        return h("Column", { fillWidth: true, padding: embedded ? [4, 0, 0, 0] : 24, gap: 16 },
+          fullTopBar,
           $ui.empty({
             icon: "gauge",
             title: en ? "Magpie Not Connected" : "未连接到 Magpie",
-            subtitle: lastError || (en ? "Start Magpie locally at 127.0.0.1:3425" : "请先启动本地 Magpie"),
+            subtitle: lastError || securityNotice || (en ? "Start Magpie locally at 127.0.0.1:3425" : "请先启动本地 Magpie"),
             actionLabel: en ? "Retry" : "重试",
             onAction: function () { refreshNow(true); }
           })
@@ -1045,16 +1142,10 @@
       });
 
       return h("Scroll", { fillWidth: true, grow: 1 },
-        h("Column", { fillWidth: true, padding: 24, gap: 14 },
-          $ui.topBar({
-            icon: "gauge",
-            title: en ? "Magpie Provider Quotas" : "Magpie 供应商额度监控",
-            subtitle: version ? "v" + version : "",
-            loading: loading,
-            onRefresh: function () { refreshNow(true); }
-          }),
-          lastError ? $ui.staleError(lastError) : null,
-          $ui.statGrid(statItems, 4),
+        h("Column", { fillWidth: true, padding: embedded ? [4, 0, 0, 0] : 24, gap: 14 },
+          fullTopBar,
+          (securityNotice || lastError) ? $ui.staleError(securityNotice || lastError) : null,
+          $ui.statGrid(statItems, embedded ? 2 : 4),
           $ui.divider(),
           activeReqs.length > 0 ? $ui.section(en ? "In-Flight Requests" : "进行中的请求",
             ...activeReqs.map(function (r, idx) {
@@ -1125,7 +1216,7 @@
       });
       menu.push({
         label: en ? "Open Full View" : "打开完整面板",
-        onClick: function () { $metrix.openDetail(); }
+        onClick: function () { nav.push("full"); }
       });
       menu.push({
         label: en ? "Open Magpie Web" : "打开 Magpie Web",
@@ -1154,7 +1245,26 @@
           tray: buildTray(env || {}, nowMs),
           panel: $ui.navStack(nav, {
             overview: function () { return renderOverview(env || {}, nowMs); },
-            detail: function (params) { return renderDetailPage(params || {}, env || {}, nowMs); }
+            detail: function (params) { return renderDetailPage(params || {}, env || {}, nowMs); },
+            full: function () {
+              const e = env || {};
+              const en = e.lang === "en";
+              const ver = state && state.hello && state.hello.version ? state.hello.version : "";
+              return {
+                title: en ? "Full Dashboard" : "完整看板",
+                subtitle: ver ? ("v" + ver) : "",
+                backLabel: en ? "Back" : "返回",
+                actions: [
+                  $ui.iconButton({
+                    icon: "refresh-cw",
+                    spin: loading,
+                    tooltip: en ? "Refresh live quotas" : "实时刷新额度",
+                    onClick: function () { refreshNow(true); }
+                  })
+                ],
+                body: [renderFullDetail(e, nowMs, true)]
+              };
+            }
           }, {
             preferredWidth: 344,
             preferredHeight: 500,

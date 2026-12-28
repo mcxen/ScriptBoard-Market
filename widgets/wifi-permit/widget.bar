@@ -1,9 +1,10 @@
-<bar protocol-version="0" version="1.0.0" id="wifi-permit" title="Wi-Fi 通行证"
+<bar protocol-version="0" version="1.0.1" id="wifi-permit" title="Wi-Fi 通行证"
      category="system" icon="wifi"
-     description="入境通行证风格的本机 Wi-Fi 信息卡：锯齿邮票边、防伪等高线底纹、中英双语网络档案与可扫码纯文本二维码。"
+     description="入境通行证风格的本机 Wi-Fi 信息卡：仅展示 net-wifi 真实探测数据，桥不可用或命令失败时显示可读错误与重试，绝不回退假 IP/MAC/信号；中英双语，访客密码仅存内存、不落盘。"
      refresh="60s" material="glass">
   <permissions>
     <command id="net-wifi" />
+    <storage />
   </permissions>
   <inputs>
     <input name="ssidOverride" type="string" label="自定义 SSID（可选）" default="" help="若 macOS 未授权定位导致 SSID 显示受限，可在此手动填写网络名称。" />
@@ -12,19 +13,129 @@
     const CMD_ID = "net-wifi";
     const nav = $ui.createNav("card");
 
-    let latestRec = null;
+    // ---- Runtime state (all in-memory; only non-sensitive preferences are persisted) ----
+    let latestRec = null;        // last successful net-wifi Record (ok === true)
+    let phase = "loading";       // loading | ready | error
+    let errorCode = "";          // bridge | denied | failed
+    let lastError = "";          // raw error message from the bridge / command
     let pending = false;
     let copied = false;
     let qrMode = $metrix.storage.get("qrMode") || "text"; // "text" | "wifi"
     let customSsid = $metrix.storage.get("customSsid") || "";
-    let guestPass = $metrix.storage.get("guestPass") || "";
     let draftSsid = customSsid;
-    let draftPass = guestPass;
+    // Wi-Fi join password is session-only. It is NEVER written to storage or logs.
+    let draftPass = "";
+    let showPass = false;
+
+    // Backward-compatible cleanup: 1.0.0 persisted the guest password under "guestPass".
+    try {
+      if ($metrix.storage && typeof $metrix.storage.delete === "function") {
+        $metrix.storage.delete("guestPass");
+      }
+    } catch (e) {}
+
+    const I18N = {
+      zh: {
+        appTitle: "Wi-Fi 通行证",
+        loading: "正在探测本机 Wi-Fi…",
+        errTitle: "暂时无法获取 Wi-Fi 信息",
+        errBridge: "命令桥不可用：net-wifi 桥接未就绪，或当前沙箱/宿主未允许执行该命令。",
+        errDenied: "未获得授权：net-wifi 命令执行被拒绝，请在组件权限中允许后重试。",
+        errFailed: "net-wifi 命令执行失败，以下为真实错误原因：",
+        errUnknown: "获取 Wi-Fi 信息时发生未知错误。",
+        retry: "重试",
+        retryTooltip: "重新探测本机 Wi-Fi",
+        offline: "当前未连接 Wi-Fi（命令执行成功，但没有可用的连接数据）",
+        staleBanner: "最近一次探测失败，以下为上次成功数据：",
+        ssidLabel: "網路名稱", ssidEn: "Network SSID:",
+        ipLabel: "局域網址", ipEn: "Local IP:",
+        bandLabel: "頻段信道", bandEn: "Band · Ch:",
+        sigLabel: "信號加密", sigEn: "Signal · Sec:",
+        leaseLabel: "租約效期", leaseEn: "Valid Until:",
+        gwPrefix: "GW",
+        scanText: "SCAN PLAIN TEXT", scanJoin: "SCAN TO JOIN",
+        deviceMac: "DEVICE-MAC",
+        qrText: "TEXT QR", qrWifi: "WIFI QR",
+        qrToggleTooltip: "切换二维码内容：纯文本信息 / 标准 Wi-Fi 连网码",
+        copyTooltip: "复制纯文本 Wi-Fi 信息",
+        settingsTooltip: "查看纯文本与自定义设置",
+        menuRefresh: "刷新当前 Wi-Fi 信息",
+        menuCopy: "复制纯文本档案",
+        menuQrText: "切换为标准连网二维码",
+        menuQrWifi: "切换为纯文本二维码",
+        trayUnavailable: "Wi-Fi 信息不可用",
+        trayLoading: "Wi-Fi 探测中…",
+        detailTitle: "二维码纯文本与设置",
+        detailSubText: "纯文本模式",
+        detailSubWifi: "连网模式",
+        backLabel: "返回",
+        copyQr: "复制当前二维码文本",
+        qrPreview: "扫码将获得的纯文本内容",
+        ssidSetting: "自定义 SSID（留空则自动读取本机）",
+        passSetting: "访客连网密码（仅本次会话内存使用，用于 WIFI QR 模式，不会保存）",
+        passPlaceholder: "可选，不读取系统钥匙串，也不写入本地存储",
+        showPass: "显示", hidePass: "隐藏",
+        save: "保存设置",
+        toggleCode: "切换码制"
+      },
+      en: {
+        appTitle: "Wi-Fi Permit",
+        loading: "Detecting local Wi-Fi…",
+        errTitle: "Wi-Fi information unavailable",
+        errBridge: "Command bridge unavailable: the net-wifi bridge is not ready, or command execution is disabled in this sandbox/host.",
+        errDenied: "Permission denied: net-wifi execution was rejected. Allow the command permission and retry.",
+        errFailed: "net-wifi command failed. Real error detail:",
+        errUnknown: "An unknown error occurred while reading Wi-Fi information.",
+        retry: "Retry",
+        retryTooltip: "Re-detect local Wi-Fi",
+        offline: "Wi-Fi is not connected (command succeeded but no active connection data).",
+        staleBanner: "Latest refresh failed; showing the last successful result:",
+        ssidLabel: "网络名称", ssidEn: "Network SSID:",
+        ipLabel: "局域网地址", ipEn: "Local IP:",
+        bandLabel: "频段信道", bandEn: "Band · Ch:",
+        sigLabel: "信号加密", sigEn: "Signal · Sec:",
+        leaseLabel: "租约有效期", leaseEn: "Valid Until:",
+        gwPrefix: "GW",
+        scanText: "SCAN PLAIN TEXT", scanJoin: "SCAN TO JOIN",
+        deviceMac: "DEVICE-MAC",
+        qrText: "TEXT QR", qrWifi: "WIFI QR",
+        qrToggleTooltip: "Toggle QR payload: plain-text record / standard Wi-Fi join code",
+        copyTooltip: "Copy plain-text Wi-Fi record",
+        settingsTooltip: "View plain text and settings",
+        menuRefresh: "Refresh Wi-Fi information",
+        menuCopy: "Copy plain-text record",
+        menuQrText: "Switch to standard Wi-Fi QR",
+        menuQrWifi: "Switch to plain-text QR",
+        trayUnavailable: "Wi-Fi unavailable",
+        trayLoading: "Wi-Fi…",
+        detailTitle: "QR plain text & settings",
+        detailSubText: "Plain-text mode",
+        detailSubWifi: "Join-QR mode",
+        backLabel: "Back",
+        copyQr: "Copy current QR payload",
+        qrPreview: "Plain-text payload encoded in the QR code",
+        ssidSetting: "Custom SSID (leave empty to read from this device)",
+        passSetting: "Guest Wi-Fi password (session memory only, for WIFI QR mode; never saved)",
+        passPlaceholder: "Optional. Keychain is not read and the password is not stored.",
+        showPass: "Show", hidePass: "Hide",
+        save: "Save settings",
+        toggleCode: "Toggle code"
+      }
+    };
+
+    function t(lang) {
+      return I18N[lang] || I18N.en;
+    }
 
     function pad2(n) { return n < 10 ? "0" + n : String(n); }
 
+    function dash(v) {
+      const s = v === null || v === undefined ? "" : String(v).trim();
+      return s ? s : "—";
+    }
+
     function formatShortLease(raw) {
-      if (!raw) return "DHCP ACTIVE";
+      if (!raw) return "";
       const s = String(raw).trim();
       const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{2}:\d{2})/);
       if (m) {
@@ -35,12 +146,6 @@
       return s.slice(0, 16);
     }
 
-    function formatStampDate(ts) {
-      const d = ts ? new Date(ts) : new Date();
-      const months = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
-      return months[d.getMonth()] + ". " + d.getDate() + ". " + d.getFullYear();
-    }
-
     function formatIsoClock(ts) {
       const d = ts ? new Date(ts) : new Date();
       return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) +
@@ -48,7 +153,7 @@
     }
 
     function signalBars(rssi) {
-      if (typeof rssi !== "number" || !isFinite(rssi)) return 4;
+      if (typeof rssi !== "number" || !isFinite(rssi)) return 0;
       if (rssi >= -55) return 5;
       if (rssi >= -65) return 4;
       if (rssi >= -73) return 3;
@@ -58,7 +163,7 @@
 
     function shortSecurity(sec) {
       const s = String(sec || "").toUpperCase();
-      if (!s) return "WPA2";
+      if (!s) return "";
       if (s.indexOf("WPA3") >= 0) return "WPA3";
       if (s.indexOf("WPA2") >= 0) return "WPA2";
       if (s.indexOf("WPA") >= 0) return "WPA";
@@ -77,43 +182,48 @@
       return String(s || "").replace(/([\\;,:"])/g, "\\$1");
     }
 
+    // Only real extracted command fields are used. Missing values stay empty and
+    // are rendered as an em dash; there are NO fabricated IP/MAC/RSSI defaults.
     function getInfo(env) {
       const ext = (latestRec && latestRec.extracted) || {};
       const inputSsid = (env && env.inputs && env.inputs.ssidOverride) ? String(env.inputs.ssidOverride).trim() : "";
-      const ssid = customSsid || inputSsid || ext.ssid || "Local-WiFi-5G";
-      const ip = ext.ip || "10.0.0.127";
-      const gateway = ext.gateway || "10.0.0.1";
-      const subnet = ext.subnet || "255.255.255.0";
-      const dns = ext.dns || "223.5.5.5";
-      const mac = (ext.mac || "C6:C9:C6:41:78:9B").toUpperCase();
-      const iface = ext.iface || "en0";
-      const security = ext.security || "WPA2 Personal";
-      const phy = ext.phy || "802.11ax";
-      const channel = ext.channel || "161 (5GHz, 80MHz)";
-      const rssi = typeof ext.rssi === "number" ? ext.rssi : -44;
-      const txRate = typeof ext.txRate === "number" ? ext.txRate : 1200;
-      const host = ext.host || "ScriptBoard-Mac";
-      const leaseStart = ext.leaseStart ? formatShortLease(ext.leaseStart) : formatStampDate(latestRec && latestRec.t);
-      const leaseEnd = ext.leaseEnd ? formatShortLease(ext.leaseEnd) : "DHCP ACTIVE";
-      const connected = (ext.status || "CONNECTED") !== "OFFLINE";
-      const live = !!(latestRec && latestRec.ok);
+      const ssid = customSsid || inputSsid || ext.ssid || "";
+      const rssi = typeof ext.rssi === "number" && isFinite(ext.rssi) ? ext.rssi : null;
+      const txRate = typeof ext.txRate === "number" && isFinite(ext.txRate) ? ext.txRate : null;
+      const status = String(ext.status || "").toUpperCase();
+      const connected = status ? status === "CONNECTED" : !!ext.ip;
       return {
-        ssid, ip, gateway, subnet, dns, mac, iface, security, phy, channel,
-        rssi, txRate, host, leaseStart, leaseEnd, connected, live,
+        ssid,
+        ip: ext.ip || "",
+        gateway: ext.gateway || "",
+        subnet: ext.subnet || "",
+        dns: ext.dns || "",
+        mac: (ext.mac || "").toUpperCase(),
+        iface: ext.iface || "",
+        security: ext.security || "",
+        phy: ext.phy || "",
+        channel: ext.channel || "",
+        rssi,
+        txRate,
+        host: ext.host || "",
+        leaseStart: ext.leaseStart ? formatShortLease(ext.leaseStart) : "",
+        leaseEnd: ext.leaseEnd ? formatShortLease(ext.leaseEnd) : "",
+        connected,
         capturedAt: formatIsoClock(latestRec && latestRec.t)
       };
     }
 
     function buildPlainText(info) {
+      const g = (v) => (v ? v : "N/A");
       return [
         "[WLAN ENTRY PERMIT]",
-        "SSID: " + info.ssid,
-        "IP: " + info.ip,
-        "GW: " + info.gateway + " (" + info.iface + ")",
-        "CH: " + info.channel,
-        "SIG: " + info.rssi + " dBm / " + info.txRate + " Mbps",
-        "SEC: " + shortSecurity(info.security) + " / " + info.phy,
-        "MAC: " + info.mac,
+        "SSID: " + g(info.ssid),
+        "IP: " + g(info.ip),
+        "GW: " + g(info.gateway) + " (" + g(info.iface) + ")",
+        "CH: " + g(info.channel),
+        "SIG: " + (info.rssi === null ? "N/A" : info.rssi + " dBm") + " / " + (info.txRate === null ? "N/A" : info.txRate + " Mbps"),
+        "SEC: " + g(shortSecurity(info.security)) + " / " + g(info.phy),
+        "MAC: " + g(info.mac),
         "AT: " + info.capturedAt
       ].join("\n");
     }
@@ -121,9 +231,20 @@
     function buildQRPayload(info) {
       if (qrMode === "wifi") {
         const auth = wifiQRAuth(info.security);
-        return "WIFI:T:" + auth + ";S:" + escapeWiFiField(info.ssid) + ";P:" + escapeWiFiField(guestPass) + ";;";
+        return "WIFI:T:" + auth + ";S:" + escapeWiFiField(info.ssid) + ";P:" + escapeWiFiField(draftPass) + ";;";
       }
       return buildPlainText(info);
+    }
+
+    function classifyError(e) {
+      const msg = String((e && e.message) || e || "");
+      if (/bridge unavailable|command bridge|commands disabled|not found|no such file|executable file not found/i.test(msg)) {
+        return { code: "bridge", detail: msg };
+      }
+      if (/not permitted|permission denied|unauthorized|not authorized|未授权|权限不足|没有权限/i.test(msg)) {
+        return { code: "denied", detail: msg };
+      }
+      return { code: "failed", detail: msg };
     }
 
     async function refreshWiFi() {
@@ -131,12 +252,26 @@
       pending = true;
       $metrix.invalidate();
       try {
-        if ($metrix.command && typeof $metrix.command.run === "function") {
-          const rec = await $metrix.command.run(CMD_ID);
-          if (rec) latestRec = rec;
+        if (!$metrix.command || typeof $metrix.command.run !== "function") {
+          throw new Error("command bridge unavailable");
         }
+        const rec = await $metrix.command.run(CMD_ID);
+        if (!rec) {
+          throw new Error("net-wifi returned an empty result");
+        }
+        if (rec.ok === false) {
+          throw new Error(rec.error || "net-wifi command failed");
+        }
+        latestRec = rec;
+        errorCode = "";
+        lastError = "";
+        phase = "ready";
       } catch (e) {
-        // Fallback preview values remain visible if net-wifi command is unavailable.
+        const c = classifyError(e);
+        errorCode = c.code;
+        lastError = c.detail;
+        // Keep the last REAL successful record on screen if one exists; otherwise show the error empty state.
+        phase = latestRec ? "ready" : "error";
       } finally {
         pending = false;
         $metrix.invalidate();
@@ -194,34 +329,73 @@
       );
     }
 
+    function errorState(tr) {
+      const headline = errorCode === "bridge" ? tr.errBridge
+        : errorCode === "denied" ? tr.errDenied
+        : errorCode === "failed" ? tr.errFailed : tr.errUnknown;
+      return h("Column", { fillWidth: true, gap: 9, padding: [20, 16, 18, 16], alignItems: "center" },
+        h("Box", {
+          width: 46, height: 46, radius: 23,
+          background: "surfaceSubtle",
+          alignItems: "center", justify: "center"
+        }, h("Icon", { name: "wifi", fontSize: 22, textColor: "textMuted" })),
+        h("Text", { fontSize: 14, fontWeight: 700, textColor: "text", align: "center" }, tr.errTitle),
+        h("Text", { fontSize: 11, textColor: "textMuted", align: "center", lineHeight: 1.5 }, headline),
+        lastError ? h("Box", {
+          fillWidth: true,
+          background: "surfaceSubtle",
+          borderWidth: 1,
+          borderColor: "border",
+          radius: 8,
+          padding: [7, 9]
+        }, h("Text", { fontSize: 9.5, fontFamily: "mono", textColor: "textMuted" }, String(lastError).slice(0, 300))) : null,
+        h("Button", {
+          key: "retryBtn",
+          variant: "soft",
+          onClick: () => refreshWiFi()
+        }, tr.retry)
+      );
+    }
+
     export default {
       async mount() {
         try {
           if ($metrix.command && typeof $metrix.command.latest === "function") {
             const prev = $metrix.command.latest(CMD_ID);
-            if (prev) latestRec = prev;
+            if (prev && prev.ok) latestRec = prev;
           }
         } catch (e) {}
+        await refreshWiFi();
+      },
+      // The MCP sandbox (and host scheduled refresh) drives scheduled(env).
+      async scheduled() {
         await refreshWiFi();
       },
       async refresh() {
         await refreshWiFi();
       },
       render(env) {
+        const lang = (env && env.lang) || "zh";
+        const tr = t(lang);
         const info = getInfo(env);
         const bars = signalBars(info.rssi);
         const plainText = buildPlainText(info);
         const qrPayload = buildQRPayload(info);
+        const signalText = info.rssi === null
+          ? (shortSecurity(info.security) ? shortSecurity(info.security) : "—")
+          : info.rssi + " dBm" + (shortSecurity(info.security) ? " · " + shortSecurity(info.security) : "");
 
         return {
           tray: {
-            title: info.ssid.slice(0, 12),
+            title: info.ssid ? info.ssid.slice(0, 12) : (phase === "loading" ? tr.trayLoading : tr.trayUnavailable),
             icon: "lucide:wifi",
-            tooltip: info.ssid + " · " + info.ip + " (" + info.rssi + " dBm)",
+            tooltip: info.ssid
+              ? info.ssid + " · " + (info.ip || "N/A") + (info.rssi === null ? "" : " (" + info.rssi + " dBm)")
+              : tr.trayUnavailable,
             menu: [
-              { label: "刷新当前 Wi-Fi 信息", onClick: () => refreshWiFi() },
-              { label: "复制纯文本档案", onClick: () => { $metrix.copy(plainText); copied = true; $metrix.invalidate(); } },
-              { label: qrMode === "text" ? "切换为标准连网二维码" : "切换为纯文本二维码", onClick: toggleQrMode }
+              { label: tr.menuRefresh, onClick: () => refreshWiFi() },
+              { label: tr.menuCopy, onClick: () => { $metrix.copy(plainText); copied = true; $metrix.invalidate(); } },
+              { label: qrMode === "text" ? tr.menuQrText : tr.menuQrWifi, onClick: toggleQrMode }
             ]
           },
           panel: $ui.navStack(nav, {
@@ -229,156 +403,200 @@
               // Quiet 26px top utility bar
               h("Row", { fillWidth: true, alignItems: "center", gap: 4, height: 24 },
                 h("Icon", { name: "wifi", fontSize: 13, textColor: "textMuted" }),
-                h("Text", { fontSize: 12.5, fontWeight: 600, textColor: "text", singleLine: true }, "Wi-Fi 通行证"),
+                h("Text", { fontSize: 12.5, fontWeight: 600, textColor: "text", singleLine: true }, tr.appTitle),
                 h("Spacer"),
                 h("Row", {
+                  key: "qrToggle",
                   alignItems: "center",
                   height: 22,
                   padding: [0, 6],
                   radius: 5,
                   hover: { background: "surfaceHover" },
                   pressed: { background: "surfacePressed" },
-                  tooltip: "切换二维码内容：纯文本信息 / 标准 Wi-Fi 连网码",
+                  tooltip: tr.qrToggleTooltip,
                   onClick: toggleQrMode
-                }, h("Text", { fontSize: 10.5, fontFamily: "mono", fontWeight: 600, textColor: "textMuted", singleLine: true }, qrMode === "text" ? "TEXT QR" : "WIFI QR")),
-                $ui.iconButton({
-                  icon: copied ? "check" : "copy",
-                  color: copied ? "success" : "textMuted",
-                  tooltip: "复制纯文本 Wi-Fi 信息",
+                }, h("Text", { fontSize: 10.5, fontFamily: "mono", fontWeight: 600, textColor: "textMuted", singleLine: true }, qrMode === "text" ? tr.qrText : tr.qrWifi)),
+                h("Row", {
+                  key: "copyBtn",
+                  alignItems: "center",
+                  justify: "center",
+                  width: 22,
+                  height: 22,
+                  radius: 5,
+                  hover: { background: "surfaceHover" },
+                  pressed: { background: "surfacePressed" },
+                  tooltip: tr.copyTooltip,
                   onClick: () => { $metrix.copy(plainText); copied = true; $metrix.invalidate(); }
-                }),
-                $ui.iconButton({
-                  icon: "refresh-cw",
-                  color: "textMuted",
-                  tooltip: "重新探测本机 Wi-Fi",
+                }, h("Icon", { name: copied ? "check" : "copy", fontSize: 13, textColor: copied ? "success" : "textMuted" })),
+                h("Row", {
+                  key: "refreshBtn",
+                  alignItems: "center",
+                  justify: "center",
+                  width: 22,
+                  height: 22,
+                  radius: 5,
+                  hover: { background: "surfaceHover" },
+                  pressed: { background: "surfacePressed" },
+                  tooltip: tr.retryTooltip,
                   onClick: () => refreshWiFi()
-                }),
-                $ui.iconButton({
-                  icon: "settings",
-                  color: "textMuted",
-                  tooltip: "查看纯文本与自定义设置",
+                }, h("Icon", { name: "refresh-cw", fontSize: 13, textColor: "textMuted" })),
+                h("Row", {
+                  key: "openSettings",
+                  alignItems: "center",
+                  justify: "center",
+                  width: 22,
+                  height: 22,
+                  radius: 5,
+                  hover: { background: "surfaceHover" },
+                  pressed: { background: "surfacePressed" },
+                  tooltip: tr.settingsTooltip,
                   onClick: () => {
                     draftSsid = customSsid;
-                    draftPass = guestPass;
+                    draftPass = "";
+                    showPass = false;
                     nav.push("detail");
                   }
-                })
+                }, h("Icon", { name: "settings", fontSize: 13, textColor: "textMuted" }))
               ),
 
-              // Authentic Passport Entry Permission / Postage Stamp Card
-              $ui.stampCard({ perforated: true, pattern: "guilloche", padding: 9, gap: 6 },
-                // Upper crisp ink-framed permission block
-                h("Column", {
-                  fillWidth: true,
-                  borderWidth: 1.3,
-                  borderColor: "text",
-                  padding: [9, 10, 0, 10],
-                  gap: 6
-                },
-                  // Authority header
-                  h("Column", { fillWidth: true, alignItems: "center", gap: 1 },
-                    h("Text", { fontSize: 10.5, fontWeight: 700, fontFamily: "mono", letterSpacing: 0.4, textColor: "text", align: "center", singleLine: true },
-                      "LOCAL AREA NETWORK AUTHORITY"),
-                    h("Text", { fontSize: 10, fontWeight: 600, fontFamily: "mono", letterSpacing: 0.4, textColor: "textMuted", align: "center", singleLine: true },
-                      "IEEE 802.11 WIRELESS TERRITORY")
-                  ),
+              phase === "error" && !latestRec
+                ? $ui.stampCard({ perforated: true, pattern: "guilloche", padding: 9, gap: 6 }, errorState(tr))
+                : h("Column", { fillWidth: true, gap: 8 },
+                    lastError ? h("Box", {
+                      fillWidth: true,
+                      borderWidth: 1,
+                      borderColor: "border",
+                      radius: 8,
+                      padding: [7, 9]
+                    }, h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
+                      h("Icon", { name: "wifi", fontSize: 13, textColor: "textMuted" }),
+                      h("Text", { fontSize: 10, textColor: "textMuted", grow: 1 }, tr.staleBanner),
+                      h("Button", { key: "retryBtn", variant: "ghost", onClick: () => refreshWiFi() }, tr.retry)
+                    )) : null,
+                    !info.connected && latestRec ? h("Box", {
+                      fillWidth: true,
+                      borderWidth: 1,
+                      borderColor: "border",
+                      radius: 8,
+                      padding: [7, 9]
+                    }, h("Text", { fontSize: 10, textColor: "textMuted" }, tr.offline)) : null,
 
-                  // Monochrome striped signal flag emblem
-                  signalFlagEmblem(bars),
+                    // Authentic Passport Entry Permission / Postage Stamp Card
+                    $ui.stampCard({ perforated: true, pattern: "guilloche", padding: 9, gap: 6 },
+                      // Upper crisp ink-framed permission block
+                      h("Column", {
+                        fillWidth: true,
+                        borderWidth: 1.3,
+                        borderColor: "text",
+                        padding: [9, 10, 0, 10],
+                        gap: 6
+                      },
+                        // Authority header
+                        h("Column", { fillWidth: true, alignItems: "center", gap: 1 },
+                          h("Text", { fontSize: 10.5, fontWeight: 700, fontFamily: "mono", letterSpacing: 0.4, textColor: "text", align: "center", singleLine: true },
+                            "LOCAL AREA NETWORK AUTHORITY"),
+                          h("Text", { fontSize: 10, fontWeight: 600, fontFamily: "mono", letterSpacing: 0.4, textColor: "textMuted", align: "center", singleLine: true },
+                            "IEEE 802.11 WIRELESS TERRITORY")
+                        ),
 
-                  // Main Permit Title
-                  h("Row", { fillWidth: true, alignItems: "center" },
-                    h("Spacer"),
-                    h("Text", {
-                      fontSize: 15.5,
-                      fontWeight: 700,
-                      fontFamily: "mono",
-                      letterSpacing: 1.0,
-                      textColor: "text",
-                      singleLine: true
-                    }, "ENTRY PERMISSION"),
-                    h("Spacer")
-                  ),
+                        // Monochrome striped signal flag emblem
+                        signalFlagEmblem(bars),
 
-                  // Bilingual stacked metadata rows
-                  h("Column", { fillWidth: true, gap: 5, padding: [2, 0, 4, 0] },
-                    permitRow("網路名稱", "Network SSID:", info.ssid, true),
-                    permitRow("局域網址", "Local IP:", info.ip, true),
-                    permitRow("頻段信道", "Band · Ch:", info.channel, false),
-                    permitRow("信號加密", "Signal · Sec:", info.rssi + " dBm · " + shortSecurity(info.security), false),
-                    permitRow("租約效期", "Valid Until:", info.leaseEnd, false)
-                  ),
+                        // Main Permit Title
+                        h("Row", { fillWidth: true, alignItems: "center" },
+                          h("Spacer"),
+                          h("Text", {
+                            fontSize: 15.5,
+                            fontWeight: 700,
+                            fontFamily: "mono",
+                            letterSpacing: 1.0,
+                            textColor: "text",
+                            singleLine: true
+                          }, "ENTRY PERMISSION"),
+                          h("Spacer")
+                        ),
 
-                  // Bottom-right bordered port/gateway stamp box (flush to inner frame)
-                  h("Row", { fillWidth: true, padding: [0, 0, 0, 0] },
-                    h("Spacer"),
-                    h("Box", {
-                      borderWidth: [1.2, 0, 0, 1.2],
-                      borderColor: "text",
-                      padding: [4, 8, 4, 8]
-                    },
-                      h("Text", { fontSize: 10, fontWeight: 700, fontFamily: "mono", fontFeatures: "tnum", textColor: "text", singleLine: true },
-                        "GW " + info.gateway + " · " + info.iface)
+                        // Bilingual stacked metadata rows (real values only; dash when unavailable)
+                        h("Column", { fillWidth: true, gap: 5, padding: [2, 0, 4, 0] },
+                          permitRow(tr.ssidLabel, tr.ssidEn, dash(info.ssid), true),
+                          permitRow(tr.ipLabel, tr.ipEn, dash(info.ip), true),
+                          permitRow(tr.bandLabel, tr.bandEn, dash(info.channel), false),
+                          permitRow(tr.sigLabel, tr.sigEn, signalText, false),
+                          permitRow(tr.leaseLabel, tr.leaseEn, dash(info.leaseEnd), false)
+                        ),
+
+                        // Bottom-right bordered port/gateway stamp box (flush to inner frame)
+                        h("Row", { fillWidth: true, padding: [0, 0, 0, 0] },
+                          h("Spacer"),
+                          h("Box", {
+                            borderWidth: [1.2, 0, 0, 1.2],
+                            borderColor: "text",
+                            padding: [4, 8, 4, 8]
+                          },
+                            h("Text", { fontSize: 10, fontWeight: 700, fontFamily: "mono", fontFeatures: "tnum", textColor: "text", singleLine: true },
+                              info.gateway ? tr.gwPrefix + " " + info.gateway + (info.iface ? " · " + info.iface : "") : dash(info.iface))
+                          )
+                        )
+                      ),
+
+                      // Bottom inverted solid-ink stub with emblem, MAC/Device ID, and crisp inverted QR code
+                      h("Row", {
+                        fillWidth: true,
+                        background: "text",
+                        padding: [9, 10, 9, 10],
+                        gap: 10,
+                        alignItems: "center"
+                      },
+                        h("Column", { grow: 1, gap: 8 },
+                          h("Row", { alignItems: "center", gap: 6 },
+                            h("Icon", { name: "wifi", fontSize: 18, textColor: "surface" }),
+                            h("Column", { gap: 1 },
+                              h("Text", { fontSize: 10, fontWeight: 700, fontFamily: "mono", letterSpacing: 0.5, textColor: "surface", singleLine: true },
+                                qrMode === "text" ? tr.scanText : tr.scanJoin),
+                              h("Text", { fontSize: 10, fontFamily: "mono", textColor: "textFaint", singleLine: true },
+                                [info.phy, info.txRate === null ? "" : info.txRate + "M"].filter(Boolean).join(" · ") || "—")
+                            )
+                          ),
+                          h("Column", { gap: 1 },
+                            h("Text", { fontSize: 10, fontFamily: "mono", letterSpacing: 0.6, textColor: "textFaint", singleLine: true },
+                              tr.deviceMac),
+                            h("Text", { fontSize: 10.5, fontWeight: 700, fontFamily: "mono", fontFeatures: "tnum", textColor: "surface", singleLine: true },
+                              dash(info.mac)),
+                            h("Text", { fontSize: 10, fontFamily: "mono", textColor: "textFaint", singleLine: true },
+                              dash(info.host))
+                          )
+                        ),
+                        $ui.qrCode({
+                          value: qrPayload,
+                          size: 94,
+                          invert: true,
+                          quietZone: 1,
+                          ec: "L",
+                          fg: "surface",
+                          bg: "text",
+                          onClick: toggleQrMode
+                        })
+                      )
                     )
                   )
                 ),
 
-                // Bottom inverted solid-ink stub with emblem, MAC/Device ID, and crisp inverted QR code
-                h("Row", {
-                  fillWidth: true,
-                  background: "text",
-                  padding: [9, 10, 9, 10],
-                  gap: 10,
-                  alignItems: "center"
-                },
-                  h("Column", { grow: 1, gap: 8 },
-                    h("Row", { alignItems: "center", gap: 6 },
-                      h("Icon", { name: "wifi", fontSize: 18, textColor: "surface" }),
-                      h("Column", { gap: 1 },
-                        h("Text", { fontSize: 10, fontWeight: 700, fontFamily: "mono", letterSpacing: 0.5, textColor: "surface", singleLine: true },
-                          qrMode === "text" ? "SCAN PLAIN TEXT" : "SCAN TO JOIN"),
-                        h("Text", { fontSize: 10, fontFamily: "mono", textColor: "textFaint", singleLine: true },
-                          info.phy + " · " + info.txRate + "M")
-                      )
-                    ),
-                    h("Column", { gap: 1 },
-                      h("Text", { fontSize: 10, fontFamily: "mono", letterSpacing: 0.6, textColor: "textFaint", singleLine: true },
-                        "DEVICE-MAC"),
-                      h("Text", { fontSize: 10.5, fontWeight: 700, fontFamily: "mono", fontFeatures: "tnum", textColor: "surface", singleLine: true },
-                        info.mac),
-                      h("Text", { fontSize: 10, fontFamily: "mono", textColor: "textFaint", singleLine: true },
-                        info.host)
-                    )
-                  ),
-                  $ui.qrCode({
-                    value: qrPayload,
-                    size: 94,
-                    invert: true,
-                    quietZone: 1,
-                    ec: "L",
-                    fg: "surface",
-                    bg: "text",
-                    onClick: toggleQrMode
-                  })
-                )
-              )
-            ),
-
             detail: () => ({
-              title: "二维码纯文本与设置",
-              subtitle: qrMode === "text" ? "纯文本模式" : "连网模式",
-              backLabel: "返回",
+              title: tr.detailTitle,
+              subtitle: qrMode === "text" ? tr.detailSubText : tr.detailSubWifi,
+              backLabel: tr.backLabel,
               actions: [
                 $ui.iconButton({
+                  key: "copyQrBtn",
                   icon: copied ? "check" : "copy",
                   color: copied ? "success" : "textMuted",
-                  tooltip: "复制当前二维码文本",
+                  tooltip: tr.copyQr,
                   onClick: () => { $metrix.copy(qrPayload); copied = true; $metrix.invalidate(); }
                 })
               ],
               body: [
                 h("Column", { fillWidth: true, gap: 6 },
-                  h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, "扫码将获得的纯文本内容"),
+                  h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, tr.qrPreview),
                   h("Box", {
                     fillWidth: true,
                     background: "surfaceSubtle",
@@ -392,34 +610,47 @@
                 ),
                 $ui.divider(),
                 h("Column", { fillWidth: true, gap: 6 },
-                  h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, "自定义 SSID（留空则自动读取本机）"),
+                  h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, tr.ssidSetting),
                   h("Input", {
+                    key: "ssidInput",
                     value: draftSsid,
-                    placeholder: info.ssid,
+                    placeholder: info.ssid || tr.ssidLabel,
                     onChange: (v) => { draftSsid = String(v || ""); }
                   }),
-                  h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, "访客连网密码（仅存本地，用于 WIFI QR 模式）"),
-                  h("Input", {
-                    value: draftPass,
-                    placeholder: "可选，不读取系统钥匙串",
-                    onChange: (v) => { draftPass = String(v || ""); }
-                  }),
-                  h("Row", { fillWidth: true, gap: 8, padding: [4, 0, 0, 0] },
-                    h("Button", {
+                  h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, tr.passSetting),
+                  h("Row", { fillWidth: true, gap: 8, alignItems: "center" },
+                    h("Input", {
+                      key: "passInput",
                       grow: 1,
-                      label: "保存设置",
-                      onClick: () => {
-                        customSsid = draftSsid.trim();
-                        guestPass = draftPass;
-                        $metrix.storage.set("customSsid", customSsid);
-                        $metrix.storage.set("guestPass", guestPass);
-                        nav.pop();
-                      }
+                      type: showPass ? "text" : "password",
+                      value: draftPass,
+                      placeholder: tr.passPlaceholder,
+                      onChange: (v) => { draftPass = String(v || ""); }
                     }),
                     h("Button", {
-                      label: "切换码制",
+                      key: "togglePass",
+                      variant: "soft",
+                      onClick: () => { showPass = !showPass; $metrix.invalidate(); }
+                    }, showPass ? tr.hidePass : tr.showPass)
+                  ),
+                  h("Row", { fillWidth: true, gap: 8, padding: [4, 0, 0, 0] },
+                    h("Button", {
+                      key: "saveSettings",
+                      variant: "primary",
+                      grow: 1,
+                      onClick: () => {
+                        customSsid = draftSsid.trim();
+                        // Only non-sensitive preferences are persisted.
+                        $metrix.storage.set("customSsid", customSsid);
+                        // draftPass is intentionally NOT written to storage.
+                        nav.pop();
+                      }
+                    }, tr.save),
+                    h("Button", {
+                      key: "toggleCode",
+                      variant: "soft",
                       onClick: toggleQrMode
-                    })
+                    }, tr.toggleCode)
                   )
                 )
               ]

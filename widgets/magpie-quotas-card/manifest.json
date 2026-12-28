@@ -2,7 +2,7 @@
   "id": "magpie-quotas-card",
   "kind": "js",
   "name": "Magpie 额度卡片",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "mcxen",
   "category": "dev",
   "icon": "gauge",
@@ -11,7 +11,7 @@
     "network"
   ],
   "file": "widget.js",
-  "sha256": "c824339035fd713af64bbbd3e6905bc8b490522d9e6d611deec8a3055ff29b42",
+  "sha256": "64c51a5ca50fb6e1af0cdd3a44389d9589b798aff69e0ae626fe04f39b7a3822",
   "created_at": 1797233803653,
-  "updated_at": 1797238096612
+  "updated_at": 1798427849576
 }

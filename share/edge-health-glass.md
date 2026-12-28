@@ -2,7 +2,7 @@
 
 # 节点健康监控
 
-Apple 原生毛玻璃风格边缘节点延迟分布与时段曲线菜单栏组件模板。
+Apple 原生玻璃风格视觉布局模板（内置示例数据，非实时网络监控）/ Apple-native glass visual layout template with built-in sample data; not live network monitoring.
 
 **[下载盯盯板](https://github.com/mcxen/ScriptBoard/releases/latest)**　 ·　 [打开组件 / 选择系统](https://b.xpai.uk/ScriptBoard-Market/w/edge-health-glass/)　 ·　 [保存二维码海报](https://b.xpai.uk/ScriptBoard-Market/w/edge-health-glass/poster.png)
 
@@ -18,6 +18,6 @@ Apple 原生毛玻璃风格边缘节点延迟分布与时段曲线菜单栏组�
 
 
 
-ScriptBoard 官方 · v1.0.0 · [查看组件源码](../widgets/edge-health-glass/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/edge-health-glass/en.html)
+ScriptBoard 官方 · v1.0.1 · [查看组件源码](../widgets/edge-health-glass/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/edge-health-glass/en.html)
 
 </details>

@@ -2,7 +2,7 @@
 
 # 化妆镜 · macOS
 
-macOS 菜单栏本机化妆镜，支持双环缩放、拖拽、回中、镜像和可配置镜面尺寸；画面仅在本机显示。
+菜单栏原生化妆镜的启动入口说明（点击菜单栏镜子图标开启本机相机，预览由宿主原生窗口呈现，非面板内缩放/拖拽画布）；仅 macOS，需 camera-preview 权限。
 
 **[下载盯盯板](https://github.com/mcxen/ScriptBoard/releases/latest)**　 ·　 [打开组件 / 选择系统](https://b.xpai.uk/ScriptBoard-Market/w/makeup-mirror/)　 ·　 [保存二维码海报](https://b.xpai.uk/ScriptBoard-Market/w/makeup-mirror/poster.png)
 
@@ -18,6 +18,6 @@ macOS 菜单栏本机化妆镜，支持双环缩放、拖拽、回中、镜像�
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/makeup-mirror/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/makeup-mirror/preview-dark.png" width="310" alt="Preview">
 
-mcxen · v1.0.0 · [查看组件源码](../widgets/makeup-mirror/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/makeup-mirror/en.html)
+mcxen · v1.0.1 · [查看组件源码](../widgets/makeup-mirror/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/makeup-mirror/en.html)
 
 </details>

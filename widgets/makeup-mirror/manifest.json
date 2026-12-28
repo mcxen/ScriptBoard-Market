@@ -2,18 +2,18 @@
   "id": "makeup-mirror",
   "kind": "bar",
   "name": "化妆镜 · macOS",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "mcxen",
   "category": "life",
   "icon": "camera",
-  "description": "macOS 菜单栏本机化妆镜，支持双环缩放、拖拽、回中、镜像和可配置镜面尺寸；画面仅在本机显示。",
+  "description": "菜单栏原生化妆镜的启动入口说明（点击菜单栏镜子图标开启本机相机，预览由宿主原生窗口呈现，非面板内缩放/拖拽画布）；仅 macOS，需 camera-preview 权限。",
   "permissions": [
     "camera-preview"
   ],
   "file": "widget.bar",
-  "sha256": "b06e4d331b7784658be100b80c5e55c652254073db49f5ef5d6f85451896e412",
+  "sha256": "4e2a1638eb76f0c61098b477f15b768acf6c5f91271f16a148bc7b01f341dfd3",
   "created_at": 1797652953170,
-  "updated_at": 1797652953170,
+  "updated_at": 1798427849579,
   "preview": "preview.png",
   "preview_dark": "preview-dark.png",
   "platforms": [
