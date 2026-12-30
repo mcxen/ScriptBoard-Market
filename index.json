@@ -1,8 +1,44 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798454646502,
+  "updated_at": 1798614663000,
   "widgets": [
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "id": "v2ex-reader",
+      "kind": "bar",
+      "name": "V2EX 阅读器",
+      "version": "1.0.0",
+      "author": "ScriptBoard 社区",
+      "category": "life",
+      "icon": "bookmark",
+      "description": "从热门、最新和五个公开频道挑选话题；宽屏三栏阅读正文与楼层回复，窄屏逐级返回。匿名只读，保留最近的阅读缓存。",
+      "permissions": [
+        "network",
+        "storage"
+      ],
+      "file": "widget.bar",
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "created_at": 1798614663000,
+      "updated_at": 1798614663000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
+      "presentation": {
+        "primaryWindow": "detail",
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "detail"
+        ],
+        "detailLayout": "split"
+      },
+      "sha256": "82571650e2b710aa240f69c21edc5fde6e3efc2c9ff26c23f08fc8508e902c27"
+    },
     {
       "id": "coolapk-reader",
       "kind": "bar",

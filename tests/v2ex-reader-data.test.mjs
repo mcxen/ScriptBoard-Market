@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {join,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import vm from 'node:vm';
+
+const dir=join(dirname(fileURLToPath(import.meta.url)),'../widgets/v2ex-reader');
+const src=readFileSync(join(dir,'widget.bar'),'utf8').split('<![CDATA[')[1].split(']]>')[0].replace('export default {','const component = {');
+function provider(){
+  const store=new Map(),queue=[],calls=[];
+  const context=vm.createContext({$metrix:{storage:{get:k=>store.get(k),set:(k,v)=>store.set(k,v)},invalidate(){}},
+    fetch:u=>{calls.push(u); return new Promise(resolve=>queue.push(resolve));}});
+  vm.runInContext(src+'\nthis.api={parseFeed,parseTab,parseTopic,save,item,selectFeed,loadFeed,loadTopic,selectTopic,rows,topicKey,notice,view:()=>({feed,chosen,page,cache,errors,pending,limitedUntil}),article,component};',context);
+  return {a:context.api,queue,calls,store};
+}
+const jar=()=>JSON.parse(readFileSync(join(dir,'mock.json'),'utf8'));
+const publicTopic=(id,title)=>'<main id="Main"><div class="header"><a href="/member/mock">mock</a><h1>'+title+'</h1></div><div class="topic_content"><p>Example '+id+'</p></div></main>';
+const response=(s,html)=>({ok:s===200,status:s,text:async()=>html,json:async()=>JSON.parse(html)});
+const turn=()=>new Promise(r=>setImmediate(r));
+
+test('JSON topics normalize optional fields and deduplicate by numeric ID',()=>{
+  const {a}=provider(),topics=jar().topics;
+  assert.equal(a.parseFeed([topics[0],topics[0],{id:0}]).length,1);
+  assert.equal(a.parseFeed([topics[1]])[0].id,'700002');
+  assert.equal(a.parseFeed([]).length,0);
+  assert.throws(()=>a.parseFeed({message:"unavailable"}),/layout/);
+  assert.throws(()=>a.parseFeed([{id:7}]),/layout/);
+});
+test('missing topic or malformed homepage is not saved as an empty feed',()=>{
+  const {a}=provider();for(const html of ['<html><title>Unavailable</title></html>','<main id="Main"></main>']){
+    assert.throws(()=>a.parseTopic(html,{},1),/layout/);assert.throws(()=>a.parseTab(html),/layout/);
+  }
+  assert.equal(a.parseTab('<div id="Main"><div id="Tabs"></div></div>').length,0);
+});
+test('overlapping requests are coalesced; older response cannot replace selected reader',async()=>{
+  const {a,queue,calls}=provider();const data=jar().topics;
+  a.save('feed:hot',a.parseFeed(data));a.selectTopic('700001',false);a.selectTopic('700001',false);a.selectTopic('700002',false);
+  assert.equal(calls.length,2);
+  queue[1](response(200,publicTopic(2,'Second')));await turn();
+  queue[0](response(200,publicTopic(1,'First')));await turn();
+  assert.equal(a.view().chosen.id,'700002');assert.equal(a.item('topic:700002:1').data.title,'Second');
+  a.selectTopic('700001',false);assert.equal(calls.length,2);assert.equal(a.item('topic:700001:1').data.title,'First');
+});
+test('concurrent channel changes keep each result with the correct channel',async()=>{
+  const {a,queue,calls}=provider();a.selectFeed('hot');a.selectFeed('latest');assert.equal(calls.length,2);
+  queue[1](response(200,JSON.stringify([jar().topics[1]])));await turn();queue[0](response(200,JSON.stringify([jar().topics[0]])));await turn();
+  assert.equal(a.view().feed,'latest');assert.equal(a.rows()[0].id,'700002');a.selectFeed('hot');assert.equal(a.rows()[0].id,'700001');
+});
+test('longer upstream cooldown is honored across channels',async()=>{
+  const {a,queue,calls}=provider(),before=Date.now();a.selectFeed('hot');
+  queue[0]({ok:false,status:429,headers:{get:()=> '1800'}});await turn();
+  assert.ok(a.view().limitedUntil>=before+1800000);a.selectFeed('latest');assert.equal(calls.length,1);
+  assert.equal(a.view().errors['feed:latest'],'limited');
+});
+test('bounded cache does not grow with reading history',()=>{
+  const {a,store}=provider();for(let i=0;i<45;i++)a.save('topic:'+i+':1',{title:'示例',body:'页'.repeat(12000),replies:[]});
+  const persisted=JSON.parse(store.get('public-reading.v1'));assert.ok(persisted.items.length<24);
+  assert.ok(store.get('public-reading.v1').length<=192000);assert.ok(Buffer.byteLength(store.get('public-reading.v1'))<1024*1024);
+});
+const reference=process.env.X2VE_FIXTURES;
+test('upstream invented homepage: all topic IDs, titles, authors and reply counts',{skip:!reference},()=>{
+  const {a}=provider(),name='home-tab',expected=JSON.parse(readFileSync(join(reference,name+'.expected.json'),'utf8'));
+  const got=a.parseTab(readFileSync(join(reference,name+'.html'),'utf8'));assert.equal(got.length,expected.topics.length);
+  for(let i=0;i<got.length;i++){const x=got[i],y=expected.topics[i];assert.equal(x.id,String(y.id));assert.equal(x.title,y.title);assert.equal(x.author,y.author);assert.equal(x.count,y.replies);}
+});
+for(const name of ['topic-code','topic-supplement','topic-paged'])
+test('upstream invented '+name+': title, author, pagination and each reply floor',{skip:!reference},()=>{
+  const {a}=provider(),expected=JSON.parse(readFileSync(join(reference,name+'.expected.json'),'utf8'));
+  const got=a.parseTopic(readFileSync(join(reference,name+'.html'),'utf8'),{id:String(expected.id),node:'Example'},1);
+  assert.equal(got.author,expected.author);assert.equal(got.title,expected.title);assert.equal(got.pages,expected.pageCount);
+  assert.equal(got.replies.length,expected.replies.length);assert.ok(got.body.length>10);
+  for(let i=0;i<got.replies.length;i++){assert.equal(got.replies[i].floor,expected.replies[i].floor);assert.equal(got.replies[i].author,expected.replies[i].author);}
+});

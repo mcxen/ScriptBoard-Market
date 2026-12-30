@@ -19,6 +19,7 @@
 - [Open SLUM 监控](./open-slum.md)
 - [Ping 网络延迟监控](./sb-ping-bar.md)
 - [天气状态栏](./sb-weather-bar.md)
+- [V2EX 阅读器](./v2ex-reader.md)
 - [晴彩天气](./weather-pastel-cards.md)
 - [Wi-Fi 通行证](./wifi-permit.md)
 - [世界时钟](./world-clock.md)
