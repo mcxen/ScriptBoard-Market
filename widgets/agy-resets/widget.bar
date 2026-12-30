@@ -1,9 +1,11 @@
 <bar protocol-version="0"
-     version="1.0.2"
+     version="1.0.3"
      id="agy-resets"
      title="AgyResets"
      category="developer"
      icon="rotate-ccw"
+     surfaces="panel,detail"
+     detail-layout="split"
      description="追踪 Google Antigravity 中 Gemini 配额重置公告：展示最近重置时间、累计/平均/最长间隔、26 周按重置类型着色的热力图与完整公告时间线。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。"
      homepage="https://agyresets.com"
      refresh="15m"
@@ -37,6 +39,7 @@
     let dashboard = loadCached();
     let loading = false;
     let lastError = "";
+    let detailSelectedId = "";
 
     function loadCached() {
       try {
@@ -561,6 +564,225 @@
       };
     }
 
+    function renderDetailView(env) {
+      const en = isEnglishLang(env);
+      const dark = env && env.theme === "dark";
+      const nowMs = Date.now();
+      const rawWeeks = Number((env && env.inputs && env.inputs.weeks) || 26);
+      const weeks = (rawWeeks === 12 || rawWeeks === 16 || rawWeeks === 26) ? rawWeeks : 26;
+
+      if (!dashboard) {
+        const loadingBody = lastError
+          ? $ui.empty({
+              icon: "alert-circle",
+              title: en ? "Failed to load resets" : "数据获取失败",
+              subtitle: lastError,
+              actionLabel: en ? "Retry" : "重试",
+              onAction: refreshData
+            })
+          : $ui.skeleton("hero");
+        return $ui.masterDetail({
+          key: "agy-resets-split",
+          layout: "split",
+          preferredWidth: 980,
+          preferredHeight: 680,
+          fillHeight: true,
+          sidebarWidth: 340,
+          collapseWidth: 680,
+          activeDetail: false,
+          backLabel: en ? "Back" : "返回",
+          sidebar: h("Column", { fillWidth: true, fillHeight: true, padding: [14, 14, 18, 14], gap: 12 },
+            $ui.topBar({
+              icon: "rotate-ccw",
+              title: "AgyResets",
+              subtitle: en ? "Gemini Quota Resets" : "配额重置追踪",
+              externalURL: WEBSITE_URL,
+              loading: loading,
+              onRefresh: refreshData
+            }),
+            $ui.divider(),
+            loadingBody
+          ),
+          detail: h("Column", { fillWidth: true, fillHeight: true, padding: [20, 20], justifyContent: "center" },
+            lastError
+              ? $ui.empty({ icon: "alert-circle", title: en ? "Waiting for data" : "等待数据加载", subtitle: lastError })
+              : $ui.skeleton({ variant: "article" })
+          )
+        });
+      }
+
+      const list = dashboard.history || [];
+      let activeRec = null;
+      if (detailSelectedId) {
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].id === detailSelectedId) { activeRec = list[i]; break; }
+        }
+      }
+      if (!activeRec) activeRec = dashboard.latest || list[0] || null;
+      const activeId = activeRec ? activeRec.id : "";
+      const latest = dashboard.latest;
+      const updatedText = formatUpdatedAt(dashboard.generatedAt, nowMs, en);
+
+      const sidebar = h("Scroll", { fillWidth: true, fillHeight: true },
+        h("Column", { fillWidth: true, padding: [14, 14, 20, 14], gap: 12 },
+          $ui.topBar({
+            icon: "rotate-ccw",
+            title: "AgyResets",
+            subtitle: updatedText,
+            externalURL: WEBSITE_URL,
+            loading: loading,
+            onRefresh: refreshData
+          }),
+          lastError ? $ui.staleError((en ? "Refresh failed: " : "刷新失败：") + lastError) : null,
+          $ui.hero({
+            value: formatRelative(latest.announced_at, nowMs, en),
+            fontSize: 32,
+            fontWeight: 300,
+            letterSpacing: -1.2,
+            label: (en ? "Latest: " : "最近重置：") + formatLocalDateTime(latest.announced_at, en),
+            secondary: kindLabel(latest.kind, en) + (latest.source && latest.source.author ? ((en ? ", @" : "，@") + latest.source.author) : ""),
+            icon: "rotate-ccw",
+            iconColor: kindTone(latest.kind),
+            iconSize: 30,
+            metrics: [
+              { icon: "layers", value: (en ? "Total " : "累计 ") + dashboard.total + (en ? "" : " 次") },
+              { icon: "activity", value: (en ? "Avg " : "平均 ") + formatDays(dashboard.averageDays, en) },
+              { icon: "clock", value: (en ? "Max " : "最长 ") + formatDays(dashboard.longestDays, en) }
+            ]
+          }),
+          $ui.divider(),
+          renderHeatmapSection(dashboard.history, weeks, nowMs, dark, en),
+          $ui.divider(),
+          h("Row", { fillWidth: true, alignItems: "center" },
+            h("Text", { fontSize: 11, fontWeight: "semibold", color: "textMuted" },
+              en ? "Announcement Timeline" : "公告时间线"
+            ),
+            $ui.spacer(),
+            h("Text", { fontSize: 11, color: "textFaint", fontFeatures: "tnum" },
+              list.length + (en ? " resets" : " 条记录")
+            )
+          ),
+          h("Column", { fillWidth: true, gap: 4 },
+            ...list.map(function(rec) {
+              const selected = activeId && rec.id === activeId;
+              const snippet = rec.note || (rec.text ? rec.text.replace(/\s+/g, " ").slice(0, 44) : "");
+              return h("Row", {
+                key: "split-" + rec.id,
+                fillWidth: true,
+                padding: [8, 10],
+                radius: 8,
+                gap: 8,
+                alignItems: "center",
+                background: selected ? "accentSoft" : "transparent",
+                hover: { background: "surfaceHover" },
+                onClick: function() {
+                  detailSelectedId = rec.id;
+                  $metrix.invalidate();
+                }
+              },
+                h("Icon", { name: "rotate-ccw", fontSize: 14, color: kindTone(rec.kind) }),
+                h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 2 },
+                  h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
+                    h("Text", { fontSize: 12.5, fontWeight: selected ? "semibold" : "medium", color: "text", maxLines: 1 }, kindLabel(rec.kind, en)),
+                    $ui.spacer(),
+                    h("Text", { fontSize: 11, color: "textFaint", fontFeatures: "tnum" }, formatLocalDateTime(rec.announced_at, en))
+                  ),
+                  snippet
+                    ? h("Text", { fontSize: 11, color: "textMuted", maxLines: 1 }, snippet)
+                    : null
+                )
+              );
+            })
+          )
+        )
+      );
+
+      let rightPane;
+      if (!activeRec) {
+        rightPane = h("Column", { fillWidth: true, fillHeight: true, padding: [20, 20], justifyContent: "center" },
+          $ui.emptyState({
+            icon: "rotate-ccw",
+            title: en ? "Select an announcement" : "选择左侧一条公告",
+            description: en ? "Click any reset record on the left to inspect its full post, affected models, and trigger details." : "点击左侧任意重置记录，即可在此查看完整公告内容、适用模型与触发详情。"
+          })
+        );
+      } else {
+        const sourceURL = (activeRec.source && activeRec.source.url) || WEBSITE_URL;
+        const models = Array.isArray(activeRec.models) && activeRec.models.length ? activeRec.models.join(", ") : "--";
+        const plans = Array.isArray(activeRec.plans) && activeRec.plans.length ? activeRec.plans.join(", ") : "--";
+        const triggerLabel = function(t) {
+          if (t === "weekly_schedule" || t === "scheduled") return en ? "Weekly schedule" : "每周计划";
+          if (t === "manual") return en ? "Manual" : "手动触发";
+          if (t === "rate_limit") return en ? "Rate limit" : "触发限流";
+          return t;
+        };
+        const kvItems = [
+          { icon: "cpu", label: en ? "Models" : "适用模型", value: models },
+          { icon: "layers", label: en ? "Plans" : "适用方案", value: plans }
+        ];
+        if (activeRec.trigger) kvItems.push({ icon: "zap", label: en ? "Trigger" : "触发原因", value: triggerLabel(activeRec.trigger) });
+        if (activeRec.limit_change) kvItems.push({ icon: "sliders", label: en ? "Limit change" : "限额变更", value: activeRec.limit_change });
+
+        rightPane = h("Scroll", { key: "detail-scroll-" + activeRec.id, fillWidth: true, fillHeight: true },
+          h("Column", { fillWidth: true, padding: [18, 22, 24, 22], gap: 14 },
+            h("Row", { fillWidth: true, alignItems: "center", gap: 8, wrap: true },
+              $ui.badge(kindLabel(activeRec.kind, en), kindTone(activeRec.kind)),
+              activeRec.source && activeRec.source.author
+                ? h("Text", { fontSize: 12.5, color: "textMuted" }, "@" + activeRec.source.author)
+                : null,
+              $ui.spacer(),
+              h("Text", { fontSize: 12, color: "textFaint", fontFeatures: "tnum" }, formatFullDateTime(activeRec.announced_at)),
+              h("Button", {
+                key: "open-source",
+                variant: "soft",
+                icon: "external-link",
+                onClick: function() { $metrix.openURL(sourceURL); }
+              }, en ? "Source post" : "打开原帖")
+            ),
+            h("Text", { fontSize: 20, fontWeight: 650, color: "text" },
+              kindLabel(activeRec.kind, en) + " · " + formatLocalDateTime(activeRec.announced_at, en)
+            ),
+            activeRec.note
+              ? h("Text", { fontSize: 13, color: "textMuted", lineHeight: 1.5, wrap: true }, activeRec.note)
+              : null,
+            activeRec.text
+              ? $ui.card({ padding: [14, 16], gap: 8 },
+                  h("Text", { fontSize: 11.5, fontWeight: "semibold", color: "textMuted" }, en ? "Announcement" : "公告正文"),
+                  h("Text", { fontSize: 13.5, color: "text", lineHeight: 1.6, wrap: true }, activeRec.text)
+                )
+              : null,
+            $ui.keyValue(kvItems, {
+              layout: "grid",
+              columns: Math.min(2, kvItems.length),
+              minColumnWidth: 180,
+              density: "comfortable",
+              bordered: true
+            })
+          )
+        );
+      }
+
+      return $ui.masterDetail({
+        key: "agy-resets-split",
+        layout: "split",
+        preferredWidth: 980,
+        preferredHeight: 680,
+        fillHeight: true,
+        sidebarWidth: 340,
+        collapseWidth: 680,
+        activeDetail: Boolean(detailSelectedId),
+        detailKey: activeId,
+        detailTitle: activeRec ? kindLabel(activeRec.kind, en) : "AgyResets",
+        backLabel: en ? "Back" : "返回",
+        onBack: function() {
+          detailSelectedId = "";
+          $metrix.invalidate();
+        },
+        sidebar: sidebar,
+        detail: rightPane
+      });
+    }
+
     export default {
       async scheduled(env) {
         await refreshData(env);
@@ -591,7 +813,8 @@
             padding: [10, 16, 16, 16],
             gap: 12,
             safeArea: true
-          })
+          }),
+          detail: renderDetailView(env)
         };
       }
     };

@@ -1,9 +1,11 @@
 <bar protocol-version="0"
-     version="1.4.1"
+     version="1.4.2"
      id="world-clock-map"
      title="世界时钟 · 地图"
      category="life"
      icon="globe"
+     surfaces="panel,detail"
+     detail-layout="split"
      description="极简毛玻璃多级交互世界时钟：点击任意城市进入二级世界地图页（Natural Earth 1:110m 点阵/轮廓双风格、实时昼夜晨昏线与坐标定位），支持返回与 Esc 回退。"
      refresh="30s"
      material="glass">
@@ -91,6 +93,7 @@
     let use12h = false;
     let mapStyle = "dots";
     let copied = false;
+    let detailCityId = "";
 
     // Live language helper: $metrix.t reads the current lang on every call when
     // available; old hosts fall back to env.lang / built-in zh-en dictionaries.
@@ -457,7 +460,191 @@
             preferredWidth: 300,
             padding: [10, 16, 16, 16],
             gap: 12
-          })
+          }),
+          detail: (() => {
+            const dCity = cityById(detailCityId || pinnedId);
+            const dp = zoneParts(dCity, nowMs);
+            const dPhase = formatDayPhase(dp.hour);
+            const dDiff = formatDiffHours(dCity, nowMs, dp.offsetMinutes);
+            const dDate = formatDateLabel(dp);
+            const dOffset = formatOffsetLabel(dp.offsetMinutes) + abbrSuffix(dp);
+            const dIsPinned = dCity.id === pinnedId;
+
+            const copyDetailTime = () => {
+              copyText(cityName(dCity) + " " + dDate + " " + formatClock(dp, false) + " (" + dOffset + ")");
+              copied = true;
+              invalidate();
+              setTimeout(() => { copied = false; invalidate(); }, 1400);
+            };
+
+            const sidebar = h("Column", { fillWidth: true, fillHeight: true, padding: [14, 14, 16, 14], gap: 10 },
+              h("Row", { fillWidth: true, alignItems: "center", gap: 6, height: 26 },
+                h("Icon", { name: "globe", fontSize: 14, textColor: "textMuted" }),
+                h("Text", { fontSize: 13.5, fontWeight: 600, textColor: "text", singleLine: true }, tr("世界时钟", "World Clock")),
+                h("Text", { fontSize: 12, fontFeatures: "tnum", textColor: "textMuted", singleLine: true }, "UTC " + pad2(utcD.getUTCHours()) + ":" + pad2(utcD.getUTCMinutes())),
+                h("Spacer"),
+                h("Row", {
+                  key: "split-toggle12h",
+                  alignItems: "center",
+                  height: 24,
+                  padding: [0, 8],
+                  radius: 6,
+                  hover: { background: "surfaceHover" },
+                  pressed: { background: "surfacePressed" },
+                  tooltip: tr("切换 12/24 小时制", "Switch 12/24-hour"),
+                  onClick: toggle12h
+                }, h("Text", { fontSize: 11.5, fontWeight: 500, fontFeatures: "tnum", textColor: "textMuted" }, use12h ? "12h" : "24h"))
+              ),
+              uiDivider(),
+              h("Scroll", { fillWidth: true, fillHeight: true },
+                h("Column", { fillWidth: true, gap: 2 },
+                  CITIES.map(c => {
+                    const p = zoneParts(c, nowMs);
+                    const phase = formatDayPhase(p.hour);
+                    const diff = formatDiffHours(c, nowMs, p.offsetMinutes);
+                    const sub = regionName(c) + " · " + formatOffsetLabel(p.offsetMinutes) + " · " + diff;
+                    const active = c.id === dCity.id;
+                    const isHome = c.id === pinnedId;
+                    return h("Row", {
+                      key: "split-city-" + c.id,
+                      fillWidth: true,
+                      alignItems: "center",
+                      gap: 9,
+                      padding: [8, 10],
+                      radius: 9,
+                      background: active ? "accentSoft" : "transparent",
+                      hover: active ? undefined : { background: "surfaceHover" },
+                      pressed: active ? undefined : { background: "surfacePressed" },
+                      onClick: () => {
+                        detailCityId = c.id;
+                        copied = false;
+                        invalidate();
+                      }
+                    },
+                      h("Box", { width: 18, height: 18, shrink: 0, alignItems: "center", justify: "center" },
+                        h("Icon", { name: phase.icon, size: 15, textColor: phase.color })),
+                      h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 2 },
+                        h("Row", { fillWidth: true, alignItems: "center", gap: 5 },
+                          h("Text", { fontSize: 13, fontWeight: active ? 650 : 550, textColor: "text", singleLine: true, shrink: 1 }, cityName(c)),
+                          isHome ? h("Icon", { name: "pin", size: 11, textColor: "accent" }) : null
+                        ),
+                        h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true }, sub)
+                      ),
+                      h("Text", { fontSize: 12, fontWeight: 600, fontFeatures: "tnum", textColor: "textMuted", singleLine: true, shrink: 0 }, formatClock(p, false))
+                    );
+                  })
+                )
+              )
+            );
+
+            const detailPane = h("Scroll", { key: "world-clock-detail-" + dCity.id, fillWidth: true, fillHeight: true },
+              h("Column", { fillWidth: true, padding: [18, 22, 22, 22], gap: 14 },
+                h("Row", { fillWidth: true, alignItems: "center", gap: 8, wrap: true },
+                  h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 2 },
+                    h("Row", { alignItems: "center", gap: 8 },
+                      h("Text", { fontSize: 20, fontWeight: 650, textColor: "text" }, cityName(dCity)),
+                      h("Text", { fontSize: 13, textColor: "textMuted" }, regionName(dCity)),
+                      dIsPinned && ui && typeof ui.badge === "function" ? ui.badge(tr("主时钟", "Menu Bar"), "accent") : null
+                    )
+                  ),
+                  uiIconButton({
+                    key: "split-toggleMapStyle",
+                    icon: "layers",
+                    color: mapStyle === "vector" ? "accent" : "textMuted",
+                    tooltip: mapStyle === "dots" ? tr("切换为矢量轮廓地图", "Switch to vector map") : tr("切换为点阵世界地图", "Switch to dot map"),
+                    onClick: toggleMapStyle
+                  }),
+                  uiIconButton({
+                    key: "split-pinCity",
+                    icon: "pin",
+                    color: dIsPinned ? "accent" : "textMuted",
+                    background: dIsPinned ? "accentSurface" : "",
+                    tooltip: dIsPinned ? tr("当前菜单栏主时钟", "Current menu bar clock") : tr("设为菜单栏主时钟", "Set as menu bar clock"),
+                    onClick: () => setPinned(dCity.id)
+                  }),
+                  uiIconButton({
+                    key: "split-copyTime",
+                    icon: "copy",
+                    status: copied ? "ok" : "",
+                    tooltip: tr("复制当地时间", "Copy local time"),
+                    onClick: copyDetailTime
+                  })
+                ),
+                uiDivider(),
+                uiHero({
+                  value: formatClock(dp, false),
+                  fontSize: 48,
+                  fontWeight: 300,
+                  letterSpacing: -1.8,
+                  label: dPhase.label,
+                  secondary: dDate + " · " + dOffset,
+                  icon: dPhase.icon,
+                  iconColor: dPhase.color,
+                  iconSize: 42,
+                  metrics: [
+                    { icon: "clock", value: dDiff, tooltip: tr("相对本地时差", "Offset from local") },
+                    { icon: "compass", value: formatLat(dCity), tooltip: tr("纬度", "Latitude") },
+                    { icon: "map-pin", value: formatLon(dCity), tooltip: tr("经度", "Longitude") }
+                  ]
+                }),
+                uiDivider(),
+                uiWorldMap({
+                  height: 260,
+                  style: mapStyle,
+                  frameless: true,
+                  showDayNight: true,
+                  showSun: true,
+                  showCrosshair: true,
+                  utcMs: nowMs,
+                  markers: CITIES.map(c => ({
+                    id: c.id,
+                    lat: c.lat,
+                    lon: c.lon,
+                    label: cityName(c),
+                    active: c.id === dCity.id,
+                    pulse: c.id === dCity.id
+                  })),
+                  onSelect: (id) => {
+                    detailCityId = id;
+                    copied = false;
+                    invalidate();
+                  }
+                }),
+                h("Row", { fillWidth: true, alignItems: "center" },
+                  h("Text", { fontSize: 11.5, textColor: "textFaint", singleLine: true },
+                    tr("点击地图任意城市或左侧列表切换 · 支持点阵/矢量双风格与实时昼夜晨昏线", "Select any city on the map or list · Dot/vector styles with live day-night terminator")
+                  ),
+                  h("Spacer"),
+                  h("Text", { fontSize: 11.5, textColor: "textMuted", fontFeatures: "tnum" },
+                    mapStyle === "dots" ? tr("点阵视图", "Dot map") : tr("矢量轮廓", "Vector map")
+                  )
+                )
+              )
+            );
+
+            if (ui && typeof ui.masterDetail === "function") {
+              return ui.masterDetail({
+                key: "world-clock-split",
+                layout: "split",
+                preferredWidth: 980,
+                preferredHeight: 660,
+                fillHeight: true,
+                sidebarWidth: 320,
+                collapseWidth: 680,
+                activeDetail: Boolean(detailCityId),
+                detailKey: dCity.id,
+                detailTitle: cityName(dCity),
+                backLabel: tr("返回", "Back"),
+                onBack: () => {
+                  detailCityId = "";
+                  invalidate();
+                },
+                sidebar: sidebar,
+                detail: detailPane
+              });
+            }
+            return h("Row", { preferredWidth: 980, preferredHeight: 660, fillHeight: true, gap: 12 }, sidebar, detailPane);
+          })()
         };
       }
     };

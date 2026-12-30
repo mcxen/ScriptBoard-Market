@@ -1,8 +1,14 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "world-clock-map",
   "kind": "bar",
   "name": "世界时钟 · 地图版",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "author": "ScriptBoard 官方",
   "category": "life",
   "icon": "globe",
@@ -11,7 +17,17 @@
     "storage"
   ],
   "file": "widget.bar",
-  "sha256": "e2e7b990e806eca23f667a6872eb948829e79cff5beb2cfaca05157d22d42946",
+  "sha256": "13a19cfb5c697dd275ed13556400898c4e886acb5d5e5c663f485e5ff1044b7a",
+  "presentation": {
+    "windows": [
+      "menuBar",
+      "panel",
+      "desktop",
+      "detail"
+    ],
+    "primaryWindow": "panel",
+    "detailLayout": "split"
+  },
   "created_at": 1796296180396,
-  "updated_at": 1798446910475
+  "updated_at": 1798620771551
 }

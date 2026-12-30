@@ -1,8 +1,14 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "bing-wallpapers",
   "kind": "js",
   "name": "必应每日壁纸",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "author": "ScriptBoard 官方",
   "category": "life",
   "icon": "sun",
@@ -12,6 +18,14 @@
   ],
   "file": "widget.js",
   "sha256": "2b1a819c90439e7ab1f5ed597d0f23976986f6f319978ab27561c351e6eee2f5",
+  "presentation": {
+    "windows": [
+      "home",
+      "desktop",
+      "detail"
+    ],
+    "primaryWindow": "home"
+  },
   "created_at": 1796293465046,
-  "updated_at": 1798446910475
+  "updated_at": 1798620107760
 }

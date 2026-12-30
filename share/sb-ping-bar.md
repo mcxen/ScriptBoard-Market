@@ -18,6 +18,6 @@
 
 
 
-ScriptBoard 官方 · v1.2.2 · [查看组件源码](../widgets/sb-ping-bar/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/sb-ping-bar/en.html)
+ScriptBoard 官方 · v1.3.0 · [查看组件源码](../widgets/sb-ping-bar/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/sb-ping-bar/en.html)
 
 </details>

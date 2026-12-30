@@ -18,6 +18,6 @@ Apple 原生玻璃风格视觉布局模板（内置示例数据，非实时网�
 
 
 
-ScriptBoard 官方 · v1.0.3 · [查看组件源码](../widgets/edge-health-glass/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/edge-health-glass/en.html)
+ScriptBoard 官方 · v1.0.4 · [查看组件源码](../widgets/edge-health-glass/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/edge-health-glass/en.html)
 
 </details>

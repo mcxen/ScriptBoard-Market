@@ -1,8 +1,14 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "open-slum",
   "kind": "bar",
   "name": "Open SLUM 监控",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "author": "mcxen",
   "category": "network",
   "icon": "activity",
@@ -13,9 +19,19 @@
     "storage"
   ],
   "file": "widget.bar",
-  "sha256": "e6902d61c21648c284d6a92c324644204b7633bd1204531af7f5bfbbbfcb3e2b",
-  "created_at": 1797472555606,
-  "updated_at": 1798446910475,
+  "sha256": "bb4c062c41b2a7c32844c3d1801b5d403cebd4d9f941ee49d3752c1388e0dae3",
   "preview": "preview.png",
-  "preview_dark": "preview-dark.png"
+  "preview_dark": "preview-dark.png",
+  "presentation": {
+    "windows": [
+      "menuBar",
+      "panel",
+      "desktop",
+      "detail"
+    ],
+    "primaryWindow": "panel",
+    "detailLayout": "split"
+  },
+  "created_at": 1797472555606,
+  "updated_at": 1798620771551
 }

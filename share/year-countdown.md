@@ -18,6 +18,6 @@
 
 
 
-ScriptBoard 官方 · v1.0.2 · [查看组件源码](../widgets/year-countdown/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/year-countdown/en.html)
+ScriptBoard 官方 · v1.0.3 · [查看组件源码](../widgets/year-countdown/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/year-countdown/en.html)
 
 </details>

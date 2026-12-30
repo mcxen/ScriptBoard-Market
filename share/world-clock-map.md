@@ -18,6 +18,6 @@
 
 
 
-ScriptBoard 官方 · v1.4.1 · [查看组件源码](../widgets/world-clock-map/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/world-clock-map/en.html)
+ScriptBoard 官方 · v1.4.2 · [查看组件源码](../widgets/world-clock-map/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/world-clock-map/en.html)
 
 </details>

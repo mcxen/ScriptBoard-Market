@@ -9,6 +9,8 @@ const checkOnly = process.argv.includes("--check");
 
 const VALID_KINDS = new Set(["js", "bar"]);
 const VALID_CATEGORIES = new Set(["finance", "system", "network", "life", "dev", "other"]);
+const VALID_WINDOWS = new Set(["home", "menuBar", "panel", "desktop", "dock", "detail"]);
+const VALID_DETAIL_LAYOUTS = new Set(["centered", "split", "full"]);
 
 function sha256(text) {
   return crypto.createHash("sha256").update(text, "utf8").digest("hex");
@@ -38,10 +40,41 @@ for (const dir of entries) {
   if (!VALID_CATEGORIES.has(manifest.category || "other")) {
     throw new Error(`Invalid category in ${id}: ${manifest.category}`);
   }
+  if (manifest.format !== "scriptboard.package" || manifest.formatVersion !== 1 || manifest.entry !== "component.ir.json") {
+    throw new Error(`Widget ${id} must declare SBA v1 format/formatVersion/entry`);
+  }
+  if (!manifest.hostApi || manifest.hostApi.min !== 1) {
+    throw new Error(`Widget ${id} must declare hostApi.min === 1`);
+  }
   const file = manifest.file || (manifest.kind === "bar" ? "widget.bar" : "widget.js");
   const srcPath = path.join(widgetsDir, id, file);
   if (!fs.existsSync(srcPath)) {
     throw new Error(`Missing source file widgets/${id}/${file}`);
+  }
+  const irPath = path.join(widgetsDir, id, "component.ir.json");
+  if (!fs.existsSync(irPath)) {
+    throw new Error(`Missing component.ir.json in widgets/${id}`);
+  }
+  const ir = JSON.parse(fs.readFileSync(irPath, "utf8"));
+  if (ir.irVersion !== 1 || !ir.provider || ir.provider.adapter !== manifest.kind || ir.provider.entry !== file) {
+    throw new Error(`Invalid component.ir.json in widgets/${id}`);
+  }
+  const pres = manifest.presentation;
+  if (!pres || !Array.isArray(pres.windows) || pres.windows.length === 0) {
+    throw new Error(`Widget ${id} missing presentation.windows`);
+  }
+  const seenWin = new Set();
+  for (const w of pres.windows) {
+    if (!VALID_WINDOWS.has(w) || seenWin.has(w)) {
+      throw new Error(`Invalid or duplicate presentation window ${w} in ${id}`);
+    }
+    seenWin.add(w);
+  }
+  if (pres.primaryWindow && !seenWin.has(pres.primaryWindow)) {
+    throw new Error(`Widget ${id} primaryWindow (${pres.primaryWindow}) not in windows`);
+  }
+  if (pres.detailLayout && (!seenWin.has("detail") || !VALID_DETAIL_LAYOUTS.has(pres.detailLayout))) {
+    throw new Error(`Widget ${id} has invalid detailLayout (${pres.detailLayout})`);
   }
   const source = fs.readFileSync(srcPath, "utf8");
   const digest = sha256(source);
@@ -63,8 +96,8 @@ const nextIndex = {
 };
 
 if (checkOnly) {
-  console.log(`Validated ${widgets.length} widgets OK.`);
+  console.log(`Validated ${widgets.length} SBA widgets OK.`);
 } else {
   fs.writeFileSync(indexPath, JSON.stringify(nextIndex, null, 2) + "\n", "utf8");
-  console.log(`Wrote index.json with ${widgets.length} widgets.`);
+  console.log(`Wrote index.json with ${widgets.length} SBA widgets.`);
 }

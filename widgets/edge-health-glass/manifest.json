@@ -1,8 +1,14 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "edge-health-glass",
   "kind": "bar",
   "name": "节点健康监控",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "author": "ScriptBoard 官方",
   "category": "system",
   "icon": "gauge",
@@ -10,6 +16,15 @@
   "permissions": [],
   "file": "widget.bar",
   "sha256": "8da9524222505ecc98464cd29c6a8413d15574d0b01dfdbe62199d9b25fb11f7",
+  "presentation": {
+    "windows": [
+      "menuBar",
+      "panel",
+      "desktop",
+      "detail"
+    ],
+    "primaryWindow": "panel"
+  },
   "created_at": 1796293474251,
-  "updated_at": 1798446910475
+  "updated_at": 1798620107760
 }

@@ -1,8 +1,14 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "year-countdown",
   "kind": "js",
   "name": "年度与节日倒计时",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": "ScriptBoard 官方",
   "category": "life",
   "icon": "bell",
@@ -10,6 +16,14 @@
   "permissions": [],
   "file": "widget.js",
   "sha256": "bc30a4ea9dd7161d63a685df6f9c8b0a53d411adb8e878ebbed2639e985e1e16",
+  "presentation": {
+    "windows": [
+      "home",
+      "desktop",
+      "detail"
+    ],
+    "primaryWindow": "home"
+  },
   "created_at": 1796293461836,
-  "updated_at": 1798446910475
+  "updated_at": 1798620107760
 }

@@ -1,8 +1,14 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "world-clock",
   "kind": "js",
   "name": "世界时钟",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "author": "ScriptBoard 官方",
   "category": "life",
   "icon": "calendar-days",
@@ -10,6 +16,16 @@
   "permissions": [],
   "file": "widget.js",
   "sha256": "62e7581b01afc3170b0fc4b1854de782945faef14d70844f2f69f5fd10594623",
+  "presentation": {
+    "windows": [
+      "home",
+      "menuBar",
+      "panel",
+      "desktop",
+      "detail"
+    ],
+    "primaryWindow": "home"
+  },
   "created_at": 1796293458757,
-  "updated_at": 1798446910475
+  "updated_at": 1798620107760
 }

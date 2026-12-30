@@ -1,5 +1,6 @@
-<bar protocol-version="0" version="1.3.0" id="open-slum"
+<bar protocol-version="0" version="1.3.1" id="open-slum"
      title="Open SLUM 监控" category="network" icon="activity"
+     surfaces="panel,detail" detail-layout="split"
      description="查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。"
      homepage="https://open-slum.org/" refresh="10m" material="glass">
   <permissions>
@@ -40,6 +41,7 @@
     // for notification side effects without issuing a second request.
     let lastEnv = null;
     let alertError = false;
+    let detailGroupId = "";
 
     // One-time migration of the v1.0.0 raw cache ({time,groups}) into the
     // resource envelope ({data,updatedAt}); the legacy key is never deleted.
@@ -491,6 +493,191 @@
           };
         }
 
+        function splitDetail() {
+          const header = $ui.topBar({
+            icon: "activity", title: "Open SLUM", subtitle: tr("站点监控", "Monitor"),
+            externalURL: HOME, externalTip: tr("查看来源", "View source"),
+            loading, onRefresh: refreshNow, refreshTip: tr("刷新", "Refresh")
+          });
+
+          if (!domains.length) {
+            const available = snapshot
+              ? tr("可用分组：", "Available groups: ") +
+                snapshot.groups.map(group => group.id).join(en ? ", " : "、")
+              : "";
+            const emptyLeft = snapshot
+              ? $ui.empty({ title: tr("没有匹配的分组", "No matching groups"), subtitle: available })
+              : (problem ? $ui.empty({ title: tr("暂无监控数据", "No monitoring data"), subtitle: problem }) : $ui.skeleton("hero"));
+            return $ui.masterDetail({
+              key: "open-slum-split",
+              layout: "split",
+              preferredWidth: 960,
+              preferredHeight: 660,
+              fillHeight: true,
+              sidebarWidth: 340,
+              collapseWidth: 680,
+              activeDetail: false,
+              backLabel: tr("返回", "Back"),
+              sidebar: h("Column", { fillWidth: true, fillHeight: true, padding: [14, 14, 20, 14], gap: 12 },
+                header,
+                $ui.divider(),
+                emptyLeft
+              ),
+              detail: h("Column", { fillWidth: true, fillHeight: true, padding: [20, 20], justifyContent: "center" },
+                problem ? $ui.empty({ title: tr("等待监控数据", "Waiting for monitoring data"), subtitle: problem }) : $ui.skeleton({ variant: "article" })
+              )
+            });
+          }
+
+          const verified = domains.filter(domain => domain.status === "UP").length;
+          const pending = domains.length - count - issues;
+          const labels = [
+            [verified, tr("已验证", "Verified"), "success"],
+            [count - verified, tr("受保护", "Protected"), "accent"],
+            [issues, tr("异常", issues === 1 ? "Issue" : "Issues"), "danger"],
+            [pending, tr("待定", "Pending"), "textFaint"]
+          ].filter(entry => entry[0]);
+          const order = Object.keys(states);
+          const values = domains.map(domain => incident(domain) ? "DOWN" : domain.status)
+            .sort((left, right) => order.indexOf(left) - order.indexOf(right));
+
+          let activeGroup = detailGroupId ? groups.find(entry => entry.id === detailGroupId) : null;
+          if (!activeGroup && groups.length) activeGroup = groups[0];
+
+          const sidebar = h("Scroll", { fillWidth: true, fillHeight: true },
+            h("Column", { fillWidth: true, padding: [14, 14, 20, 14], gap: 12 },
+              header,
+              warning,
+              h("Row", { fillWidth: true, alignItems: "center", gap: 7 },
+                text(count, 42, "text", { fontWeight: 300, letterSpacing: -1.4 }),
+                text("/ " + domains.length, 18, "textMuted", { fontWeight: 400 }),
+                h("Spacer"), text(tr("可达域名", "Reachable domains"), 12.5, "textMuted")
+              ),
+              h("Column", { fillWidth: true, gap: 8 },
+                strip(values, 12),
+                h("Row", { fillWidth: true, gap: labels.length > 3 ? 7 : 12, alignItems: "center", wrap: true },
+                  ...labels.map(entry => h("Row", { gap: 5, alignItems: "center" },
+                    h("Box", { width: 6, height: 6, radius: 2, background: entry[2] }),
+                    text(entry[0] + " " + entry[1], 11, "textMuted"))))
+              ),
+              $ui.divider(),
+              h("Column", { fillWidth: true, gap: 2 },
+                ...groups.map(group => {
+                  const status = group.status;
+                  const reachableCount = group.domains.filter(reachable).length;
+                  const value = reachableCount + "/" + group.domains.length;
+                  const groupIssues = group.domains.filter(incident).length;
+                  const valueTone = groupIssues > 0
+                    ? (status === "DOWN" || status === "TIMEOUT" ? "danger" : "warning")
+                    : "textMuted";
+                  const selected = activeGroup && group.id === activeGroup.id;
+                  return h("Row", {
+                    key: "split-group-" + group.id,
+                    fillWidth: true,
+                    padding: [8, 10],
+                    gap: 9,
+                    alignItems: "center",
+                    radius: 8,
+                    background: selected ? "accentSoft" : "transparent",
+                    hover: { background: "surfaceHover" },
+                    onClick: () => {
+                      detailGroupId = group.id;
+                      $metrix.invalidate();
+                    }
+                  },
+                    h("Box", { width: 6, height: 6, radius: 3, background: states[status][2] }),
+                    text(group.name, 13, "text", { grow: 1, shrink: 1, fontWeight: selected ? 650 : 500 }),
+                    text(value, 12, valueTone),
+                    text(status === "UP" ? tr("正常", "Up") : states[status][en ? 1 : 0], 12,
+                      status === "UP" ? "textMuted" : states[status][2], { width: en ? 65 : 44, textAlign: "right" })
+                  );
+                })
+              ),
+              $ui.divider(),
+              h("Row", { fillWidth: true, alignItems: "center" },
+                text(tr("来源更新", "Source updated"), 11, "textMuted"), h("Spacer"), text(time, 11, "textMuted")),
+              inputs.alerts && alertError ? $ui.staleError(tr("通知发送失败，请检查授权", "Check notification access")) : null
+            )
+          );
+
+          let rightPane;
+          if (!activeGroup) {
+            rightPane = h("Column", { fillWidth: true, fillHeight: true, padding: [20, 20], justifyContent: "center" },
+              $ui.emptyState({
+                icon: "activity",
+                title: tr("选择一个分组", "Select a group"),
+                description: tr("点击左侧监控分组查看各域名近 4 小时探活状态序列。", "Pick a group on the left to inspect per-domain 4-hour probe history.")
+              })
+            );
+          } else {
+            const groupStatus = activeGroup.status;
+            const groupReachable = activeGroup.domains.filter(reachable).length;
+            const groupIssues = activeGroup.domains.filter(incident).length;
+            rightPane = h("Scroll", { key: "slum-group-" + activeGroup.id, fillWidth: true, fillHeight: true },
+              h("Column", { fillWidth: true, padding: [18, 22, 24, 22], gap: 14 },
+                warning,
+                h("Row", { fillWidth: true, alignItems: "center", gap: 8, wrap: true },
+                  h("Text", { fontSize: 20, fontWeight: 650, textColor: "text" }, activeGroup.name),
+                  $ui.badge(groupStatus === "UP" ? tr("全部正常", "All Up") : states[groupStatus][en ? 1 : 0], states[groupStatus][2]),
+                  $ui.spacer(),
+                  text(tr("近 4 小时", "Last 4 hours") + (time ? " · " + time : ""), 11.5, "textMuted"),
+                  h("Button", {
+                    key: "open-slum-log",
+                    variant: "soft",
+                    icon: "globe",
+                    onClick: () => $metrix.openURL(HOME + activeGroup.id + ".html")
+                  }, tr("探测日志", "Probe Logs"))
+                ),
+                $ui.keyValue([
+                  { icon: "check-circle", label: tr("可达域名", "Reachable"), value: groupReachable + " / " + activeGroup.domains.length },
+                  { icon: "alert-triangle", label: tr("异常域名", "Issues"), value: String(groupIssues) },
+                  { icon: "clock", label: tr("更新时间", "Updated"), value: time || "--" }
+                ], {
+                  layout: "grid",
+                  columns: 3,
+                  minColumnWidth: 140,
+                  density: "compact",
+                  bordered: true
+                }),
+                $ui.divider(),
+                ...activeGroup.domains.map(domain => $ui.card({
+                  key: "domain-" + domain.name,
+                  padding: [10, 14],
+                  gap: 8
+                },
+                  h("Row", { fillWidth: true, gap: 8, alignItems: "center" },
+                    text(domain.name, 13, "text", { grow: 1, shrink: 1, fontWeight: 600 }),
+                    $ui.badge(states[domain.status][en ? 1 : 0], states[domain.status][2])
+                  ),
+                  domain.history.length ? strip(domain.history, 10) : text(tr("暂无历史", "No history"), 11, "textFaint")
+                )),
+                $ui.divider(),
+                h("Text", { fontSize: 11.5, textColor: "textMuted", wrap: true }, note)
+              )
+            );
+          }
+
+          return $ui.masterDetail({
+            key: "open-slum-split",
+            layout: "split",
+            preferredWidth: 960,
+            preferredHeight: 660,
+            fillHeight: true,
+            sidebarWidth: 340,
+            collapseWidth: 680,
+            activeDetail: Boolean(detailGroupId),
+            detailKey: activeGroup ? activeGroup.id : "",
+            detailTitle: activeGroup ? activeGroup.name : "Open SLUM",
+            backLabel: tr("返回", "Back"),
+            onBack: () => {
+              detailGroupId = "";
+              $metrix.invalidate();
+            },
+            sidebar: sidebar,
+            detail: rightPane
+          });
+        }
+
         return {
           tray: {
             icon: "lucide:activity", iconTemplate: true,
@@ -499,7 +686,8 @@
           },
           panel: $ui.navStack(nav, { overview, group: detail }, {
             preferredWidth: 336, gap: 11, backLabel: tr("返回", "Back")
-          })
+          }),
+          detail: splitDetail()
         };
       }
     };

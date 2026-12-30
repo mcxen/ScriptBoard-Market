@@ -18,6 +18,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/makeup-mirror/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/makeup-mirror/preview-dark.png" width="310" alt="Preview">
 
-mcxen · v1.0.3 · [查看组件源码](../widgets/makeup-mirror/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/makeup-mirror/en.html)
+mcxen · v1.0.4 · [查看组件源码](../widgets/makeup-mirror/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/makeup-mirror/en.html)
 
 </details>

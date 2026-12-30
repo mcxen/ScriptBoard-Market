@@ -1,9 +1,11 @@
 <bar protocol-version="0"
-     version="1.0.4"
+     version="1.0.5"
      id="douban-daily-poster"
      title="豆瓣每日海报"
      category="life"
      icon="film"
+     surfaces="panel,detail"
+     detail-layout="split"
      description="豆瓣每日电影海报：点击菜单栏查看电影封面、豆瓣评分与简介，支持在高分 Top250、冷门有趣佳片与热门口碑间随机推荐并自由切换海报。"
      homepage="https://movie.douban.com"
      refresh="30m"
@@ -903,6 +905,260 @@
       };
     }
 
+    let detailNarrowOpen = false;
+
+    function renderFullDetailView() {
+      const list = visibleList();
+      const m = currentMovie();
+      const countTag = list.length > 0 ? ((currentIndex + 1) + "/" + list.length) : "";
+      const sub = usingSample ? tr("离线示例", "Offline sample") : (poolLabel(activePool) + (countTag ? " · " + countTag : ""));
+
+      const sidebarControls = [
+        $ui.topBar({
+          icon: "film",
+          title: tr("豆瓣每日海报", "Douban Poster"),
+          subtitle: sub,
+          actions: [
+            $ui.iconButton({
+              icon: "shuffle",
+              tooltip: tr("随机换一部", "Random pick"),
+              onClick: function () { pickRandomPoster(); }
+            }),
+            $ui.iconButton({
+              icon: "refresh-cw",
+              tooltip: tr("刷新豆瓣片单", "Refresh catalog"),
+              spin: loading,
+              onClick: function () { fetchCatalog(true); }
+            })
+          ]
+        }),
+        h("Segmented", {
+          value: activePool,
+          options: [
+            { value: "all", label: tr("全部", "All") },
+            { value: "top", label: tr("高分", "Top") },
+            { value: "fun", label: tr("有趣", "Gems") },
+            { value: "hot", label: tr("热门", "Hot") }
+          ],
+          onChange: function (v) { switchPool(String(v)); }
+        }),
+        $ui.divider()
+      ];
+
+      if (lastError && list.length > 0) {
+        sidebarControls.push($ui.staleError(lastError));
+      }
+
+      if (list.length === 0) {
+        sidebarControls.push(
+          lastError
+            ? $ui.empty({
+                icon: "film",
+                title: movies.length > 0 ? tr("该片单暂时没有影片", "No movies in this pool yet") : tr("暂无法加载豆瓣片单", "Unable to load Douban catalog"),
+                subtitle: lastError,
+                actionLabel: tr("重试", "Retry"),
+                onAction: function () { fetchCatalog(false); }
+              })
+            : $ui.empty({
+                icon: "film",
+                title: loading ? tr("正在获取今日电影海报…", "Fetching today's poster…") : tr("暂无电影数据", "No movies yet"),
+                subtitle: tr("来源：豆瓣电影 Top250 / 冷门佳片 / 近期热门", "Source: Douban Top 250 / Gems / Trending")
+              })
+        );
+      } else {
+        list.forEach(function (item, idx) {
+          const selected = idx === currentIndex;
+          const ratingLabel = item.rating > 0 ? ("★ " + item.rating.toFixed(1)) : "";
+          const metaSub = [item.year || "", ratingLabel, item.honor ? localizeHonor(item.honor) : ""].filter(Boolean).join(" · ");
+          sidebarControls.push(
+            h("Row", {
+              key: "split-movie-" + item.id + "-" + idx,
+              fillWidth: true,
+              gap: 10,
+              padding: [7, 9],
+              radius: 10,
+              alignItems: "center",
+              background: selected ? "accentSoft" : "transparent",
+              hover: { background: "surfaceHover" },
+              onClick: function () {
+                currentIndex = idx;
+                detailNarrowOpen = true;
+                ensureMovieDetail(item);
+                $metrix.invalidate();
+              }
+            },
+              h("Image", {
+                key: "split-thumb-" + item.id,
+                src: item.cover,
+                referer: POSTER_REFERER,
+                width: 36,
+                height: 52,
+                radius: 6,
+                fit: "cover",
+                borderWidth: 1,
+                borderColor: "borderSubtle",
+                placeholderStatus: true,
+                alt: item.title
+              }),
+              h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 3 },
+                h("Text", { fontSize: 13, fontWeight: selected ? 650 : 600, textColor: "text", maxLines: 1 }, item.title),
+                metaSub ? h("Text", { fontSize: 11, textColor: "textMuted", fontFeatures: "tnum", maxLines: 1 }, metaSub) : null
+              )
+            )
+          );
+        });
+      }
+
+      const sidebar = h("Scroll", { fillWidth: true, fillHeight: true },
+        h("Column", { fillWidth: true, padding: [14, 14, 20, 14], gap: 10 }, ...sidebarControls)
+      );
+
+      let rightPane;
+      if (!m) {
+        rightPane = h("Column", { fillWidth: true, fillHeight: true, padding: [20, 20], justifyContent: "center" },
+          loading
+            ? $ui.skeleton({ variant: "article" })
+            : $ui.emptyState({
+                icon: "film",
+                title: tr("选择一部电影", "Select a movie"),
+                description: tr("从左侧片单中任选一部影片查看高清海报、豆瓣评分、演职员表与完整剧情简介。", "Choose a film on the left to inspect its poster, Douban score, credits, and full synopsis.")
+              })
+        );
+      } else {
+        const scoreText = m.rating > 0 ? m.rating.toFixed(1) : "--";
+        const votesText = formatRatingCount(m.ratingCount);
+        const metaLine = compactMetaLine(m);
+        const directors = Array.isArray(m.directors) && m.directors.length > 0 ? m.directors.join(" / ") : "";
+        const actors = Array.isArray(m.actors) && m.actors.length > 0 ? m.actors.join(" / ") : "";
+        const duration = Array.isArray(m.durations) && m.durations.length > 0 ? m.durations[0] : "";
+        const genres = Array.isArray(m.genres) && m.genres.length > 0 ? m.genres.join(" / ") : "";
+        const countries = Array.isArray(m.countries) && m.countries.length > 0 ? m.countries.join(" / ") : "";
+        const fullIntro = m.intro || m.quote || m.subtitle || tr("暂无详细剧情简介。", "No synopsis available.");
+        const loadingDetail = !!detailLoading[m.id] && !m.intro;
+
+        const kvItems = [];
+        if (directors) kvItems.push({ icon: "clapperboard", label: tr("导演", "Director"), value: directors });
+        if (actors) kvItems.push({ icon: "users", label: tr("主演", "Cast"), value: actors });
+        if (countries || duration) {
+          kvItems.push({
+            icon: "globe",
+            label: tr("地区 / 片长", "Region / Runtime"),
+            value: [countries, duration].filter(Boolean).join(" · ")
+          });
+        }
+        if (genres) kvItems.push({ icon: "tag", label: tr("类型", "Genres"), value: genres });
+        if (kvItems.length === 0 && m.subtitle) {
+          kvItems.push({ icon: "info", label: tr("信息", "Info"), value: m.subtitle });
+        }
+
+        rightPane = h("Scroll", { key: "douban-detail-" + m.id, fillWidth: true, fillHeight: true },
+          h("Column", { fillWidth: true, padding: [20, 24, 24, 24], gap: 16 },
+            h("Row", { fillWidth: true, gap: 20, alignItems: "start" },
+              h("Image", {
+                key: "detail-hero:" + m.id,
+                src: m.cover,
+                referer: POSTER_REFERER,
+                width: 156,
+                height: 226,
+                radius: 12,
+                fit: "cover",
+                borderWidth: 1,
+                borderColor: "borderSubtle",
+                placeholderStatus: true,
+                alt: m.title
+              }),
+              h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 8 },
+                h("Row", { fillWidth: true, gap: 6, alignItems: "center", wrap: true },
+                  m.honor ? $ui.badge(localizeHonor(m.honor), m.pool === "top" ? "warning" : (m.pool === "hot" ? "danger" : "accent")) : null,
+                  m.year ? $ui.badge(String(m.year), "neutral") : null,
+                  $ui.spacer(),
+                  $ui.iconButton({
+                    icon: "chevron-left",
+                    tooltip: tr("上一张海报", "Previous poster"),
+                    onClick: function () { stepPoster(-1); }
+                  }),
+                  countTag ? h("Text", { fontSize: 11.5, fontFeatures: "tnum", textColor: "textMuted" }, countTag) : null,
+                  $ui.iconButton({
+                    icon: "chevron-right",
+                    tooltip: tr("下一张海报", "Next poster"),
+                    onClick: function () { stepPoster(1); }
+                  })
+                ),
+                h("Text", { fontSize: 22, fontWeight: 650, lineHeight: 1.3, textColor: "text", wrap: true }, m.title),
+                m.originalTitle && m.originalTitle !== m.title
+                  ? h("Text", { fontSize: 12.5, textColor: "textFaint", wrap: true }, m.originalTitle)
+                  : null,
+                h("Row", { alignItems: "center", gap: 8, padding: [4, 0] },
+                  h("Icon", { name: "star", fontSize: 18, textColor: "warning" }),
+                  h("Text", { fontSize: 36, fontWeight: 300, letterSpacing: -1.2, fontFeatures: "tnum", textColor: "warning" }, scoreText),
+                  votesText ? h("Text", { fontSize: 12, fontFeatures: "tnum", textColor: "textMuted" }, votesText) : null
+                ),
+                metaLine ? h("Text", { fontSize: 12.5, textColor: "textMuted", wrap: true }, metaLine) : null,
+                h("Row", { gap: 8, wrap: true, padding: [4, 0, 0, 0] },
+                  h("Button", {
+                    key: "split-shuffle",
+                    variant: "soft",
+                    icon: "shuffle",
+                    onClick: function () { pickRandomPoster(); }
+                  }, tr("随机换一部", "Random Movie")),
+                  m.url
+                    ? h("Button", {
+                        key: "split-open-douban",
+                        variant: "ghost",
+                        icon: "external-link",
+                        onClick: function () { $metrix.openURL(m.url); }
+                      }, tr("在豆瓣打开", "Open Douban"))
+                    : null
+                )
+              )
+            ),
+            m.quote
+              ? $ui.card({ padding: [12, 16], gap: 4 },
+                  h("Text", { fontSize: 13.5, fontWeight: 500, textColor: "text", wrap: true }, "「" + m.quote + "」")
+                )
+              : null,
+            kvItems.length > 0
+              ? $ui.keyValue(kvItems, {
+                  layout: "grid",
+                  columns: Math.min(2, kvItems.length),
+                  minColumnWidth: 180,
+                  density: "comfortable",
+                  bordered: true
+                })
+              : null,
+            $ui.card({ padding: [14, 16], gap: 8 },
+              h("Row", { fillWidth: true, alignItems: "center" },
+                h("Text", { fontSize: 12, fontWeight: 600, textColor: "textMuted" }, tr("完整简介", "Full Synopsis")),
+                h("Spacer"),
+                loadingDetail ? h("Text", { fontSize: 11, textColor: "textFaint" }, tr("加载完整简介…", "Loading…")) : null
+              ),
+              h("Text", { fontSize: 13, lineHeight: 1.65, textColor: "textMuted", wrap: true }, fullIntro)
+            )
+          )
+        );
+      }
+
+      return $ui.masterDetail({
+        key: "douban-poster-split",
+        layout: "split",
+        preferredWidth: 980,
+        preferredHeight: 680,
+        fillHeight: true,
+        sidebarWidth: 340,
+        collapseWidth: 680,
+        activeDetail: detailNarrowOpen,
+        detailKey: m ? String(m.id) : "",
+        detailTitle: m ? m.title : tr("豆瓣每日海报", "Douban Poster"),
+        backLabel: tr("返回", "Back"),
+        onBack: function () {
+          detailNarrowOpen = false;
+          $metrix.invalidate();
+        },
+        sidebar: sidebar,
+        detail: rightPane
+      });
+    }
+
     export default {
       async scheduled(env) {
         lastLang = (env && env.lang) || "zh";
@@ -957,7 +1213,8 @@
             gap: 11,
             safeArea: true,
             containerProps: { fillHeight: true }
-          })
+          }),
+          detail: renderFullDetailView()
         };
       }
     };

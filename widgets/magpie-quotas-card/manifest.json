@@ -1,8 +1,14 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "magpie-quotas-card",
   "kind": "js",
   "name": "Magpie 额度卡片",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "author": "mcxen",
   "category": "dev",
   "icon": "gauge",
@@ -12,6 +18,16 @@
   ],
   "file": "widget.js",
   "sha256": "8d5c80d47b91b21d0814cccf9b1c80bdf0b9e47d9fdd9982d892f32784454e62",
+  "presentation": {
+    "windows": [
+      "home",
+      "menuBar",
+      "panel",
+      "desktop",
+      "detail"
+    ],
+    "primaryWindow": "home"
+  },
   "created_at": 1797233803653,
-  "updated_at": 1798446910475
+  "updated_at": 1798620107760
 }

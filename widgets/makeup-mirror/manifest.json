@@ -1,10 +1,19 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "makeup-mirror",
   "kind": "bar",
   "name": "化妆镜 · macOS",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "author": "mcxen",
   "category": "life",
+  "platforms": [
+    "macos"
+  ],
   "icon": "kubai:mirror",
   "description": "菜单栏原生化妆镜的启动入口说明（点击菜单栏镜子图标开启本机相机，预览由宿主原生窗口呈现，非面板内缩放/拖拽画布）；仅 macOS，需 camera-preview 权限。",
   "permissions": [
@@ -12,11 +21,17 @@
   ],
   "file": "widget.bar",
   "sha256": "717637ef5e1f81780a1eea20fe6e745d4114d4549cc09fd1997b018fac79f04f",
-  "created_at": 1797652953170,
-  "updated_at": 1798446910475,
   "preview": "preview.png",
   "preview_dark": "preview-dark.png",
-  "platforms": [
-    "macos"
-  ]
+  "presentation": {
+    "windows": [
+      "menuBar",
+      "panel",
+      "detail"
+    ],
+    "primaryWindow": "panel",
+    "detailLayout": "centered"
+  },
+  "created_at": 1797652953170,
+  "updated_at": 1798620107760
 }

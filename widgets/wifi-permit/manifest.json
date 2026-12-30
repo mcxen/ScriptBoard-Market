@@ -1,8 +1,14 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "wifi-permit",
   "kind": "bar",
   "name": "Wi-Fi 通行证",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "author": "mcxen",
   "category": "system",
   "icon": "wifi",
@@ -13,8 +19,16 @@
   ],
   "file": "widget.bar",
   "sha256": "c7664fe6563e16c6e3318be16b4457dedf0e5db893c010f6519df1badeb86f64",
-  "created_at": 1796575432063,
-  "updated_at": 1798446910475,
   "preview": "preview.png",
-  "preview_dark": "preview-dark.png"
+  "preview_dark": "preview-dark.png",
+  "presentation": {
+    "windows": [
+      "menuBar",
+      "panel",
+      "desktop"
+    ],
+    "primaryWindow": "panel"
+  },
+  "created_at": 1796575432063,
+  "updated_at": 1798620107760
 }

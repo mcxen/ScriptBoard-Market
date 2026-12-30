@@ -1,8 +1,14 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "sb-weather-bar",
   "kind": "bar",
   "name": "天气状态栏",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "author": "ScriptBoard 官方",
   "category": "life",
   "icon": "cloud-sun",
@@ -11,7 +17,17 @@
     "network"
   ],
   "file": "widget.bar",
-  "sha256": "2dd18568d24b30a005fce91045abaae5069f67a5a57a96da364dbf694e27267c",
+  "sha256": "eb09ef517d32b0c4cea516e1c63ca51ceba19133816d870c209938f29d48e090",
+  "presentation": {
+    "windows": [
+      "menuBar",
+      "panel",
+      "home",
+      "desktop",
+      "detail"
+    ],
+    "primaryWindow": "panel"
+  },
   "created_at": 1796293468105,
-  "updated_at": 1798446910475
+  "updated_at": 1798620107760
 }

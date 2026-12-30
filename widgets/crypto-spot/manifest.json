@@ -1,8 +1,14 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "crypto-spot",
   "kind": "js",
   "name": "加密货币行情",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "author": "ScriptBoard 官方",
   "category": "finance",
   "icon": "circle-dollar-sign",
@@ -12,6 +18,14 @@
   ],
   "file": "widget.js",
   "sha256": "8db006a59bdc516b08f9b14799238c690c9dd2f4eb62450421ba681153ce7414",
+  "presentation": {
+    "windows": [
+      "home",
+      "desktop",
+      "detail"
+    ],
+    "primaryWindow": "home"
+  },
   "created_at": 1796293449611,
-  "updated_at": 1798446910475
+  "updated_at": 1798620107760
 }

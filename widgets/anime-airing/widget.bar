@@ -1,5 +1,6 @@
-<bar protocol-version="0" version="1.1.3" id="anime-airing" title="放送日历 Anime Airing"
+<bar protocol-version="0" version="1.1.4" id="anime-airing" title="放送日历 Anime Airing"
      category="life" icon="calendar-days" material="glass"
+     surfaces="panel,detail" detail-layout="split"
      description="AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（含封面、标题、集数、评分、更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。"
      refresh="10m">
   <permissions>
@@ -37,6 +38,7 @@
     let lastError = null;
     let sortValue = "TIME";
     let queuedSort = null;
+    let detailShowId = 0;
 
     // Read $metrix.lang live on every render so SetLang takes effect without
     // recreating the persistent realm. Unknown locales (ja/ru in sandbox)
@@ -354,6 +356,165 @@
       };
     }
 
+    function renderDetailView(){
+      let activeShow = null;
+      if (detailShowId) {
+        for (let i = 0; i < shows.length; i++) {
+          if (shows[i].id == detailShowId) { activeShow = shows[i]; break; }
+        }
+      }
+      if (!activeShow && shows.length) activeShow = shows[0];
+
+      const listBody = [];
+      if (lastError && shows.length) {
+        listBody.push($ui.staleError(tr("刷新失败，显示缓存数据：", "Refresh failed, showing cached data: ") + lastError));
+      } else if (lastError) {
+        listBody.push($ui.empty({
+          icon: "alert-circle",
+          title: tr("放送数据获取失败", "Failed to load airing schedule"),
+          subtitle: lastError,
+          actionLabel: tr("重试", "Retry"),
+          onAction: retryRefresh
+        }));
+      } else if (loading && !shows.length) {
+        listBody.push($ui.skeleton("list", 6));
+      } else if (!shows.length) {
+        listBody.push($ui.empty({
+          icon: "calendar-days",
+          title: tr("未来 24 小时暂无更新", "No episodes in the next 24 hours"),
+          subtitle: tr("排期来自 AniList，刷新后自动同步", "Schedule from AniList, synced on refresh")
+        }));
+      }
+      shows.forEach(function(s){
+        const ms = s.airingAt * 1000;
+        const cd = countdown(ms);
+        const selected = activeShow && s.id === activeShow.id;
+        listBody.push(h("Row", {
+          key: "split-air-" + s.id,
+          fillWidth: true,
+          gap: 11,
+          padding: [8, 10],
+          radius: 10,
+          alignItems: "center",
+          background: selected ? "accentSoft" : "transparent",
+          hover: { background: "surfaceHover" },
+          onClick: function(){
+            detailShowId = s.id;
+            $metrix.invalidate();
+          }
+        },
+          coverBox(s, 42, 58),
+          h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 3 },
+            h("Text", { fontSize: 13, fontWeight: selected ? 650 : 600, singleLine: true }, s.title),
+            h("Row", { gap: 8, alignItems: "center" },
+              metaText("EP" + s.ep),
+              s.score ? metaText("★ " + s.score) : null
+            ),
+            metaText(timeLabel(s.airingAt), { fontSize: 10.5 })
+          ),
+          h("Text", {
+            fontSize: 12, fontWeight: 600, textColor: countdownTone(ms, cd.done),
+            singleLine: true, shrink: 0, fontFeatures: ["tnum"]
+          }, cd.text)
+        ));
+      });
+
+      const sidebar = h("Scroll", { fillWidth: true, fillHeight: true },
+        h("Column", { fillWidth: true, padding: [14, 14, 20, 14], gap: 10 },
+          $ui.topBar({
+            icon: "calendar-days",
+            title: tr("今日放送", "Airing Today"),
+            subtitle: shows.length
+              ? tr(shows.length + " 部即将更新", shows.length + " upcoming")
+              : (lastError ? tr("刷新失败", "Refresh failed") : (loading ? tr("正在加载…", "Loading…") : tr("暂无数据", "No data"))),
+            loading: loading,
+            onRefresh: retryRefresh
+          }),
+          $ui.divider(),
+          ...listBody
+        )
+      );
+
+      let rightPane;
+      if (!activeShow) {
+        rightPane = h("Column", { fillWidth: true, fillHeight: true, padding: [20, 20], justifyContent: "center" },
+          loading
+            ? $ui.skeleton({ variant: "article" })
+            : $ui.emptyState({
+                icon: "calendar-days",
+                title: tr("选择一部番剧", "Select an anime"),
+                description: tr("在左侧放送排期中选择任意番剧查看开播倒计时、评分与 AniList 详情。", "Pick any show on the left to inspect its airing countdown, score, and AniList details.")
+              })
+        );
+      } else {
+        const cd = countdown(activeShow.airingAt * 1000);
+        const kvItems = [
+          { icon: "film", label: tr("集数", "Episode"), value: "EP" + activeShow.ep },
+          { icon: "star", label: tr("评分", "Score"), value: activeShow.score ? (activeShow.score + " / 100") : "—" },
+          { icon: "users", label: tr("热度", "Popularity"), value: fmtCompact(activeShow.pop) },
+          { icon: "clock", label: tr("更新时间", "Airing time"), value: timeLabel(activeShow.airingAt) }
+        ];
+        rightPane = h("Scroll", { key: "air-detail-" + activeShow.id, fillWidth: true, fillHeight: true },
+          h("Column", { fillWidth: true, padding: [20, 24, 24, 24], gap: 16 },
+            h("Row", { fillWidth: true, gap: 18, alignItems: "start" },
+              coverBox(activeShow, 128, 180),
+              h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 10 },
+                h("Row", { fillWidth: true, alignItems: "center", gap: 8, wrap: true },
+                  $ui.badge(cd.done ? tr("已更新", "Aired") : tr("即将放送", "Upcoming"), cd.done ? "success" : "accent"),
+                  $ui.badge("EP" + activeShow.ep, "neutral"),
+                  $ui.spacer(),
+                  activeShow.siteUrl
+                    ? h("Button", {
+                        key: "open-anilist",
+                        variant: "soft",
+                        icon: "external-link",
+                        onClick: function(){ $metrix.openURL(activeShow.siteUrl); }
+                      }, "AniList")
+                    : null
+                ),
+                h("Text", { fontSize: 21, fontWeight: 650, lineHeight: 1.35, textColor: "text", wrap: true }, activeShow.title),
+                h("Text", {
+                  fontSize: 36, fontWeight: 300, letterSpacing: -1.0,
+                  textColor: cd.done ? "success" : "accent", fontFeatures: ["tnum"]
+                }, cd.done ? tr("已更新", "Aired") : cd.text),
+                h("Text", { fontSize: 13, textColor: "textMuted", fontFeatures: ["tnum"] },
+                  timeLabel(activeShow.airingAt) + " " + tr("更新", "airing")
+                )
+              )
+            ),
+            $ui.divider(),
+            $ui.keyValue(kvItems, {
+              layout: "grid",
+              columns: 2,
+              minColumnWidth: 160,
+              density: "comfortable",
+              bordered: true
+            })
+          )
+        );
+      }
+
+      return $ui.masterDetail({
+        key: "anime-airing-split",
+        layout: "split",
+        preferredWidth: 960,
+        preferredHeight: 660,
+        fillHeight: true,
+        sidebarWidth: 350,
+        collapseWidth: 680,
+        activeDetail: Boolean(detailShowId),
+        detailKey: activeShow ? String(activeShow.id) : "",
+        detailTitle: activeShow ? activeShow.title : tr("今日放送", "Airing Today"),
+        backLabel: tr("返回", "Back"),
+        onBack: function(){
+          detailShowId = 0;
+          $metrix.invalidate();
+        },
+        sidebar: sidebar,
+        detail: rightPane
+      });
+    }
+
     export default {
       async scheduled(env){ if (env && env.lang) activeLang = String(env.lang); await refreshData(env); },
       render(env){
@@ -374,7 +535,8 @@
           panel: $ui.navStack(nav, {
             list: function(){ return renderList(); },
             detail: function(p){ return renderDetail(p); }
-          }, { preferredWidth: 340, padding: [10, 16, 16, 16], gap: 12, safeArea: true })
+          }, { preferredWidth: 340, padding: [10, 16, 16, 16], gap: 12, safeArea: true }),
+          detail: renderDetailView()
         };
       }
     };

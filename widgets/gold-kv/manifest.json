@@ -1,8 +1,14 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "gold-kv",
   "kind": "js",
   "name": "黄金实时看板",
-  "version": "2.1.3",
+  "version": "2.1.4",
   "author": "ScriptBoard 官方",
   "category": "finance",
   "icon": "coins",
@@ -12,6 +18,16 @@
   ],
   "file": "widget.js",
   "sha256": "60dd6552945ad80c1105231d930a6049e924e175fb2319170d6bf16e2056a350",
+  "presentation": {
+    "windows": [
+      "home",
+      "menuBar",
+      "panel",
+      "desktop",
+      "detail"
+    ],
+    "primaryWindow": "home"
+  },
   "created_at": 1796293440900,
-  "updated_at": 1798446910475
+  "updated_at": 1798620107760
 }

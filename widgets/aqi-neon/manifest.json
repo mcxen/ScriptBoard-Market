@@ -1,8 +1,14 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "aqi-neon",
   "kind": "js",
   "name": "空气质量霓虹条",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": "ScriptBoard 官方",
   "category": "life",
   "icon": "wind",
@@ -12,6 +18,14 @@
   ],
   "file": "widget.js",
   "sha256": "b7a302ff1c27fe4133c61c5a8e1f652f91b1168c19aefd629eb02ca6f30a8d23",
+  "presentation": {
+    "windows": [
+      "home",
+      "desktop",
+      "detail"
+    ],
+    "primaryWindow": "home"
+  },
   "created_at": 1796293455747,
-  "updated_at": 1798446910475
+  "updated_at": 1798620107760
 }

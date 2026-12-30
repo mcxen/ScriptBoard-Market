@@ -18,6 +18,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/wifi-permit/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/wifi-permit/preview-dark.png" width="310" alt="Preview">
 
-mcxen · v1.0.3 · [查看组件源码](../widgets/wifi-permit/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/wifi-permit/en.html)
+mcxen · v1.0.4 · [查看组件源码](../widgets/wifi-permit/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/wifi-permit/en.html)
 
 </details>

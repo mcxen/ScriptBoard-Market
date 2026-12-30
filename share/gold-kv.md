@@ -18,6 +18,6 @@
 
 
 
-ScriptBoard 官方 · v2.1.3 · [查看组件源码](../widgets/gold-kv/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/gold-kv/en.html)
+ScriptBoard 官方 · v2.1.4 · [查看组件源码](../widgets/gold-kv/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/gold-kv/en.html)
 
 </details>

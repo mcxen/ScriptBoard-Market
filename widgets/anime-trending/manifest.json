@@ -1,8 +1,14 @@
 {
+  "format": "scriptboard.package",
+  "formatVersion": 1,
+  "entry": "component.ir.json",
+  "hostApi": {
+    "min": 1
+  },
   "id": "anime-trending",
   "kind": "bar",
   "name": "热度榜 Anime Trending",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "author": "mcxen",
   "category": "life",
   "icon": "trending-up",
@@ -11,9 +17,19 @@
     "network"
   ],
   "file": "widget.bar",
-  "sha256": "e488a4060d1a4c29b056f70acfe7113b68311d0989e1f43da1cf5fe9f142b441",
-  "created_at": 1796712000753,
-  "updated_at": 1798446910475,
+  "sha256": "97f1d9c8fe0ba31666f05105e6a57a1a2161116c9676c6f53a6760e9cf835dc8",
   "preview": "preview.png",
-  "preview_dark": "preview-dark.png"
+  "preview_dark": "preview-dark.png",
+  "presentation": {
+    "windows": [
+      "menuBar",
+      "panel",
+      "desktop",
+      "detail"
+    ],
+    "primaryWindow": "panel",
+    "detailLayout": "split"
+  },
+  "created_at": 1796712000753,
+  "updated_at": 1798620771551
 }
