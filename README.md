@@ -4,21 +4,24 @@
 
 [浏览组件与安装指南](./share/) · [Open SLUM 监控](./share/open-slum.md) · [下载盯盯板](https://github.com/mcxen/ScriptBoard/releases/latest)
 
-Open, GitHub-backed widget registry for [ScriptBoard](https://github.com/mcxen/ScriptBoard) supporting both home dashboard `.js` scripts and `.bar` XML menu-bar/sidebar components.
+The [ScriptBoard](https://github.com/mcxen/ScriptBoard) community market publishes one SBA v1 package per component. Open the component in ScriptBoard or choose **Download package (.sba)** on its share page to install manually.
 
-## How It Works
+## How it works
 
-- **Zero-Login Direct Publish**: Users publish directly from the ScriptBoard app (no login, no manual PR needed). The stateless gateway at `https://scriptboard.pages.dev/api/market/publish` validates the widget and commits it atomically into `widgets/<id>/` along with `index.json`.
-- **Transparent & Auditable**: Every published widget lives here in plain text with its `manifest.json` and source file (`widget.js` or `widget.bar`).
-- **Open Catalog**: `index.json` is always up to date and can be consumed directly by ScriptBoard or any custom client.
+- Publish directly from the ScriptBoard app without signing in or opening a pull request. The gateway at `https://scriptboard.pages.dev/api/market/publish` validates the submission and commits the component sources and `index.json` together.
+- Each directory under `widgets/` contains the auditable sources for one component. The manifest declares its windows and the IR selects a single provider.
+- `index.json` lists the components. The share build emits `w/<id>/<id>.sba` along with each install page.
+- When authoring through ScriptBoard MCP, use `sba_create` with the manifest and provider source. Include optional previews and documentation in the same package.
 
-## Directory Structure
+## Directory structure
 
 ```text
-widgets/
-└── <id>/
-    ├── manifest.json
-    └── widget.js | widget.bar
+widgets/<id>/
+    manifest.json
+    component.ir.json
+    widget.js or widget.bar
+    preview.png and preview-dark.png (optional)
+    README.md, CHANGELOG.md and mock.json (optional)
 ```
 
 ## Validation
@@ -27,4 +30,6 @@ Run locally with Node 20+:
 
 ```bash
 node scripts/build-index.mjs --check
+npm ci --prefix scripts/share --ignore-scripts
+npm run build --prefix scripts/share
 ```

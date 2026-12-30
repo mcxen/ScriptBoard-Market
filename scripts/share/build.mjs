@@ -1,4 +1,5 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { zipSync } from "fflate";
 import { initWasm } from "@resvg/resvg-wasm";
 import { artwork, escape, origin, previewData, previewFile, renderPNG, repo, validID } from "./art.js";
 import { page } from "./page.js";
@@ -42,6 +43,39 @@ ${plain(widget.author)} · v${plain(widget.version)} · [查看组件源码](../
 `;
 }
 
+// Include only the declared provider, previews and fixed optional documents.
+// The share pages and the archive use the same preview bytes.
+async function buildPackage(src, dest, widget) {
+  const provider = widget.file || `widget.${widget.kind}`;
+  const previews = [previewFile(widget), previewFile(widget, true)].filter(Boolean);
+  const entries = await readdir(src, { withFileTypes: true });
+  const files = new Set(entries.filter(entry => entry.isFile()).map(entry => entry.name));
+  const names = ["manifest.json", "component.ir.json", provider, ...previews];
+  for (const name of ["README.md", "CHANGELOG.md", "mock.json"]) {
+    if (files.has(name)) names.push(name);
+  }
+  if (widget.format !== "scriptboard.package" || widget.formatVersion !== 1 ||
+      widget.entry !== "component.ir.json" || !/^widget\.(js|bar)$/.test(provider) ||
+      previews.length !== [widget.preview, widget.preview_dark].filter(Boolean).length ||
+      new Set(names).size !== names.length) {
+    throw new Error(`Invalid SBA declaration in ${widget.id}`);
+  }
+  const archive = {};
+  let total = 0;
+  for (const name of names.sort()) {
+    if (!files.has(name)) throw new Error(`Missing package file ${widget.id}/${name}`);
+    const data = await readFile(`${src}/${name}`);
+    total += data.length;
+    if (data.length > (2 << 20) || total > (16 << 20)) throw new Error(`SBA size limit exceeded in ${widget.id}`);
+    if (name === "mock.json") JSON.parse(data.toString("utf8"));
+    if (previews.includes(name)) await writeFile(`${dest}/${name}`, data);
+    archive[name] = data;
+  }
+  const raw = zipSync(archive, { mtime: new Date(1980, 0, 1) });
+  await writeFile(`${dest}/${widget.id}.sba`, raw);
+  return previews.length ? previewData(archive[previews[0]]) : undefined;
+}
+
 await rm(out, { recursive: true, force: true });
 await mkdir(out);
 await mkdir(guides, { recursive: true });
@@ -57,12 +91,7 @@ for (const id of await readdir(widgets)) {
   if (widget.id !== id) throw new Error(`Invalid manifest for ${id}`);
   const dest = `${out}/w/${id}`;
   await mkdir(dest, { recursive: true });
-  let preview;
-  for (const file of [previewFile(widget), previewFile(widget, true)].filter(Boolean)) {
-    const data = await readFile(`${src}/${file}`);
-    if (!preview) preview = previewData(data);
-    await writeFile(`${dest}/${file}`, data);
-  }
+  const preview = await buildPackage(src, dest, widget);
   const video = id === "open-slum" && (await readdir("../../media")).includes("open-slum.mp4");
   if (video) await cp("../../media/open-slum.mp4", `${dest}/demo.mp4`);
   for (const poster of [false, true]) {
@@ -254,4 +283,4 @@ await writeFile(
   `${out}/en.html`,
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f4f0"><link rel="icon" type="image/svg+xml" href="${favicon}"><meta name="description" content="Discover, preview and install free community widgets for ScriptBoard."><meta property="og:title" content="Community widgets — ScriptBoard"><title>Community widgets — ScriptBoard</title><link rel="stylesheet" href="./catalog.css?v=2"></head><body>${ui("en")}</body></html>`
 );
-console.log(`Generated ${catalog.length} widget guides and posters`);
+console.log(`Generated ${catalog.length} SBA packages, guides and posters`);

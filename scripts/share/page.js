@@ -254,6 +254,10 @@ export function page(widget, en) {
           <dd>${permsSummary}</dd>
         </div>
         <div class="spec-row">
+          <dt>${tr("离线安装", "Manual install")}</dt>
+          <dd><a class="spec-link" href="./${id}.sba" download="${id}.sba">${tr("下载组件包", "Download package")} (.sba) ↓</a></dd>
+        </div>
+        <div class="spec-row">
           <dt>${tr("开源审查", "Source")}</dt>
           <dd><a class="spec-link" href="${sourceURL}" rel="noopener noreferrer" target="_blank">widgets/${id} ↗</a></dd>
         </div>
