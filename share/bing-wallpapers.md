@@ -2,7 +2,7 @@
 
 # 必应每日壁纸
 
-必应每日 4K 高清壁纸轮播卡片，自动本地缓存历史图片并可一键打开来源。
+在首页和桌面翻阅必应每日风景，打开详情可查看完整照片、拍摄地点和摄影署名，保存壁纸或访问来源。
 
 **[下载盯盯板](https://github.com/mcxen/ScriptBoard/releases/latest)**　 ·　 [打开组件 / 选择系统](https://b.xpai.uk/ScriptBoard-Market/w/bing-wallpapers/)　 ·　 [保存二维码海报](https://b.xpai.uk/ScriptBoard-Market/w/bing-wallpapers/poster.png)
 
@@ -16,8 +16,8 @@
 <details>
 <summary>预览与来源 · Preview and source</summary>
 
+<img src="https://b.xpai.uk/ScriptBoard-Market/w/bing-wallpapers/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/bing-wallpapers/preview-dark.png" width="310" alt="Preview">
 
-
-ScriptBoard 官方 · v1.2.3 · [查看组件源码](../widgets/bing-wallpapers/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/bing-wallpapers/en.html)
+ScriptBoard 官方 · v1.3.0 · [查看组件源码](../widgets/bing-wallpapers/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/bing-wallpapers/en.html)
 
 </details>

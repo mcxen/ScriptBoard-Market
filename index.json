@@ -1,8 +1,42 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798620771551,
+  "updated_at": 1798632484216,
   "widgets": [
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "bing-wallpapers",
+      "kind": "js",
+      "name": "必应每日壁纸",
+      "version": "1.3.0",
+      "author": "ScriptBoard 官方",
+      "category": "life",
+      "icon": "image",
+      "description": "在首页和桌面翻阅必应每日风景，打开详情可查看完整照片、拍摄地点和摄影署名，保存壁纸或访问来源。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "d53e2071c42c7cd89845980f39cf17873ec36c8339a0eed151cd97dcfc1ad66e",
+      "presentation": {
+        "windows": [
+          "home",
+          "desktop",
+          "detail"
+        ],
+        "primaryWindow": "home",
+        "detailLayout": "full"
+      },
+      "created_at": 1796293465046,
+      "updated_at": 1798632484216,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
     {
       "format": "scriptboard.package",
       "formatVersion": 1,
@@ -275,37 +309,6 @@
         "primaryWindow": "home"
       },
       "created_at": 1796293455747,
-      "updated_at": 1798620107760
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "bing-wallpapers",
-      "kind": "js",
-      "name": "必应每日壁纸",
-      "version": "1.2.3",
-      "author": "ScriptBoard 官方",
-      "category": "life",
-      "icon": "sun",
-      "description": "必应每日 4K 高清壁纸轮播卡片，自动本地缓存历史图片并可一键打开来源。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "2b1a819c90439e7ab1f5ed597d0f23976986f6f319978ab27561c351e6eee2f5",
-      "presentation": {
-        "windows": [
-          "home",
-          "desktop",
-          "detail"
-        ],
-        "primaryWindow": "home"
-      },
-      "created_at": 1796293465046,
       "updated_at": 1798620107760
     },
     {

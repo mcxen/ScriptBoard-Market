@@ -1,123 +1,103 @@
-// 必应壁纸：必应每日图片，两页共 16 张（去重），来自 bing.com（无需 key）。
-// 图片在卡片里轮播，每张都会缓存到本机并保留历史；每张可以打开来源页或复制链接。
-// 语言：meta({lang}) 和 render(ctx) 都带 lang（"zh" 或 "en"）。
-// Language: meta({lang}) and render(ctx) both get lang ("zh" or "en").
-let EN = false;
-const t = (zh, en) => (EN ? en : zh);
+// One image deck is shared by the home card, desktop and full detail view.
+// Keep the original 1080p URLs so that existing cached photos are reused.
+const origin = "https://www.bing.com";
+const languages = ["zh", "en", "ja", "ru"];
+const markets = ["zh-CN", "en-US", "ja-JP", "ru-RU"];
+function locale(lang) {
+  const index = languages.indexOf(lang || "zh");
+  return index < 0 ? 1 : index;
+}
+const names = ["必应每日壁纸", "Bing wallpapers", "Bing の日替わり壁紙", "Обои Bing"];
+const descriptions = [
+  "浏览每日风景，查看地点和摄影署名，保存喜欢的壁纸。",
+  "Explore daily photos, see the location and credits, and save your favorites.",
+  "日替わりの写真を閲覧し、撮影場所やクレジットを確認して壁紙を保存できます。",
+  "Смотрите фото дня, узнавайте место съёмки и автора, сохраняйте обои.",
+];
 
-export function meta(a) {
-  EN = !!a && a.lang === "en";
+export function meta(env) {
+  const lang = locale(env && env.lang);
   return {
-    name: t("必应壁纸", "Bing wallpapers"),
-    description: t("必应每日图片，可以翻看、收集和打开来源", "Bing's daily pictures: browse, keep, open the source"),
-    version: "1.2.2",
-    platforms: ["desktop", "mobile"],
-    needs: ["network"],
-    icon: "sun",
+    name: names[lang], description: descriptions[lang], version: "1.3.0",
+    platforms: ["desktop", "mobile"], needs: ["network"],
+    icon: "image", category: "life", defaultSize: "large",
     sources: {
-      // Two pages of eight: the archive's idx is the first picture of each page.
       bing: {
-        url: "https://www.bing.com/HPImageArchive.aspx?format=js&n=8&pid=hp&uhd=1&uhdwidth=3840&uhdheight=2160&mkt=zh-CN",
+        url: origin + "/HPImageArchive.aspx?format=js&n=8&pid=hp&mkt=" + markets[lang],
         paging: { param: "idx", start: 0, step: 8, pages: 2, items: "images" },
       },
     },
   };
 }
 
-// The picture's id, from its address: the OHR name, or its date.
-function idOf(i) {
-  const m = /OHR\.([^_&./]+)/i.exec(String(i.urlbase || i.url || ""));
-  return m ? m[1] : String(i.startdate || i.url || "");
+function text(value) {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
 }
 
-// The copyright text without its credit in brackets: "Hill (© Someone)" is "Hill".
-function titleOf(i) {
-  const c = String(i.copyright || "").trim();
-  return c.replace(/\s*\([^()]*(?:©|\bc\b)[^()]*\)\s*$/i, "").trim() || idOf(i);
+function bingURL(value) {
+  const path = text(value);
+  if (/^\/[^/\\]/.test(path)) return origin + path;
+  return /^https:\/\/(?:www\.|cn\.)?bing\.com\//i.test(path) ? path : "";
 }
 
-// A date in the archive's form, 20261119, as 2026-11-19.
-function dateOf(i) {
-  const d = String(i.startdate || "");
-  return d.length === 8 ? d.slice(0, 4) + "-" + d.slice(4, 6) + "-" + d.slice(6, 8) : d;
+function photo(item) {
+  if (!item || typeof item !== "object") return null;
+  const base = bingURL(item.urlbase);
+  if (!base) return null;
+  const stamp = String(item.startdate || "");
+  const date = /^\d{8}$/.test(stamp)
+    ? stamp.slice(0, 4) + "-" + stamp.slice(4, 6) + "-" + stamp.slice(6) : "";
+  const copyright = text(item.copyright);
+  const byline = /[（(]\s*(©[^）)]+)[）)]\s*$/.exec(copyright);
+  const credit = byline ? byline[1].trim() : "";
+  const subject = byline ? copyright.slice(0, byline.index).trim() : copyright;
+  const title = text(item.title) || subject;
+  const location = subject !== title ? subject : "";
+  // A single caption remains useful for sharing, filenames and older clients.
+  const caption = [date, title || location || "Bing"].filter(Boolean).join(" · ");
+  return {
+    url: base + "_1920x1080.jpg", source: bingURL(item.copyrightlink),
+    caption, title, date, location, credit,
+  };
 }
 
 export function render(ctx) {
-  EN = ctx.lang === "en";
-  const title = t("必应壁纸", "Bing wallpapers");
+  const lang = locale(ctx.lang);
   const src = ctx.sources && ctx.sources.bing;
-  if (!src || src.error || !Array.isArray(src)) {
-    const why = src && src.error ? String(src.error) : t("无数据", "no data");
-    return {
-      title: title,
-      icon: "sun",
-      big: "--",
-      sub: t("未能取到图片：", "Could not fetch pictures: ") + why,
-      lines: [t("请检查网络后刷新", "Check the network and refresh")],
-      chart: null,
-      images: [],
-      layout: { title: "show" },
-    };
-  }
-  const seen = {};
   const images = [];
-  for (const i of src) {
-    // Defensive: a malformed feed may contain null/string entries.
-    if (!i || typeof i !== "object") continue;
-    const id = idOf(i);
-    if (!id || seen[id] || !i.urlbase) continue;
-    seen[id] = true;
-    const page = i.copyrightlink ? "https://www.bing.com" + i.copyrightlink : "";
-    images.push({
-      url: "https://www.bing.com" + i.urlbase + "_1920x1080.jpg",
-      caption: [dateOf(i), titleOf(i)].filter((x) => x).join("  "),
-      source: page,
-    });
+  const seen = new Set();
+  if (Array.isArray(src)) {
+    for (const item of src) {
+      const img = photo(item);
+      if (!img) continue;
+      const match = /OHR\.([^_&./]+)/i.exec(img.url);
+      const id = match ? match[1].toLowerCase() : img.url;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      images.push(img);
+    }
   }
   const total = images.length;
-  if (total === 0) {
-    // A successful feed that yielded no usable images must not show a naked 0.
-    return {
-      title: title,
-      icon: "sun",
-      big: "--",
-      sub: t("暂无可展示的壁纸", "No wallpapers available right now"),
-      lines: [t("Bing 图片源可能暂时不可用，稍后刷新试试", "The Bing feed may be temporarily unavailable; refresh later")],
-      chart: null,
-      images: [],
-      layout: { title: "show" },
-    };
-  }
-  const idx = (((ctx.page || 0) % total) + total) % total;
-  const cur = images[idx];
-  const actions = [];
-  if (cur) {
-    actions.push({ id: "save", label: t("保存", "Save"), icon: "download", action: "save_image" });
-    if (ctx.platform && ctx.platform.kind === "mobile") {
-      actions.push({ id: "share", label: t("分享", "Share"), action: "share_image" });
-    }
-    if (cur.source) {
-      actions.push({ id: "source", label: t("打开来源", "Open source"), icon: "globe", action: "open_url:" + cur.source });
-    }
-    actions.push({ id: "copy", label: t("复制链接", "Copy link"), icon: "copy", action: "copy:" + cur.url });
-  }
-  return {
-    title: title,
-    icon: "sun",
-    big: String(total),
-    sub: t("共 " + total + " 张每日壁纸，拖拽或点击翻看", total + " daily pictures, swipe or click to browse"),
-    lines: [],
-    chart: null,
-    images: images,
-    pager: {
-      total: total,
-      index: idx,
-      label: cur.caption,
-      showProgress: true,
-      drag: true,
-      wrap: true,
-    },
-    actions: actions,
-    layout: { title: "show" },
+  const result = {
+    title: names[lang], icon: "image", images, chart: null, lines: [],
+    big: total ? String(total) : "—",
+    sub: ["每日一图", "Photo of the day", "今日の一枚", "Фото дня"][lang],
+    layout: { image: "wallpaper", title: "hide", actions: "hover" },
   };
+  if (!total) {
+    result.layout.title = "show";
+    result.sub = src && src.error
+      ? ["无法获取壁纸，请检查网络后刷新", "Check your connection and refresh", "接続を確認して更新してください", "Проверьте подключение и обновите"][lang]
+      : ["暂无可用壁纸，稍后刷新试试", "No photos yet. Refresh later.", "画像がありません。後でもう一度更新してください。", "Пока нет фото. Обновите позже."][lang];
+    return result;
+  }
+  const page = Number.isInteger(ctx.page) ? ctx.page : 0;
+  const index = ((page % total) + total) % total;
+  result.pager = {
+    key: "images", total, index, label: images[index].caption,
+    showProgress: total > 1, drag: true, wrap: true,
+  };
+  // Let the host bind save, share, source and copy to the visible cached
+  // image, including images that have already left the two archive pages.
+  return result;
 }
