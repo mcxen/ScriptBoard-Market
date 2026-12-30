@@ -8,7 +8,7 @@
   "id": "crypto-spot",
   "kind": "js",
   "name": "加密货币行情",
-  "version": "1.2.3",
+  "version": "1.3.0",
   "author": "ScriptBoard 官方",
   "category": "finance",
   "icon": "circle-dollar-sign",
@@ -17,15 +17,20 @@
     "network"
   ],
   "file": "widget.js",
-  "sha256": "8db006a59bdc516b08f9b14799238c690c9dd2f4eb62450421ba681153ce7414",
+  "sha256": "c362c99dc549936b8762835fe55eec543975f424357fc9334d01a16401c2e271",
   "presentation": {
     "windows": [
       "home",
+      "menuBar",
+      "panel",
       "desktop",
       "detail"
     ],
-    "primaryWindow": "home"
+    "primaryWindow": "home",
+    "detailLayout": "full"
   },
   "created_at": 1796293449611,
-  "updated_at": 1798620107760
+  "updated_at": 1798634073520,
+  "preview": "preview.png",
+  "preview_dark": "preview-dark.png"
 }

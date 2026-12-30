@@ -8,22 +8,27 @@
   "id": "year-countdown",
   "kind": "js",
   "name": "年度与节日倒计时",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "author": "ScriptBoard 官方",
   "category": "life",
   "icon": "bell",
   "description": "自动计算年度进度、月底、季末与下个周末倒计时，纯离线可用。",
   "permissions": [],
   "file": "widget.js",
-  "sha256": "bc30a4ea9dd7161d63a685df6f9c8b0a53d411adb8e878ebbed2639e985e1e16",
+  "sha256": "de2850bf34dd53cf3b73b8c5ac0a5faef6fc297752dfb527ef747634111f860d",
   "presentation": {
     "windows": [
       "home",
+      "menuBar",
+      "panel",
       "desktop",
       "detail"
     ],
-    "primaryWindow": "home"
+    "primaryWindow": "home",
+    "detailLayout": "centered"
   },
   "created_at": 1796293461836,
-  "updated_at": 1798620107760
+  "updated_at": 1798634073695,
+  "preview": "preview.png",
+  "preview_dark": "preview-dark.png"
 }

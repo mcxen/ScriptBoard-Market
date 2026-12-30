@@ -50,8 +50,9 @@ export function meta(a) {
       "京东金融秒级实时金价、周大福官方牌价与金投网品牌门市金价",
       "JD Finance live gold, Chow Tai Fook official prices & brand store quotes"
     ),
-    version: "2.1.3",
+    version: "2.2.0",
     platforms: ["desktop", "mobile"],
+    defaultSize: "large",
     needs: ["network"],
     icon: "coins",
     menubar: true,
@@ -423,10 +424,10 @@ export function render(ctx) {
       icon: "dot",
       refreshSec: 15,
     },
-    menu: menu,
+    menu: [{ label: t("打开黄金看板", "Open gold dashboard"), action: "open" }, ...menu],
     actions: actions,
     chart: { type: "kv", kv: kv },
-    layout: { legend: "hide" },
+    layout: { title: "show", legend: "hide" },
     dataAt: dataAt,
   };
 }

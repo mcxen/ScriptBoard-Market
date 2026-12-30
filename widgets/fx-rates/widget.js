@@ -46,8 +46,9 @@ export function meta(a) {
       "CNY 与常见货币实时汇率、分时/历史曲线与菜单栏多币种速览",
       "Real-time CNY exchange rates, intraday & historical curves, and menu bar tracker"
     ),
-    version: "2.0.3",
+    version: "2.1.0",
     platforms: ["desktop", "mobile"],
+    defaultSize: "large",
     needs: ["network"],
     icon: "dollar-sign",
     menubar: true,
@@ -508,9 +509,9 @@ export function render(ctx) {
       icon: "dot",
       refreshSec: 30,
     },
-    menu: menu,
+    menu: [{ label: t("查看汇率走势", "Open exchange rates"), action: "open" }, ...menu],
     actions: actions,
     chart: chart,
-    layout: { title: "show" },
+    layout: { title: "show", stats: "hide" },
   };
 }

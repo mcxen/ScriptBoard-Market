@@ -8,7 +8,7 @@
   "id": "agy-resets-card",
   "kind": "js",
   "name": "AgyResets · 卡片版",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "author": "ScriptBoard 社区",
   "category": "other",
   "icon": "rotate-ccw",
@@ -17,7 +17,7 @@
     "network"
   ],
   "file": "widget.js",
-  "sha256": "35ba7e31ce8ea050a684a0749fae36767e789a2e87e6538f3a3803c9014db820",
+  "sha256": "0418f66084de4a7fe14022781a4c71ff00f9efe77d1cf88386b0c2ebd1c3ce46",
   "presentation": {
     "windows": [
       "home",
@@ -26,8 +26,11 @@
       "desktop",
       "detail"
     ],
-    "primaryWindow": "home"
+    "primaryWindow": "home",
+    "detailLayout": "full"
   },
   "created_at": 1796572821093,
-  "updated_at": 1798620107760
+  "updated_at": 1798634073478,
+  "preview": "preview.png",
+  "preview_dark": "preview-dark.png"
 }

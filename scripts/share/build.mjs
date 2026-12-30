@@ -14,8 +14,13 @@ function markdown(widget, video) {
   const id = widget.id;
   const base = `${origin}/w/${id}`;
   const name = plain(widget.name);
-  const last = widget.kind === "bar" ? "打开菜单栏开关，按需允许联网" : "完成配置并添加到首页";
+  const windows = widget.presentation.windows;
+  const last = windows.includes("home") && windows.includes("menuBar")
+    ? "可按需添加到首页或打开菜单栏开关"
+    : windows.includes("home") ? "完成配置并添加到首页" : "打开菜单栏开关，按需配置组件";
   const slum = id === "open-slum";
+  const migration = widget.sqlite
+    ? "首次升级会将已有本地状态迁移到 SQLite，原数据文件保留。升级后仅能回退到同样支持 SQLite 的版本。\n\n" : "";
   const note = slum ? "绿色表示内容已验证，蓝色表示站点可达但内容未经验证。右侧是最新记录。默认每 10 分钟更新，故障和恢复提醒可选。\n\n" : "";
   return `[![${name}](${base}/cover.png)](${base}/)
 
@@ -23,14 +28,14 @@ function markdown(widget, video) {
 
 ${plain(widget.description)}
 
-**[下载盯盯板](${releases})**　 ·　 [打开组件 / 选择系统](${base}/)　 ·　 [保存二维码海报](${base}/poster.png)${video ? `　 ·　 [观看演示](${base}/demo.mp4)` : ""}
+**[下载盯盯板](${releases})**　 ·　 [打开组件 / 选择系统](${base}/)　 ·　 [下载 SBA 包](${base}/${id}.sba)　 ·　 [保存二维码海报](${base}/poster.png)${video ? `　 ·　 [观看演示](${base}/demo.mp4)` : ""}
 
 ## 两步安装
 
 1. 在盯盯板打开 **社区**，搜索 **${name}**，确认权限后点 **安装**。
 2. 点 **查看**，${last}。${slum ? "点击菜单栏的数字查看分组，再点分组查看近 4 小时的变化。" : ""}
 
-${note}如果旧版社区加载失败，在 **设置 → 社区** 把社区地址改为 \`${repo}\`，刷新后重新搜索。
+${migration}${note}如果旧版社区加载失败，在 **设置 → 社区** 把社区地址改为 \`${repo}\`，刷新后重新搜索。
 
 <details>
 <summary>预览与来源 · Preview and source</summary>
@@ -73,7 +78,11 @@ async function buildPackage(src, dest, widget) {
   }
   const raw = zipSync(archive, { mtime: new Date(1980, 0, 1) });
   await writeFile(`${dest}/${widget.id}.sba`, raw);
-  return previews.length ? previewData(archive[previews[0]]) : undefined;
+  return {
+    preview: previews.length ? previewData(archive[previews[0]]) : undefined,
+    sqlite: JSON.parse(archive["component.ir.json"].toString("utf8")).storage === "sqlite-kv.v1",
+    sample: files.has("mock.json")
+  };
 }
 
 await rm(out, { recursive: true, force: true });
@@ -91,16 +100,17 @@ for (const id of await readdir(widgets)) {
   if (widget.id !== id) throw new Error(`Invalid manifest for ${id}`);
   const dest = `${out}/w/${id}`;
   await mkdir(dest, { recursive: true });
-  const preview = await buildPackage(src, dest, widget);
+  const { preview, sqlite, sample } = await buildPackage(src, dest, widget);
+  const listing = { ...widget, sqlite, sample };
   const video = id === "open-slum" && (await readdir("../../media")).includes("open-slum.mp4");
   if (video) await cp("../../media/open-slum.mp4", `${dest}/demo.mp4`);
   for (const poster of [false, true]) {
     const png = renderPNG(artwork(widget, preview, poster), font);
     await writeFile(`${dest}/${poster ? "poster" : "cover"}.png`, png);
   }
-  await writeFile(`${dest}/index.html`, page(widget, false));
-  await writeFile(`${dest}/en.html`, page(widget, true));
-  await writeFile(`${guides}/${id}.md`, markdown(widget, video));
+  await writeFile(`${dest}/index.html`, page(listing, false));
+  await writeFile(`${dest}/en.html`, page(listing, true));
+  await writeFile(`${guides}/${id}.md`, markdown(listing, video));
   catalog.push(`- [${plain(widget.name)}](./${id}.md)`);
   entries.push({
     id,
@@ -109,6 +119,8 @@ for (const id of await readdir(widgets)) {
     author: widget.author || "",
     version: widget.version || "1.0.0",
     kind: widget.kind,
+    windows: widget.presentation.windows,
+    primaryWindow: widget.presentation.primaryWindow,
     category: widget.category || "other",
     updatedAt: Number(widget.updated_at) || 0,
     icon: widget.icon || (widget.kind === "bar" ? "panel-top" : "layout-grid"),
@@ -142,7 +154,7 @@ const labels = {
     sortName: "按名称排序",
     surfaceTitle: "呈现位置",
     categoryTitle: "分类",
-    kinds: { all: "全部形态", bar: "菜单栏", js: "桌面卡片" },
+    kinds: { all: "全部位置", home: "首页卡片", menuBar: "菜单栏", desktop: "桌面悬浮窗", dock: "停靠面板", detail: "独立详情" },
     category: { all: "全部分类", life: "生活", finance: "金融", network: "网络", dev: "开发", system: "系统", other: "其他" },
     offlineOnly: "仅看纯离线可用",
     compatOnly: "仅看当前设备可用",
@@ -168,7 +180,7 @@ const labels = {
     sortName: "Name A–Z",
     surfaceTitle: "Placement",
     categoryTitle: "Category",
-    kinds: { all: "All types", bar: "Menu bar", js: "Dashboard" },
+    kinds: { all: "All placements", home: "Home", menuBar: "Menu bar", desktop: "Desktop", dock: "Dock", detail: "Detail" },
     category: { all: "All categories", life: "Life", finance: "Finance", network: "Network", dev: "Developer", system: "System", other: "Other" },
     offlineOnly: "Offline-capable only",
     compatOnly: "Compatible with this device",
@@ -268,7 +280,7 @@ const ui = l => {
 </div>
 <script type="application/json" id="catalog-data">${json}</script>
 <script>window.CATALOG_LANGUAGE="${l}"</script>
-<script defer src="./catalog.js?v=2"></script>`;
+<script defer src="./catalog.js?v=3"></script>`;
 };
 
 const favicon = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23181715'/%3E%3Crect x='4' y='4' width='7' height='7' rx='1.5' fill='%23ffffff'/%3E%3Crect x='13' y='4' width='7' height='4' rx='1' fill='%23ffffff' fill-opacity='0.5'/%3E%3Crect x='13' y='10' width='7' height='10' rx='1.5' fill='%23ffffff' fill-opacity='0.85'/%3E%3Crect x='4' y='13' width='7' height='7' rx='1.5' fill='%23ffffff' fill-opacity='0.4'/%3E%3C/svg%3E`;

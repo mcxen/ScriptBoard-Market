@@ -28,8 +28,10 @@ export function meta(a) {
       "所选币种的实时价格线、现货、日 K 线和资金费率",
       "Spot price, a live price line, daily candles and funding rate for a coin"
     ),
-    version: "1.2.2",
+    version: "1.3.0",
     platforms: ["desktop", "mobile"],
+    defaultSize: "large",
+    menubar: true,
     needs: ["network"],
     icon: "circle-dollar-sign",
     dims: [
@@ -163,6 +165,8 @@ function empty(title, why, lines) {
     title: title,
     icon: "circle-dollar-sign",
     big: "--",
+    menubar: { title: "—", tooltip: title + " · " + why, click: "menu", icon: "dot", refreshSec: 60 },
+    menu: [{ label: title, sub: why, action: "open" }, { label: t("重试", "Retry"), action: "refresh" }],
     sub: why,
     lines: lines || [],
     chart: null,
@@ -224,7 +228,12 @@ export function render(ctx) {
   if (live) {
     chart = liveChart(ctx, coin);
     if (!chart) lines.push(t("实时线：正在记录，几秒后出现", "Live line: recording, it appears in a few seconds"));
-  } else if (lastBar) {
+  }
+  // The live series needs two observations. Use daily candles while the
+  // first points arrive, and label the temporary timeframe explicitly.
+  const warmingUp = live && !chart && !!lastBar;
+  if (!chart && lastBar) {
+    if (warmingUp) bars = bars.slice(-30);
     chart = {
       type: "candle",
       candles: bars.map((b) => ({ o: b.o, h: b.h, l: b.l, c: b.c })),
@@ -233,8 +242,19 @@ export function render(ctx) {
     };
   }
   return {
-    title: title,
+    title: warmingUp ? title + t(" · 日线预览", " · Daily preview") : title,
     icon: "circle-dollar-sign",
+    menubar: {
+      title: coin + " " + fmtPrice(px), mono: true, icon: pct >= 0 ? "up" : "down",
+      tooltip: title + " · " + signed(pct, 2) + "%", click: "menu", refreshSec: 60,
+    },
+    menu: [
+      { label: title, sub: fmtPrice(px), badge: signed(pct, 2) + "%", action: "open" },
+      ...lines.map(label => ({ label, disabled: true })),
+      { separator: true },
+      { label: t("复制价格", "Copy price"), copy: String(px) },
+      { label: t("刷新行情", "Refresh quote"), action: "refresh" },
+    ],
     big: fmtPrice(px),
     sub: (fromTicker ? t("24h ", "24h ") : t("较前一根 ", "vs previous ")) + signed(pct, 2) + "%",
     lines: lines,

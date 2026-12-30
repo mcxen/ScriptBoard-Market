@@ -17,8 +17,10 @@ export function meta(a) {
       "年間の進捗カウントダウンと直近の節目一覧（オフライン対応）",
       "Обратный отсчёт года и ближайшие вехи, офлайн"
     ),
-    version: "1.0.2",
+    version: "1.1.0",
     platforms: ["desktop", "mobile"],
+    defaultSize: "medium",
+    menubar: true,
     needs: [],
     icon: "bell",
     dims: [
@@ -133,9 +135,24 @@ export function render(ctx) {
     daysToNextYear + " д."
   );
 
+  const milestones = [
+    [t("下个周末", "Next weekend", "次の週末", "Ближайшие выходные"), nextSat, toSat],
+    [t("下个月", "Next month", "翌月", "Следующий месяц"), nextMonth, daysFromCivil(nmY, nmM, 1) - dayNum],
+    [t("下个季度", "Next quarter", "次の四半期", "Следующий квартал"), nextQuarter, daysFromCivil(qEndY, qEndM, 1) - dayNum],
+    [String(cur.y + 1), nextYear, daysToNextYear],
+  ];
+  const menu = milestones.map(([label, date, days]) => ({
+    label, sub: date, copy: date, badge: days + t(" 天", "d", "日", " д."),
+  }));
+  menu.push({ separator: true }, { label: title, action: "open" });
+  const menubar = {
+    title: bigDays, icon: "ring", mono: true, click: "menu", refreshSec: 300,
+    tooltip: nextYear + " · " + bigDays,
+  };
+
   if (view === 1) {
     return {
-      title: title,
+      title, menubar, menu,
       icon: "bell",
       big: bigDays,
       sub: t(`距离 ${cur.y + 1} 年`, `Until ${cur.y + 1}`, `${cur.y + 1}年まで`, `До ${cur.y + 1} г.`),
@@ -149,12 +166,12 @@ export function render(ctx) {
           { label: t(`${cur.y + 1} 新年`, `New Year ${cur.y + 1}`, `${cur.y + 1}年 元日`, `Новый ${cur.y + 1} год`), target: nextYear, start: yearStart, color: "#5B5F97", style: "solid" },
         ],
       },
-      layout: { legend: "hide", summary: "hide" },
+      layout: { title: "show", legend: "hide", summary: "hide" },
     };
   }
 
   return {
-    title: title,
+    title, menubar, menu,
     icon: "bell",
     big: bigDays,
     sub: localDateLine(nowMs, off, LANG),
@@ -172,6 +189,6 @@ export function render(ctx) {
         },
       ],
     },
-    layout: { legend: "hide", summary: "hide" },
+    layout: { title: "show", legend: "hide", summary: "hide" },
   };
 }

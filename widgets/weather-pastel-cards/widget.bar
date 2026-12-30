@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.2.1"
+     version="1.3.0"
      id="weather-pastel-cards"
      title="晴彩天气 Pastel Weather"
      category="life"
@@ -8,7 +8,7 @@
      homepage="https://open-meteo.com/"
      refresh="15m"
      material="glass"
-     surfaces="panel,detail"
+     surfaces="card,panel,desktop,dock,detail"
      detail-layout="full">
   <permissions>
     <network origin="https://api.open-meteo.com" />
@@ -1560,7 +1560,24 @@
                 lastError ? errorView(lastError, refresh) : loadingView()
               ));
 
-        return { tray, panel, detail };
+        const outlook = (expanded) => h("Column", { fillWidth: true, padding: 12, gap: 7 },
+          h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
+            h("Text", { fontSize: 13, fontWeight: 600, grow: 1, minWidth: 0, singleLine: true },
+              d ? d.place.name : (inputs.location || T("appName"))),
+            d && d.isSample ? h("Text", { fontSize: 11, textColor: "warning" }, T("sampleBadge")) : null),
+          h("Text", { fontSize: 24, fontWeight: 600, singleLine: true }, d ? fmtDeg(d.temp) + "  " + cond.label : "—"),
+          h("Text", { fontSize: 12, textColor: "textMuted", singleLine: true },
+            d ? T("feelsHum", { f: fmtDeg(d.feels), h: d.humidity }) : lastError || T("loading")),
+          d && lastError && !d.isSample ? h("Text", { fontSize: 11, textColor: "warning", singleLine: true }, T("staleBanner") + lastError) : null,
+          expanded && d && today && Number.isFinite(today.rain) ? h("Text", { fontSize: 12, textColor: "accent", singleLine: true },
+            T("rainKicker") + "  " + rainProb + "%") : null
+        );
+        return {
+          card: outlook(true),
+          desktop: outlook(false),
+          dock: outlook(true),
+          tray, panel, detail
+        };
       },
     };
   ]]></script>

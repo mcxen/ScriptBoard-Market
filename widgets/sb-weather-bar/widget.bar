@@ -1,6 +1,6 @@
-<bar protocol-version="0" version="1.1.0" id="sb-weather" title="Weather"
+<bar protocol-version="0" version="1.2.0" id="sb-weather-bar" title="Weather"
      category="weather" icon="cloud.sun" description="Current conditions, 12-hour and 6-day forecasts for any city, via Open-Meteo."
-     license="MIT" homepage="https://open-meteo.com/" surfaces="panel,card,detail" refresh="15m" material="glass">
+     license="MIT" homepage="https://open-meteo.com/" surfaces="card,panel,desktop,dock,detail" refresh="15m" material="glass" detail-layout="full">
   <permissions>
     <network origin="https://api.open-meteo.com" />
     <network origin="https://geocoding-api.open-meteo.com" />
@@ -576,7 +576,18 @@
         } else {
           sections = skeletonView();
         }
+        const forecast = (hours) => h("Column", { fillWidth: true, padding: 12, gap: 7 },
+          h("Text", { fontSize: 13, fontWeight: 600, singleLine: true }, state ? state.place.name : fallbackName),
+          h("Text", { fontSize: 22, fontWeight: 600, singleLine: true }, state ? fmtDeg(state.temp) + "  " + cond.label : "—"),
+          lastError ? h("Text", { fontSize: 11, textColor: "warning", singleLine: true }, lastError) : null,
+          state ? h("Row", { fillWidth: true, gap: 6 },
+            state.hours.slice(0,hours).map((hour,i) => h("Column", { grow: 1, basis: 0, gap: 3 },
+              h("Text", { fontSize: 11, singleLine: true, textColor: "textMuted" }, "+" + i + "h"),
+              h("Text", { fontSize: 13, fontWeight: 600, singleLine: true }, fmtDeg(hour.temp))))) : null
+        );
         return {
+          desktop: forecast(4),
+          dock: forecast(3),
           tray,
           panel: h(
             "Column",

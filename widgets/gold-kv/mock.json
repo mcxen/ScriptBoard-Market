@@ -1,0 +1,48 @@
+{
+  "sources": {
+    "jd": {
+      "resultData": {
+        "datas": {
+          "price": 982.6,
+          "yesterdayPrice": 976.4,
+          "time": 1782813600000,
+          "upAndDownAmt": "6.20",
+          "upAndDownRate": "0.63%"
+        }
+      }
+    },
+    "jdms": {
+      "resultData": {
+        "datas": {
+          "price": 982.55,
+          "yesterdayPrice": 976.4,
+          "time": 1782813600000,
+          "upAndDownAmt": "6.20",
+          "upAndDownRate": "0.63%"
+        }
+      }
+    },
+    "stores": {
+      "JO_42660": {
+        "q1": 1042,
+        "q70": 5,
+        "time": 1782813600000
+      },
+      "JO_42625": {
+        "q1": 1044,
+        "q70": 5,
+        "time": 1782813600000
+      },
+      "JO_42657": {
+        "q1": 1040,
+        "q70": 5,
+        "time": 1782813600000
+      },
+      "JO_42632": {
+        "q1": 1038,
+        "q70": 5,
+        "time": 1782813600000
+      }
+    }
+  }
+}

@@ -8,7 +8,7 @@
   "id": "sb-weather-bar",
   "kind": "bar",
   "name": "天气状态栏",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "ScriptBoard 官方",
   "category": "life",
   "icon": "cloud-sun",
@@ -17,17 +17,20 @@
     "network"
   ],
   "file": "widget.bar",
-  "sha256": "eb09ef517d32b0c4cea516e1c63ca51ceba19133816d870c209938f29d48e090",
+  "sha256": "c05ca03b7e9205a210d18a020f1e80d9c5dbfa4086f913ff5c955ee22f1d9680",
   "presentation": {
     "windows": [
+      "home",
       "menuBar",
       "panel",
-      "home",
       "desktop",
+      "dock",
       "detail"
     ],
     "primaryWindow": "panel"
   },
   "created_at": 1796293468105,
-  "updated_at": 1798620107760
+  "updated_at": 1798634073593,
+  "preview": "preview.png",
+  "preview_dark": "preview-dark.png"
 }

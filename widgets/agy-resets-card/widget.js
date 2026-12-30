@@ -15,8 +15,9 @@ export function meta(a) {
       "追踪 Google Antigravity Gemini 配额重置公告、26 周热力图与间隔统计（agyresets.com）",
       "Track Google Antigravity Gemini quota reset announcements, 26-week heatmap, and intervals"
     ),
-    version: "1.0.2",
+    version: "1.1.0",
     platforms: ["desktop", "mobile"],
+    defaultSize: "large",
     needs: ["network"],
     icon: "rotate-ccw",
     menubar: true,
@@ -285,6 +286,7 @@ export function render(ctx) {
       refreshSec: 900,
     },
     menu: [
+      { label: t("查看重置时间线", "Open reset history"), action: "open" },
       { label: `${t("最近重置", "Latest")}: ${rel} (${localTime})` },
       { label: `${t("累计", "Total")}: ${total}${sep}${t("平均", "Avg")}: ${formatDays(avgDays)}${sep}${t("最长", "Max")}: ${formatDays(longestDays)}` },
       { separator: true },

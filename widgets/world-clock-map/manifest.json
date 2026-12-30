@@ -8,7 +8,7 @@
   "id": "world-clock-map",
   "kind": "bar",
   "name": "世界时钟 · 地图版",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "author": "ScriptBoard 官方",
   "category": "life",
   "icon": "globe",
@@ -17,17 +17,21 @@
     "storage"
   ],
   "file": "widget.bar",
-  "sha256": "13a19cfb5c697dd275ed13556400898c4e886acb5d5e5c663f485e5ff1044b7a",
+  "sha256": "f25ce8865493c7cd951e7cbc78446d8916de1ec09fd3422453a2969955b92581",
   "presentation": {
     "windows": [
+      "home",
       "menuBar",
       "panel",
       "desktop",
+      "dock",
       "detail"
     ],
     "primaryWindow": "panel",
     "detailLayout": "split"
   },
   "created_at": 1796296180396,
-  "updated_at": 1798620771551
+  "updated_at": 1798634073684,
+  "preview": "preview.png",
+  "preview_dark": "preview-dark.png"
 }

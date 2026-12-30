@@ -1,10 +1,10 @@
 <bar protocol-version="0"
-     version="1.0.3"
+     version="1.1.0"
      id="agy-resets"
      title="AgyResets"
      category="developer"
      icon="rotate-ccw"
-     surfaces="panel,detail"
+     surfaces="card,panel,desktop,dock,detail"
      detail-layout="split"
      description="追踪 Google Antigravity 中 Gemini 配额重置公告：展示最近重置时间、累计/平均/最长间隔、26 周按重置类型着色的热力图与完整公告时间线。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。"
      homepage="https://agyresets.com"
@@ -798,7 +798,28 @@
              ", " + (en ? "Total " : "累计 ") + dashboard.total)
           : "AgyResets";
 
+        const latest = dashboard && dashboard.latest;
+        const resetSummary = (compact) => h("Column", { fillWidth: true, padding: compact ? 10 : 14, gap: 7 },
+          h("Row", { fillWidth: true, gap: 6, alignItems: "center" },
+            h("Icon", { name: "rotate-ccw", textColor: "accent", fontSize: 14 }),
+            h("Text", { grow: 1, fontSize: 12, fontWeight: 600 }, "AgyResets"),
+            lastError ? $ui.badge(latest ? (en ? "Cached" : "缓存") : (en ? "Unavailable" : "暂不可用"), "warning") : null
+          ),
+          h("Text", { fontSize: compact ? 18 : 24, fontWeight: 650, singleLine: true },
+            latest ? formatRelative(latest.announced_at, nowMs, en) : "—"),
+          latest ? h("Text", { fontSize: 12, textColor: "textMuted", singleLine: true },
+            (en ? "Last reset · " : "最近重置 · ") + (latest.announced_at || "").slice(0, 10)) : null,
+          latest && !compact ? h("Row", { fillWidth: true, gap: 8 },
+            [[en ? "Resets" : "累计重置", dashboard.total], [en ? "Average" : "平均间隔", formatDays(dashboard.averageDays, en)],
+             [en ? "Longest" : "最长间隔", formatDays(dashboard.longestDays, en)]].map(([key, value]) =>
+              h("Column", { grow: 1, basis: 0, minWidth: 0, gap: 2 },
+                h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true }, key),
+                h("Text", { fontSize: 14, fontWeight: 600, singleLine: true }, String(value))))) : null
+        );
         return {
+          card: resetSummary(false),
+          desktop: resetSummary(true),
+          dock: resetSummary(true),
           tray: {
             title: trayTitle,
             icon: "lucide:rotate-ccw",

@@ -1,6 +1,6 @@
-<bar protocol-version="0" version="1.1.4" id="anime-airing" title="放送日历 Anime Airing"
+<bar protocol-version="0" version="1.2.0" id="anime-airing" title="放送日历 Anime Airing"
      category="life" icon="calendar-days" material="glass"
-     surfaces="panel,detail" detail-layout="split"
+     surfaces="card,panel,desktop,dock,detail" detail-layout="split"
      description="AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（含封面、标题、集数、评分、更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。"
      refresh="10m">
   <permissions>
@@ -227,9 +227,9 @@
 
     function nextShow(){
       if (!shows.length) return null;
-      let best = shows[0];
-      for (let i=1;i<shows.length;i++){ if (shows[i].airingAt < best.airingAt) best = shows[i]; }
-      return best;
+      const now = Date.now();
+      return shows.reduce((best,s) =>
+        s.airingAt * 1000 > now && (!best || s.airingAt < best.airingAt) ? s : best, null);
     }
 
     function coverBox(s, cx, cy){
@@ -530,7 +530,25 @@
         } else if (lastError){
           trayTitle = "▶ !"; trayTip = tr("抓取失败", "Fetch failed");
         }
+        // The list may be sorted by popularity. The glance always follows airtime.
+        const upcoming = shows.filter(s => s.airingAt * 1000 > Date.now()).sort((a,b) => a.airingAt - b.airingAt);
+        const schedule = (limit) => h("Column", { fillWidth: true, padding: 12, gap: 8 },
+          h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
+            h("Text", { grow: 1, fontSize: 12, textColor: "textMuted" }, tr("即将放送", "Up next")),
+            lastError ? $ui.badge(upcoming.length ? tr("缓存", "Cached") : tr("暂不可用", "Unavailable"), "warning") : null),
+          !upcoming.length ? h("Text", { fontSize: 15 }, loading ? tr("更新中…", "Updating…") : tr("暂无排期", "Nothing scheduled")) : null,
+          upcoming.slice(0,limit).map((item, i) =>
+            h("Column", { key: "air-" + item.id, gap: 3, fillWidth: true },
+              h("Row", { gap: 6, fillWidth: true, alignItems: "center" },
+                h("Text", { grow: 1, minWidth: 0, singleLine: true, fontSize: i ? 13 : 17, fontWeight: i ? 500 : 650 }, item.title),
+                h("Text", { fontSize: 11, shrink: 0, textColor: "accent", fontWeight: 600 }, "EP " + item.ep)),
+              h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true },
+                timeLabel(item.airingAt) + " · " + countdown(item.airingAt * 1000).text)))
+        );
         return {
+          card: schedule(2),
+          desktop: schedule(1),
+          dock: schedule(3),
           tray: { title: trayTitle, icon: "lucide:calendar-days", tooltip: trayTip },
           panel: $ui.navStack(nav, {
             list: function(){ return renderList(); },

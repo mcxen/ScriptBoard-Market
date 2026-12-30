@@ -8,7 +8,7 @@
   "id": "weather-pastel-cards",
   "kind": "bar",
   "name": "晴彩天气",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "author": "mcxen",
   "category": "life",
   "icon": "cloud-sun",
@@ -18,19 +18,21 @@
     "storage"
   ],
   "file": "widget.bar",
-  "sha256": "a4782fdcaf72f88b757f9ef89d85f1eac2c71cf6bf0d885857bde44dcbb5ae4a",
+  "sha256": "e140df5136c7cb1194980b5d8d727f5ea2db991b6003a9e70613f79168e5545d",
   "preview": "preview.png",
   "preview_dark": "preview-dark.png",
   "presentation": {
     "windows": [
+      "home",
       "menuBar",
       "panel",
       "desktop",
+      "dock",
       "detail"
     ],
     "primaryWindow": "panel",
     "detailLayout": "full"
   },
   "created_at": 1798195963768,
-  "updated_at": 1798620107760
+  "updated_at": 1798634073655
 }

@@ -138,8 +138,9 @@ export function meta(a) {
       "世界のタイムゾーン、アナログ文字盤、デジタル時計をオフラインで利用",
       "Мировые часовые пояса, аналоговый циферблат и цифровые часы, офлайн"
     ),
-    version: "1.2.2",
+    version: "1.3.0",
     platforms: ["desktop", "mobile"],
+    defaultSize: "large",
     needs: [],
     icon: "calendar-days",
     menubar: true,
@@ -186,8 +187,14 @@ export function render(ctx) {
   ];
 
   const hasZoned = typeof ctx.zonedTime === "function";
+  const cityMenu = [];
   const zones = cityDefs.map((c) => {
     const parts = resolveZoneParts(nowMs, c.iana, c.fixedOffsetMin, hasZoned ? ctx.zonedTime : null);
+    const local = new Date(nowMs + parts.offsetMinutes * 60000);
+    const time = String(local.getUTCHours()).padStart(2, "0") + ":" + String(local.getUTCMinutes()).padStart(2, "0");
+    const date = local.toISOString().slice(0, 10);
+    cityMenu.push({ label: c.label, sub: date + " · " + formatOffsetMinutes(parts.offsetMinutes),
+      badge: time, copy: c.label + " " + date + " " + time });
     // ClockZone spec only persists label+offset (hours, fractional supported);
     // pass the DST-correct current offset so the host-drawn world dial is right.
     return {
@@ -213,6 +220,8 @@ export function render(ctx) {
       icon: "ring",
     },
     menu: [
+      ...cityMenu,
+      { separator: true },
       { label: t("复制当前时间", "Copy time", "時刻をコピー", "Копировать время"), action: "copy_headline" },
       { separator: true },
       { label: t("打开设置", "Open Settings", "設定を開く", "Открыть настройки"), action: "settings" },
@@ -227,6 +236,6 @@ export function render(ctx) {
         zones: zones,
       },
     },
-    layout: { legend: "hide", summary: "hide" },
+    layout: { title: "show", legend: "hide", summary: "hide" },
   };
 }

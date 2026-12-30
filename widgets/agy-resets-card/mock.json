@@ -1,0 +1,97 @@
+{
+  "sources": {
+    "status": {
+      "data": {
+        "latest_reset": {
+          "announced_at": "2026-12-28T01:00:00Z",
+          "kind": "weekly"
+        },
+        "stats": {
+          "total": 19,
+          "avg_interval_days": 8.5,
+          "longest_gap_days": 19
+        }
+      }
+    },
+    "resets": {
+      "data": [
+        {
+          "announced_at": "2026-12-28T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-12-20T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-12-17T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-12-11T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-12-01T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-11-24T01:00:00Z",
+          "kind": "rate_limit"
+        },
+        {
+          "announced_at": "2026-11-20T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-11-06T01:00:00Z",
+          "kind": "rate_limit"
+        },
+        {
+          "announced_at": "2026-11-02T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-10-18T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-10-10T01:00:00Z",
+          "kind": "rate_limit"
+        },
+        {
+          "announced_at": "2026-10-04T01:00:00Z",
+          "kind": "rate_limit"
+        },
+        {
+          "announced_at": "2026-09-23T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-09-14T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-09-05T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-08-30T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-08-24T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-08-16T01:00:00Z",
+          "kind": "weekly"
+        },
+        {
+          "announced_at": "2026-07-28T01:00:00Z",
+          "kind": "weekly"
+        }
+      ]
+    }
+  }
+}

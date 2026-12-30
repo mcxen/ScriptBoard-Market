@@ -59,6 +59,25 @@ for (const dir of entries) {
   if (ir.irVersion !== 1 || !ir.provider || ir.provider.adapter !== manifest.kind || ir.provider.entry !== file) {
     throw new Error(`Invalid component.ir.json in widgets/${id}`);
   }
+  if (ir.storage != null && (manifest.kind !== "bar" || ir.storage !== "sqlite-kv.v1")) {
+    throw new Error(`Unsupported storage in widgets/${id}`);
+  }
+  const required = ir.requires ?? [];
+  if (!Array.isArray(required) || new Set(required).size !== required.length ||
+      required.some(key => key !== "windows.v1" && !(key === "sqlite-kv.v1" && ir.storage === key))) {
+    throw new Error(`Unsupported SBA requirements in widgets/${id}`);
+  }
+  if (ir.storage && !manifest.permissions?.includes("storage")) {
+    throw new Error(`Missing storage declaration in widgets/${id}`);
+  }
+  if (ir.views || ir.windows || ir.params) {
+    throw new Error(`Native provider in widgets/${id} must declare windows in manifest.presentation`);
+  }
+  const previews = [manifest.preview, manifest.preview_dark].filter(Boolean);
+  if (new Set(previews).size !== previews.length || previews.some(name =>
+    !/^preview(-dark)?\.(png|jpe?g|webp)$/.test(name) || !fs.existsSync(path.join(widgetsDir, id, name)))) {
+    throw new Error(`Missing or invalid SBA preview in widgets/${id}`);
+  }
   const pres = manifest.presentation;
   if (!pres || !Array.isArray(pres.windows) || pres.windows.length === 0) {
     throw new Error(`Widget ${id} missing presentation.windows`);

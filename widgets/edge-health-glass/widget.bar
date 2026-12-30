@@ -1,12 +1,13 @@
 <bar protocol-version="0"
-     version="1.0.3"
-     id="native-glass"
+     version="1.1.0"
+     id="edge-health-glass"
      title="Edge Health"
      category="system"
      icon="gauge"
      description="Apple 原生玻璃风格视觉布局模板（内置示例数据，非实时网络监控）/ Apple-native glass visual layout template with built-in sample data; not live network monitoring."
      refresh="1m"
-     material="glass">
+     material="glass"
+     surfaces="card,panel,desktop,dock,detail" detail-layout="centered">
   <inputs>
     <input name="region" type="select" label="Region / 区域" default="NRT">
       <option value="NRT" label="Tokyo (NRT)"/>
@@ -79,8 +80,6 @@
           ]
         };
 
-        // The same compact dashboard powers the panel and the host detail
-        // window (the widget has no separate large-screen layout).
         const buildPanel = () => h("Column", {
             preferredWidth: 300,
             padding: [10, 16, 16, 16],
@@ -167,7 +166,31 @@
             )
           );
 
-        return { tray: tray, panel: buildPanel(), detail: buildPanel() };
+        const sampleView = (expanded) => h("Column", { fillWidth: true, padding: 12, gap: 7 },
+          h("Row", { fillWidth: true, alignItems: "center" },
+            h("Text", { grow: 1, fontSize: 13, fontWeight: 600, singleLine: true }, regionName + " · " + region.id),
+            $ui.badge(t("示例", "Sample"), "neutral")),
+          h("Text", { fontSize: 24, fontWeight: 650, fontFeatures: "tnum" }, curMs + " ms"),
+          h("Text", { fontSize: 12, textColor: latTone, singleLine: true }, statusWord + " · P99 " + region.p99 + " ms"),
+          expanded ? h("Chart", { type: "area", fillWidth: true, height: 32, axes: false, grid: false,
+            series: [{ name: "ms", color: "accent", points: HOURLY_OFFSET.map((off, x) => ({ x, y: region.base + off + delta })) }] }) : null
+        );
+        const report = h("Column", { fillWidth: true, padding: 18, gap: 12 },
+          $ui.topBar({ title: regionName, subtitle: t("演示数据 · 区域对比", "Sample data · Regions"), onRefresh: refresh }),
+          sampleView(true),
+          $ui.divider(),
+          REGIONS.map(r => h("Row", { key: r.id, fillWidth: true, gap: 12, alignItems: "center" },
+            h("Text", { grow: 1, minWidth: 0, singleLine: true, fontWeight: r.id === region.id ? 700 : 450,
+              textColor: r.id === region.id ? "accent" : "text" }, EN ? r.label : r.zh),
+            h("Text", { fontSize: 12, textColor: "textMuted", fontFeatures: "tnum" }, "P50  " + r.p50 + " ms"),
+            h("Text", { fontSize: 12, fontFeatures: "tnum" }, "P99  " + r.p99 + " ms")))
+        );
+        return {
+          card: sampleView(true),
+          desktop: sampleView(false),
+          dock: sampleView(true),
+          tray, panel: buildPanel(), detail: report
+        };
       }
     };
   ]]></script>

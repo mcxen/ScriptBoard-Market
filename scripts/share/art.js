@@ -88,7 +88,9 @@ function screenshot(preview, left, top, span, tall) {
 export function artwork(widget, preview, poster) {
   const [base, tint, accent] = palette(widget);
   const [width, height] = poster ? [1080, 1440] : [1200, 630];
-  const kind = widget.kind === "bar" ? "菜单栏组件" : "桌面卡片";
+  const windows = widget.presentation?.windows || (widget.kind === "bar" ? ["menuBar"] : ["home"]);
+  const kind = windows.includes("home") && windows.includes("menuBar")
+    ? "多窗口 SBA" : windows.includes("home") ? "首页卡片" : "菜单栏组件";
   const title = lines(widget.name, poster ? 12 : 9.2, 2);
   const description = String(widget.description || "").split("。").slice(0, poster ? 2 : 1).join("。");
   const desc = lines(description, poster ? 32 : 21, 2);

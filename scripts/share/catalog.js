@@ -24,7 +24,7 @@ const labels = en
     }
   : {
       bar: "菜单栏",
-      js: "桌面卡片",
+      js: "首页卡片",
       finance: "金融",
       system: "系统",
       network: "网络",
@@ -125,13 +125,24 @@ function kindIcon(kind) {
   return `<svg class="kind-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>`;
 }
 
-const VALID_KINDS = new Set(["all", "bar", "js"]);
+const VALID_KINDS = new Set(["all", "home", "menuBar", "desktop", "dock", "detail"]);
+const surfaces = item => Array.isArray(item.windows) ? item.windows : [item.kind === "bar" ? "menuBar" : "home"];
+const fits = (item, placement) => placement === "all" || surfaces(item).includes(placement);
+function placementLabel(item) {
+  const windows = surfaces(item);
+  if (windows.includes("home") && windows.includes("menuBar")) {
+    return en ? "Home + menu bar" : "首页 · 菜单栏";
+  }
+  return windows.includes("home") ? labels.js : labels.bar;
+}
 const VALID_CATS = new Set(["all", "life", "finance", "network", "dev", "system", "other"]);
 const VALID_SORTS = new Set(["updated", "preview", "name"]);
 
 function readInitialState() {
   const params = new URLSearchParams(window.location.search);
-  const kind = VALID_KINDS.has(params.get("kind")) ? params.get("kind") : "all";
+  const placement = params.get("kind");
+  const kind = placement === "bar" ? "menuBar" : placement === "js" ? "home" :
+    VALID_KINDS.has(placement) ? placement : "all";
   const category = VALID_CATS.has(params.get("cat")) ? params.get("cat") : "all";
   const sort = VALID_SORTS.has(params.get("sort")) ? params.get("sort") : "updated";
   return {
@@ -186,9 +197,7 @@ function updateCounts() {
     btn.setAttribute("aria-pressed", String(active));
     const countEl = btn.querySelector(".rail-count");
     if (countEl) {
-      countEl.textContent = String(
-        key === "all" ? catalog.length : catalog.filter(item => item.kind === key).length
-      );
+      countEl.textContent = String(catalog.filter(item => fits(item, key)).length);
     }
   });
 
@@ -248,7 +257,7 @@ function renderFeatured() {
 function render() {
   const terms = state.query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
   let items = catalog.filter(item => {
-    if (state.kind !== "all" && item.kind !== state.kind) return false;
+    if (!fits(item, state.kind)) return false;
     if (state.category !== "all" && item.category !== state.category) return false;
     const perms = Array.isArray(item.permissions) ? item.permissions : [];
     if (state.offlineOnly && perms.some(p => String(p).toLowerCase() === "network")) return false;
@@ -284,7 +293,7 @@ function render() {
       const name = h(item.name);
       const description = h(item.description);
       const category = h(labels[item.category] || labels.other);
-      const kind = h(item.kind === "bar" ? labels.bar : labels.js);
+      const kind = h(placementLabel(item));
       const author = h(item.author);
       const href = h(en ? `${item.href}en.html` : item.href);
       const flags = getExceptionFlags(item)
@@ -293,7 +302,7 @@ function render() {
       return `<a class="widget-card" href="${href}">
         <div class="card-main">
           <div class="card-head">
-            <div class="card-title-wrap">${kindIcon(item.kind)}<h2 class="card-name" title="${name}">${name}</h2></div>
+            <div class="card-title-wrap">${kindIcon(item.primaryWindow ? (item.primaryWindow === "home" ? "js" : "bar") : item.kind)}<h2 class="card-name" title="${name}">${name}</h2></div>
             <span class="card-go">${labels.view} →</span>
           </div>
           <p class="card-desc">${description}</p>

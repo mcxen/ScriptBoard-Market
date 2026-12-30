@@ -40,7 +40,13 @@ export function page(widget, en) {
   const cover = `${url}cover.png?v=${revision(widget)}`;
   const name = escape(widget.name);
   const isBar = widget.kind === "bar";
-  const kind = isBar ? tr("菜单栏组件", "Menu bar widget") : tr("桌面卡片", "Dashboard card");
+  const windows = widget.presentation?.windows || (isBar ? ["menuBar", "panel"] : ["home"]);
+  const names = {
+    home: tr("首页卡片", "Home"), menuBar: tr("菜单栏", "Menu bar"), panel: tr("浮层", "Panel"),
+    desktop: tr("桌面悬浮窗", "Desktop"), dock: tr("停靠面板", "Dock"), detail: tr("独立详情", "Detail")
+  };
+  const kind = windows.includes("home") && windows.includes("menuBar")
+    ? tr("多窗口 SBA 组件", "Multi-window SBA") : windows.includes("home") ? tr("首页卡片", "Home widget") : tr("菜单栏组件", "Menu bar widget");
   const catKey = Object.hasOwn(CAT_LABELS[lang], widget.category) ? widget.category : "other";
   const category = CAT_LABELS[lang][catKey];
   const intro = escape(widget.description || kind);
@@ -73,13 +79,12 @@ export function page(widget, en) {
       ? tr("纯离线运行，不访问网络或本机文件", "Runs offline without network or file access")
       : permLabels.join(en ? ", " : "、");
 
-  const placementShort = isBar
-    ? tr("系统顶部菜单栏（可切换悬浮面板）", "System menu bar (with floating panel)")
-    : tr("首页卡片看板（桌面与移动端通用）", "Home dashboard grid (desktop & mobile)");
-
-  const placementCaption = isBar
-    ? tr("安装后将出现在系统顶部菜单栏，点击图标展开面板。", "Appears in your system menu bar after installation.")
-    : tr("安装后将作为卡片出现在首页看板，可自由调整尺寸与位置。", "Appears as a card on your home dashboard after installation.");
+  const placementShort = windows.filter(w => Object.hasOwn(names, w)).map(w => names[w]).join(en ? ", " : "、");
+  const placementCaption = windows.includes("home") && windows.includes("menuBar")
+    ? tr("安装一次，即可在首页和菜单栏使用同一份配置。", "Install once and share settings across Home and the menu bar.")
+    : windows.includes("home")
+      ? tr("安装后可在首页调整卡片大小和位置。", "Resize and arrange the card on your Home dashboard.")
+      : tr("安装后可从系统菜单栏打开面板。", "Open the panel from your system menu bar after installation.");
 
   const download = tr("下载盯盯板", "Download ScriptBoard");
   const platforms = [
@@ -158,7 +163,7 @@ export function page(widget, en) {
         ${light ? `<img id="preview" src="${preview(light)}" alt="${name} ${tr("效果预览", "preview")}" ${dual ? `data-light="${preview(light)}" data-dark="${preview(dark)}"` : ""}>` : ""}
         <img id="cover" ${light ? 'hidden loading="lazy"' : ""} src="./cover.png?v=${revision(widget)}" alt="${name}">
       </div>
-      <p class="stage-caption">${placementCaption}</p>
+      <p class="stage-caption">${widget.sample ? tr("预览使用示例数据。", "Preview uses sample data. ") : ""}${placementCaption}</p>
     </section>
 
     <section class="info-col">
@@ -171,6 +176,10 @@ export function page(widget, en) {
       </div>
       <h1>${name}</h1>
       <p class="intro">${intro}</p>
+      ${widget.sqlite ? `<div class="notice"><div class="notice-body">
+        <strong>${tr("本地存储升级", "Local storage upgrade")}</strong>
+        <p>${tr("升级会把已有状态迁移到 SQLite 并保留原文件。之后仅可回退到支持 SQLite 的版本。", "Upgrading migrates existing state to SQLite and retains the original file. Rollback requires a version with SQLite support.")}</p>
+      </div></div>` : ""}
 
       ${
         sensitiveLabels.length
@@ -204,7 +213,7 @@ export function page(widget, en) {
                   <span class="step-text">1. ${tr("在盯盯板左侧进入「社区」，搜索组件名称：", "Open Community in ScriptBoard and search for:")}</span>
                   <button type="button" class="copy-chip" data-copy="name">${tr("复制名称", "Copy name")}</button>
                 </div>
-                <p class="step-text">2. ${isBar ? tr("核对权限后点「安装」，随后在顶部菜单栏即可打开使用。", "Review permissions and click Install, then open it from your menu bar.") : tr("核对权限后点「安装」，组件会自动出现在首页看板。", "Review permissions and click Install to add it to your Home board.")}</p>
+                <p class="step-text">2. ${tr("核对权限后点「安装」，从组件设置中选择展示位置。", "Review permissions, click Install and choose where to display the widget in its settings.")}</p>
               </div>
             </details>
           </div>
@@ -246,7 +255,7 @@ export function page(widget, en) {
 
       <dl class="specs">
         <div class="spec-row">
-          <dt>${tr("安装后位置", "Placement")}</dt>
+          <dt>${tr("可用位置", "Placement")}</dt>
           <dd>${placementShort}</dd>
         </div>
         <div class="spec-row">

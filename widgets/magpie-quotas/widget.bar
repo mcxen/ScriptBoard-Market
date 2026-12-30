@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.1.2"
+     version="1.2.0"
      id="magpie-quotas"
      title="Magpie 额度"
      category="developer"
@@ -7,7 +7,8 @@
      description="监控本地或共享 Magpie AI 网关的各供应商订阅窗口、余额、重置倒计时、请求并发与 7 日额度趋势（基于 yetone/magpie 开源 API）。"
      homepage="https://github.com/yetone/magpie"
      refresh="1m"
-     material="glass">
+     material="glass"
+     surfaces="card,panel,desktop,dock,detail" detail-layout="full">
   <permissions>
     <network origin="http://127.0.0.1:3425" />
     <network origin="http://localhost:3425" />
@@ -1314,8 +1315,29 @@
       render(env) {
         lastEnv = env || lastEnv;
         const nowMs = Date.now();
+        const tray = buildTray(env || {}, nowMs);
+        const en = isEnLang(env);
+        const accounts = state && Array.isArray(state.quotas) ? state.quotas : [];
+        const active = pickHeroCard(accounts);
+        const featuredWindow = active && cardPrimaryWindow(active);
+        const percent = featuredWindow && isPercentWindow(featuredWindow)
+          ? Math.max(0, Math.min(100, windowRemaining(featuredWindow))) : null;
+        const quotaSummary = (showMeter) => h("Column", { fillWidth: true, padding: 12, gap: 8 },
+          h("Row", { fillWidth: true, alignItems: "center", gap: 4 },
+            h("Text", { fontSize: 13, grow: 1, fontWeight: 600 }, "Magpie"),
+            h("Text", { fontSize: 11, textColor: "textMuted" }, String(accounts.length) + (en ? " accounts" : " 个账号"))),
+          h("Text", { fontSize: 22, fontWeight: 650, fontFeatures: "tnum", singleLine: true }, tray.title),
+          showMeter && percent != null ? h("Progress", { value: percent / 100, fillWidth: true, height: 5, color: percent < 15 ? "warning" : "accent" }) : null,
+          h("Text", { fontSize: 11, textColor: lastError ? "warning" : "textMuted", singleLine: true },
+            lastError ? (active ? (en ? "Cached quota" : "上次缓存额度") : (en ? "Check connection" : "请检查连接设置")) :
+            loading ? (en ? "Updating…" : "正在更新…") : active ? (percent == null ? (en ? "Balance" : "当前余额") : (en ? "Remaining" : "剩余额度")) :
+            (en ? "No quota data" : "暂无额度数据"))
+        );
         return {
-          tray: buildTray(env || {}, nowMs),
+          card: quotaSummary(true),
+          desktop: quotaSummary(false),
+          dock: quotaSummary(true),
+          tray,
           panel: $ui.navStack(nav, {
             overview: function () { return renderOverview(env || {}, nowMs); },
             detail: function (params) { return renderDetailPage(params || {}, env || {}, nowMs); },

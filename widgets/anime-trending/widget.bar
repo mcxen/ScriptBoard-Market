@@ -1,6 +1,6 @@
-<bar protocol-version="0" version="1.1.3" id="anime-trending" title="热度榜 Anime Trending"
+<bar protocol-version="0" version="1.2.0" id="anime-trending" title="热度榜 Anime Trending"
      category="life" icon="trending-up" material="glass"
-     surfaces="panel,detail" detail-layout="split"
+     surfaces="card,panel,desktop,dock,detail" detail-layout="split"
      description="AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending 排行列出热门番剧（封面、名次、评分、热度、下一集），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。"
      refresh="30m">
   <permissions>
@@ -494,7 +494,21 @@
           trayTitle = "!";
           trayTip = tr("抓取失败", "Fetch failed");
         }
+        const ranking = (limit) => h("Column", { fillWidth: true, padding: 12, gap: 9 },
+          h("Row", { fillWidth: true, alignItems: "center" },
+            h("Text", { grow: 1, fontSize: 12, textColor: "textMuted" }, tr("本季热度榜", "Season ranking")),
+            lastError ? $ui.badge(top ? tr("缓存", "Cached") : tr("暂不可用", "Unavailable"), "warning") : null),
+          !top ? h("Text", { fontSize: 14 }, loading ? tr("更新中…", "Updating…") : tr("暂无排行", "No ranking yet")) : null,
+          shows.slice(0,limit).map((item, i) =>
+            h("Row", { key: "rank-" + item.id, fillWidth: true, alignItems: "center", gap: 8 },
+              h("Text", { fontSize: 13, fontWeight: 700, textColor: i ? "textMuted" : "accent", width: 20 }, String(item.rank).padStart(2, "0")),
+              h("Text", { fontSize: i ? 13 : 15, fontWeight: i ? 500 : 650, singleLine: true, minWidth: 0, grow: 1 }, item.title),
+              h("Text", { fontSize: 12, fontFeatures: "tnum", textColor: "textMuted", shrink: 0 }, item.score ? "★ " + item.score : "—")))
+        );
         return {
+          card: ranking(3),
+          desktop: ranking(2),
+          dock: ranking(5),
           tray: { title: trayTitle, icon: "lucide:trending-up", tooltip: trayTip },
           panel: $ui.navStack(nav, {
             list: function(){ return renderList(); },

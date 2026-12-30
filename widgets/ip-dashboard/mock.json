@@ -1,0 +1,45 @@
+{
+  "netprobe": {
+    "hero": {
+      "ip": "192.0.2.42",
+      "countryCode": "JP",
+      "geoZh": "东京 · 示例网络",
+      "geoEn": "Tokyo · Example",
+      "propertyZh": "示例数据",
+      "propertyEn": "Sample"
+    },
+    "probes": [
+      {
+        "name": "Google",
+        "medianMs": 48
+      },
+      {
+        "name": "GitHub",
+        "medianMs": 72
+      },
+      {
+        "name": "YouTube",
+        "medianMs": 54
+      },
+      {
+        "name": "Cloudflare",
+        "medianMs": 33
+      },
+      {
+        "name": "Apple",
+        "medianMs": 58
+      },
+      {
+        "name": "Microsoft",
+        "medianMs": 62
+      }
+    ],
+    "exits": [
+      {
+        "ip": "192.0.2.42",
+        "countryCode": "JP",
+        "name": "IPv4"
+      }
+    ]
+  }
+}

@@ -1,10 +1,10 @@
 <bar protocol-version="0"
-     version="1.4.2"
+     version="1.5.0"
      id="world-clock-map"
      title="世界时钟 · 地图"
      category="life"
      icon="globe"
-     surfaces="panel,detail"
+     surfaces="card,panel,desktop,dock,detail"
      detail-layout="split"
      description="极简毛玻璃多级交互世界时钟：点击任意城市进入二级世界地图页（Natural Earth 1:110m 点阵/轮廓双风格、实时昼夜晨昏线与坐标定位），支持返回与 Esc 回退。"
      refresh="30s"
@@ -277,7 +277,23 @@
           invalidate();
         };
 
+        const clock = (compare) => h("Column", { fillWidth: true, padding: 14, gap: 7 },
+          h("Row", { fillWidth: true, gap: 6, alignItems: "center" },
+            h("Text", { grow: 1, minWidth: 0, singleLine: true, fontSize: 14, fontWeight: 600 }, cityName(pinned)),
+            h("Text", { fontSize: 11, textColor: "textMuted" }, formatOffsetLabel(pinnedP.offsetMinutes))),
+          h("Text", { singleLine: true, fontFeatures: "tnum", fontSize: 30, fontWeight: 600 }, formatClock(pinnedP, false)),
+          h("Text", { fontSize: 12, textColor: "accent", singleLine: true }, formatDiffHours(pinned, nowMs, pinnedP.offsetMinutes)),
+          compare ? $ui.divider() : null,
+          compare ? h("Row", { fillWidth: true, gap: 10 },
+            CITIES.filter(c => c.id !== pinnedId && ["beijing","london","newyork","tokyo"].includes(c.id)).slice(0,3).map(c =>
+              h("Column", { grow: 1, basis: 0, minWidth: 0, gap: 2 },
+                h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true }, cityName(c)),
+                h("Text", { fontSize: 13, fontFeatures: "tnum", singleLine: true }, formatClock(zoneParts(c, nowMs), false))))) : null
+        );
         return {
+          card: clock(true),
+          desktop: clock(false),
+          dock: clock(true),
           tray: {
             title: pinned.code + " " + formatClock(pinnedP, false),
             icon: "lucide:globe",

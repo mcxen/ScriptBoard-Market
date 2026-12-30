@@ -26,8 +26,10 @@ export function meta(a) {
   return {
     name: t("空气质量", "Air quality"),
     description: t("用进度条展示所选城市的 US AQI、PM2.5 与 PM10 等级", "Progress bars for US AQI, PM2.5 and PM10"),
-    version: "1.2.0",
+    version: "1.3.0",
     platforms: ["desktop", "mobile"],
+    defaultSize: "large",
+    menubar: true,
     needs: ["network"],
     icon: "wind",
     // ctx.view values are numeric (engine.View is map[string]float64).
@@ -110,11 +112,16 @@ export function render(ctx) {
     : t(place + "空气质量", place + " air quality");
   const sep = /^zh/i.test(String(ctx.lang || "zh")) ? "，" : ", ";
   const src = ctx.sources && ctx.sources.air;
+  const unavailable = {
+    menubar: { title: "AQI —", tooltip: title, click: "menu", icon: "dot", refreshSec: 1800 },
+    menu: [{ label: title, action: "open" }, { label: t("重试", "Retry"), action: "refresh" }],
+  };
   if (!src || src.error) {
     const why = src && src.error ? String(src.error) : t("无数据", "no data");
     return {
       title: title,
       icon: "wind",
+      ...unavailable,
       big: "--",
       sub: t("未能取到空气质量：", "Could not fetch air quality: ") + why,
       lines: [t("需要网络才能取实时空气质量", "Needs the network for live air quality")],
@@ -130,6 +137,7 @@ export function render(ctx) {
     return {
       title: title,
       icon: "wind",
+      ...unavailable,
       big: "--",
       sub: t("接口没有返回空气质量", "The feed returned no air quality"),
       lines: [],
@@ -167,6 +175,17 @@ export function render(ctx) {
   return {
     title: title,
     icon: "wind",
+    menubar: {
+      title: hasAqi ? "AQI " + aqiText : bigText, tooltip: subText, mono: true,
+      icon: "pulse", click: "menu", refreshSec: 1800,
+    },
+    menu: [
+      { label: place, sub: subText, action: "open" },
+      ...items.map(item => ({ label: item.name, badge: String(item.value) + item.unit,
+        copy: item.name + " " + item.value + item.unit })),
+      { separator: true },
+      { label: t("刷新空气质量", "Refresh air quality"), action: "refresh" },
+    ],
     big: bigText,
     sub: subText,
     lines: cur.time
@@ -182,6 +201,6 @@ export function render(ctx) {
       segments: 12,
       items: items,
     },
-    layout: { title: "show", legend: "hide" },
+    layout: { title: "show", legend: "hide", summary: "hide" },
   };
 }

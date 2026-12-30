@@ -3,5 +3,9 @@
   "provider": {
     "adapter": "bar",
     "entry": "widget.bar"
-  }
+  },
+  "storage": "sqlite-kv.v1",
+  "requires": [
+    "sqlite-kv.v1"
+  ]
 }

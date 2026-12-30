@@ -1,11 +1,11 @@
 <bar protocol-version="0"
-     version="1.1.6"
+     version="1.2.0"
      id="coolapk-reader"
      title="酷安阅读器"
      category="life"
      icon="kubai:newspaper"
      description="酷安 MenuBar 阅读器：面板内直接看帖与返回列表，详情大页采用 CollectionView/Gallery/CardGrid/KeyValue 等布局节点，支持长文图文块解析、鉴权图片代理、WebView 登录与手动刷新匿名设备标识。"
-     surfaces="panel,detail"
+     surfaces="card,panel,desktop,dock,detail"
      detail-layout="split"
      refresh="15m"
      material="glass">
@@ -1676,7 +1676,20 @@ export default {
       sidebar: sidebar, detail: article
     });
 
+    const headlines = (limit) => h("Column", { fillWidth: true, padding: 12, gap: 8 },
+      h("Row", { fillWidth: true, gap: 6, alignItems: "center" },
+        h("Text", { fontSize: 13, grow: 1, fontWeight: 600, singleLine: true }, tr("appName") + " · " + modeLabel(mode)),
+        lastError ? $ui.badge(listItems.length ? (lang === "zh" ? "缓存" : "Cached") : (lang === "zh" ? "暂不可用" : "Unavailable"), "warning") : null),
+      !listItems.length ? h("Text", { fontSize: 12, textColor: "textMuted" },
+        lang === "zh" ? (loading ? "更新中…" : "打开阅读器查看动态") : (loading ? "Updating…" : "Open reader for posts")) : null,
+      listItems.slice(0,limit).map(item => h("Column", { key: "story-" + item.id, fillWidth: true, gap: 3 },
+        h("Text", { fontSize: 14, fontWeight: 550, singleLine: true }, item.title),
+        h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true }, item.subtitle + " · " + item.trailing)))
+    );
     return {
+      card: headlines(2),
+      desktop: headlines(1),
+      dock: headlines(3),
       tray: {
         title: tr("appName"),
         icon: "kubai:newspaper",

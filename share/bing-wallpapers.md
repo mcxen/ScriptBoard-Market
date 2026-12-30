@@ -4,7 +4,7 @@
 
 在首页和桌面翻阅必应每日风景，打开详情可查看完整照片、拍摄地点和摄影署名，保存壁纸或访问来源。
 
-**[下载盯盯板](https://github.com/mcxen/ScriptBoard/releases/latest)**　 ·　 [打开组件 / 选择系统](https://b.xpai.uk/ScriptBoard-Market/w/bing-wallpapers/)　 ·　 [保存二维码海报](https://b.xpai.uk/ScriptBoard-Market/w/bing-wallpapers/poster.png)
+**[下载盯盯板](https://github.com/mcxen/ScriptBoard/releases/latest)**　 ·　 [打开组件 / 选择系统](https://b.xpai.uk/ScriptBoard-Market/w/bing-wallpapers/)　 ·　 [下载 SBA 包](https://b.xpai.uk/ScriptBoard-Market/w/bing-wallpapers/bing-wallpapers.sba)　 ·　 [保存二维码海报](https://b.xpai.uk/ScriptBoard-Market/w/bing-wallpapers/poster.png)
 
 ## 两步安装
 

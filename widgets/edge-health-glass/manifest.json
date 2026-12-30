@@ -8,23 +8,27 @@
   "id": "edge-health-glass",
   "kind": "bar",
   "name": "节点健康监控",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "author": "ScriptBoard 官方",
   "category": "system",
   "icon": "gauge",
   "description": "Apple 原生玻璃风格视觉布局模板（内置示例数据，非实时网络监控）/ Apple-native glass visual layout template with built-in sample data; not live network monitoring.",
   "permissions": [],
   "file": "widget.bar",
-  "sha256": "8da9524222505ecc98464cd29c6a8413d15574d0b01dfdbe62199d9b25fb11f7",
+  "sha256": "e5e4867e7240adb518b58083a30b888291db48441d2eb9590cbae9b901ddd102",
   "presentation": {
     "windows": [
+      "home",
       "menuBar",
       "panel",
       "desktop",
+      "dock",
       "detail"
     ],
     "primaryWindow": "panel"
   },
   "created_at": 1796293474251,
-  "updated_at": 1798620107760
+  "updated_at": 1798634073533,
+  "preview": "preview.png",
+  "preview_dark": "preview-dark.png"
 }

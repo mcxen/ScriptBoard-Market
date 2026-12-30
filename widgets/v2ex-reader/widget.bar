@@ -1,4 +1,4 @@
-<bar protocol-version="0" version="1.0.2" id="v2ex-reader" title="V2EX 阅读器" category="life" icon="bookmark" description="V2EX 公开主题和楼层回复的原生三栏阅读器" surfaces="panel,card,detail" detail-layout="split" refresh="30m" material="solid">
+<bar protocol-version="0" version="1.1.0" id="v2ex-reader" title="V2EX 阅读器" category="life" icon="bookmark" description="V2EX 公开主题和楼层回复的原生三栏阅读器" surfaces="card,panel,desktop,dock,detail" detail-layout="split" refresh="30m" material="solid">
 <permissions><network origin="https://www.v2ex.com"/><network origin="https://cdn.v2ex.com"/><network origin="https://cdn.v2ex.co"/><network origin="https://i.v2ex.co"/><network origin="https://i.imgur.com"/><storage/></permissions>
 <script><![CDATA[
 // The provider reads two documented public feeds and the ordinary public topic
@@ -394,10 +394,16 @@ function summary(env,slot,n){
     feedHead(env,slot),listState(env,slot,n,true),
     btn(slot+"-all",tr(env,"进入阅读器","Open reader"),()=>{$metrix.openDetail();},"bookmark"));
 }
+function brief(env,slot,limit) {
+  return h("Column",{key:slot,fillWidth:true,minWidth:0,padding:12,gap:7},
+    h("Text",{fontSize:13,fontWeight:600,singleLine:true},"V2EX · "+feedTitle(env)),
+    listState(env,slot,limit,true));
+}
 export default {
   async scheduled(env){await loadFeed(!!(env&&env.manual));},
   render(env){return {tray:{title:"V2EX",icon:"lucide:bookmark",tooltip:tr(env,"V2EX 公开阅读器","V2EX public reader")},
-    panel:summary(env,"panel",5),card:summary(env,"card",2),detail:detail(env)};}
+    panel:summary(env,"panel",5),card:summary(env,"card",2),
+    desktop:brief(env,"desktop",2),dock:brief(env,"dock",4),detail:detail(env)};}
 };
 ]]></script>
 </bar>

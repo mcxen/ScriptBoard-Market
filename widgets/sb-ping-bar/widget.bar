@@ -1,7 +1,7 @@
-<bar protocol-version="0" version="1.3.0" id="sb-ping" title="Ping Monitor"
+<bar protocol-version="0" version="1.4.0" id="sb-ping-bar" title="Ping Monitor"
      category="system" icon="activity"
      description="Quickly ping hosts from this machine to inspect RTT latency, jitter, packet loss, and history."
-     surfaces="panel,card,detail" refresh="60s" material="glass">
+     surfaces="card,panel,desktop,dock,detail" refresh="60s" material="glass" detail-layout="full">
   <permissions>
     <command id="net-ping" />
   </permissions>
@@ -408,7 +408,12 @@
           metrics: metricItems,
         };
 
-        const cardNode = h("Column", { fill: true, padding: [12, 14], gap: 8 },
+        const cardNode = !latestRec ? h("Column", { fillWidth: true, padding: 14, gap: 8 },
+          h("Text", { fontSize: 12, textColor: "textMuted" }, tl(lang, "网络延迟", "Latency", "遅延", "Задержка")),
+          h("Text", { fontSize: 20, fontWeight: 600, singleLine: true }, activeHost || inHost),
+          h("Text", { fontSize: 12, textColor: "textMuted", singleLine: true },
+            tl(lang, "暂无记录，打开面板查看", "No results yet. Open the panel", "記録なし。パネルを開く", "Пока нет данных. Откройте панель"))
+        ) : h("Column", { fill: true, padding: [12, 14], gap: 8 },
           h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
             h("Icon", { name: "activity", fontSize: 13, textColor: "accent" }),
             h("Text", { fontSize: 13, fontWeight: 600, singleLine: true, shrink: 1, minWidth: 0 }, tl(lang, "网络 Ping", "Ping Monitor", "ネットワーク Ping", "Пинг-монитор")),
@@ -492,7 +497,16 @@
           )
         );
 
+        const readout = (withHistory) => h("Column", { fillWidth: true, padding: 12, gap: 6 },
+          h("Text", { fontSize: 12, textColor: "textMuted", singleLine: true }, "Ping · " + heroProps.secondary),
+          h("Text", { fontSize: 22, fontWeight: 650, singleLine: true, fontFeatures: "tnum" }, [heroValueStr, heroUnitStr].filter(Boolean).join(" ")),
+          h("Text", { fontSize: 12, textColor: heroTone, singleLine: true }, latestRec ? heroLabel : st.tray),
+          withHistory && pts.length > 1 ? h("Chart", { type: "area", height: 28, axes: false, grid: false, fillWidth: true,
+            series: [{ name: "RTT", color: "accent", points: pts }] }) : null
+        );
         return {
+          desktop: readout(true),
+          dock: readout(false),
           tray: {
             title: st.tray,
             icon: "lucide:activity",

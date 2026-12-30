@@ -1,10 +1,10 @@
 <bar protocol-version="0"
-     version="1.0.5"
+     version="1.1.0"
      id="douban-daily-poster"
      title="豆瓣每日海报"
      category="life"
      icon="film"
-     surfaces="panel,detail"
+     surfaces="card,panel,desktop,detail"
      detail-layout="split"
      description="豆瓣每日电影海报：点击菜单栏查看电影封面、豆瓣评分与简介，支持在高分 Top250、冷门有趣佳片与热门口碑间随机推荐并自由切换海报。"
      homepage="https://movie.douban.com"
@@ -1189,7 +1189,19 @@
           ? (samplePrefix + m.title + (m.rating > 0 ? " · 豆瓣 " + m.rating.toFixed(1) : "") + (m.quote ? " — " + m.quote : ""))
           : (samplePrefix + tr("豆瓣每日海报", "Douban Daily Poster"));
 
+        const poster = (large) => h("Row", { fillWidth: true, padding: 12, gap: 12, alignItems: "center" },
+          m && m.cover ? h("Image", { key: "poster-" + m.id, src: m.cover, referer: POSTER_REFERER,
+            width: large ? 74 : 48, height: large ? 106 : 70, radius: 6, fit: "cover", shrink: 0 }) : null,
+          h("Column", { grow: 1, minWidth: 0, gap: 5 },
+            h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true }, samplePrefix + tr("每日电影", "Film of the day")),
+            h("Text", { fontSize: large ? 18 : 15, fontWeight: 650, singleLine: true }, m ? m.title : "—"),
+            m ? h("Text", { fontSize: 12, textColor: "accent", singleLine: true },
+              [m.rating > 0 ? "★ " + m.rating.toFixed(1) : "", m.year, (m.genres || []).slice(0,2).join(" / ")].filter(Boolean).join(" · ")) : null,
+            large && m && m.quote ? h("Text", { fontSize: 12, textColor: "textMuted", singleLine: true }, m.quote) : null)
+        );
         return {
+          card: poster(true),
+          desktop: poster(false),
           tray: {
             title: trayTitle,
             icon: DOUBAN_TRAY_SVG,

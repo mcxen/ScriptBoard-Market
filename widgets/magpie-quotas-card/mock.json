@@ -1,0 +1,67 @@
+{
+  "sources": {
+    "quotas": {
+      "data": [
+        {
+          "provider": "OpenAI",
+          "name": "OpenAI",
+          "last": true,
+          "windows": [
+            {
+              "name": "5h",
+              "label": "5h",
+              "remaining": 85
+            },
+            {
+              "name": "7d",
+              "label": "7d",
+              "remaining": 70
+            }
+          ]
+        },
+        {
+          "provider": "Gemini",
+          "name": "Gemini",
+          "last": false,
+          "windows": [
+            {
+              "name": "5h",
+              "label": "5h",
+              "remaining": 64
+            },
+            {
+              "name": "7d",
+              "label": "7d",
+              "remaining": 49
+            }
+          ]
+        },
+        {
+          "provider": "Claude",
+          "name": "Claude",
+          "last": false,
+          "windows": [
+            {
+              "name": "5h",
+              "label": "5h",
+              "remaining": 48
+            },
+            {
+              "name": "7d",
+              "label": "7d",
+              "remaining": 33
+            }
+          ]
+        }
+      ]
+    },
+    "usage": {
+      "calls": 248,
+      "input": 241820,
+      "output": 62390
+    },
+    "concurrency": {
+      "requests": 2
+    }
+  }
+}

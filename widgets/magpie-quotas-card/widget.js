@@ -106,8 +106,9 @@ export function meta(a) {
       "监控本地 Magpie AI 网关的各供应商订阅窗口、余额、重置时间与 30 日调用统计",
       "Monitor local Magpie AI gateway provider quota windows, balances, reset times, and 30d usage"
     ),
-    version: "1.0.4",
+    version: "1.1.0",
     platforms: ["desktop", "mobile"],
+    defaultSize: "large",
     needs: ["network"],
     icon: "gauge",
     menubar: true,
@@ -635,7 +636,7 @@ export function render(ctx) {
       icon: "pulse",
       refreshSec: 60,
     },
-    menu: menu,
+    menu: [{ label: t("查看额度明细", "Open quota details"), action: "open" }, ...menu],
   };
   if (outProgressBar) res.progressBar = outProgressBar;
   return res;

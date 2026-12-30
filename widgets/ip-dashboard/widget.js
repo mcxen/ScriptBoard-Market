@@ -96,7 +96,7 @@ export function meta(a) {
   return {
     name: t("IP 与网络看板", "IP & Network"),
     description: t("当前 IP、地理位置、6 站点 12 轮网络连通性与网站分流出口汇总", "Local IP, geolocation, 12-round connectivity matrix, and split-routing exit summary"),
-    version: "1.1.3",
+    version: "1.2.0",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "globe",
@@ -296,7 +296,7 @@ export function render(ctx) {
       icon: "dot",
       color: menubarColor,
     },
-    menu: menu,
+    menu: [{ label: t("打开网络看板", "Open network dashboard"), action: "open" }, ...menu],
     chart: {
       type: "bento",
       bento: {
@@ -344,7 +344,7 @@ export function render(ctx) {
       },
     },
     layout: {
-      title: "hide",
+      title: "show",
       summary: "hide",
       stats: "hide",
       legend: "hide",
