@@ -3,12 +3,15 @@ package barui
 // Overlay this test into the v0.3.14 host; no live network, user profile, or
 // modification to the widget source. All requests meet an in-memory transport.
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"html"
+	"image"
+	"image/color"
 	"image/png"
 	"io"
 	"net/http"
@@ -66,6 +69,9 @@ func (m *vWire) RoundTrip(r *http.Request) (*http.Response, error) {
 		code = 200
 	}
 	typ := "text/html; charset=utf-8"
+	if strings.HasSuffix(path, ".png") {
+		typ = "image/png"
+	}
 	if strings.Contains(path, ".json") {
 		typ = "application/json"
 	}
@@ -447,4 +453,156 @@ func TestV2EXMarketReader(t *testing.T) {
 		t.Fatal("unexpected requests", m.unexpected)
 	}
 	t.Logf("native fixtures: %v; zero external requests", m.calls)
+}
+
+func TestV2EXNativeMediaAndLayout(t *testing.T) {
+	raw, e := os.ReadFile(filepath.Join(os.Getenv("V2EX_WIDGET"), "widget.bar"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	spec, e := bar.Parse(string(raw))
+	if e != nil {
+		t.Fatal(e)
+	}
+	pngColor := func(w, h int, c color.RGBA) string {
+		pic := image.NewRGBA(image.Rect(0, 0, w, h))
+		for y := 0; y < h; y++ {
+			for x := 0; x < w; x++ {
+				pic.SetRGBA(x, y, c)
+			}
+		}
+		var b bytes.Buffer
+		if e := png.Encode(&b, pic); e != nil {
+			t.Fatal(e)
+		}
+		return b.String()
+	}
+	red := color.RGBA{229, 33, 53, 255}
+	green := color.RGBA{13, 211, 72, 255}
+	blue := color.RGBA{25, 105, 239, 255}
+	feedJSON := `[{"id":700001,"title":"第一篇主题","member":{"username":"author","avatar_normal":"https://www.v2ex.com/fixture/avatar.png"},"node":{"title":"设计"},"replies":1},{"id":700002,"title":"第二篇主题","member":{"username":"broken","avatar_normal":"https://www.v2ex.com/fixture/broken.png"},"node":{"title":"设计"}},{"id":700003,"title":"第三篇主题","member":{"username":"missing"},"node":{"title":"设计"}}]`
+	first := `<div id="Main"><div class="header"><a href="/member/author">author</a><img class="avatar" src="/fixture/avatar.png"><h1>第一篇主题</h1></div><div class="topic_content"><p>正文之前</p><img src="/fixture/photo.png"><p>正文之后</p></div><div id="r_1"><a href="/member/replier">replier</a><span class="no">1</span><div class="reply_content"><p>回复文字</p><img src="/fixture/reply.png"></div></div></div>`
+	second := `<div id="Main"><div class="header"><a href="/member/broken">broken</a><h1>第二篇主题</h1></div><div class="topic_content"><p>第二篇正文</p></div></div>`
+	third := `<div id="Main"><div class="header"><a href="/member/missing">missing</a><h1>第三篇主题</h1></div><div class="topic_content"><p>第三篇正文</p></div></div>`
+	m := &vWire{routes: map[string]string{"/api/topics/hot.json": feedJSON, "/t/700001?p=1": first, "/t/700002?p=1": second, "/t/700003?p=1": third, "/fixture/avatar.png": pngColor(32, 32, red), "/fixture/photo.png": pngColor(340, 130, green), "/fixture/reply.png": pngColor(100, 310, blue), "/fixture/broken.png": "deliberately broken"}, status: map[string]int{}, gates: map[string]chan struct{}{}, calls: map[string]int{}}
+	c := &http.Client{Transport: m}
+	inst, e := bar.NewInstance(spec, bar.Options{Lang: "zh", Client: c, DataDir: t.TempDir()})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer inst.Close()
+	gate := m.pause("/t/700001?p=1")
+	inst.Refresh()
+	initial := vWait(t, inst, func(s bar.Snapshot) bool { return vKey(s.Detail, "choose:700003") != nil })
+	build := func(n *bar.Node, w, h int, dark bool) *ui.Tester {
+		th := ThemeFor(dark, false)
+		states := map[string]*ui.ScrollState{}
+		opts := RenderOptions{KeyPrefix: fmt.Sprintf("media-%d-%v", w, dark), Width: float32(w), Lang: "zh", ImageClient: c, Offline: false, ScrollState: func(k string) *ui.ScrollState {
+			if states[k] == nil {
+				states[k] = ui.NewScrollState()
+			}
+			return states[k]
+		}, OnAction: func(k string) { inst.InvokeActionSync(k, 2*time.Second) }, OnActionArg: func(k string, v any) { inst.InvokeActionSyncWithArg(k, v, 2*time.Second) }}
+		tt := ui.NewTester(func() {
+			ui.Current().DisableAnimations()
+			ui.Themed(barUITheme(th)).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(th.Surface)).Children(func() { RenderNode(n, th, opts) })
+		}, float32(w), float32(h))
+		tt.SetDark(dark)
+		tt.Advance(100 * time.Millisecond)
+		return tt
+	}
+	pixels := func(tt *ui.Tester, c color.RGBA) int {
+		img := tt.Image()
+		b := img.Bounds()
+		n := 0
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				if color.RGBAModel.Convert(img.At(x, y)).(color.RGBA) == c {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	awaitPixels := func(tt *ui.Tester, c color.RGBA, min int) {
+		t.Helper()
+		deadline := time.Now().Add(4 * time.Second)
+		for time.Now().Before(deadline) {
+			tt.Advance(80 * time.Millisecond)
+			if pixels(tt, c) >= min {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("decoded image color %+v was not rendered", c)
+	}
+	list := build(initial.Detail, 1152, 740, false)
+	vShot(t, list, "media-before")
+	row0, ok := list.Find("第三篇主题")
+	if !ok {
+		t.Fatal("initial row missing")
+	}
+	if e := list.Click("第一篇主题"); e != nil {
+		t.Fatal(e)
+	}
+	loading := vWait(t, inst, func(s bar.Snapshot) bool {
+		return vKey(s.Detail, "reader").Props["activeDetail"] == true && m.count("/t/700001?p=1") == 1
+	})
+	waitUI := build(loading.Detail, 1152, 740, false)
+	vShot(t, waitUI, "media-loading")
+	row1, _ := waitUI.Find("第三篇主题")
+	if row0 != row1 {
+		t.Fatalf("unselected row shifted on selection: %+v -> %+v", row0, row1)
+	}
+	foot0, ok := waitUI.Find("下一页")
+	if !ok {
+		t.Fatal("footer not reserved during loading")
+	}
+	head0, ok := waitUI.Find("查看原帖")
+	if !ok {
+		t.Fatal("header not reserved during loading")
+	}
+	close(gate)
+	loaded := vWait(t, inst, func(s bar.Snapshot) bool { return vText(s.Detail, "正文之后") })
+	shown := build(loaded.Detail, 1152, 740, false)
+	row2, _ := shown.Find("第三篇主题")
+	foot1, _ := shown.Find("下一页")
+	head1, _ := shown.Find("查看原帖")
+	if row1 != row2 || head0 != head1 || foot0 != foot1 {
+		t.Fatalf("response changed fixed region geometry: row %+v %+v header %+v %+v footer %+v %+v", row1, row2, head0, head1, foot0, foot1)
+	}
+	awaitPixels(shown, red, 400)
+	awaitPixels(shown, green, 1500)
+	vShot(t, shown, "media-loaded")
+	reply := vKey(loaded.Detail, "floor-1")
+	if reply == nil {
+		t.Fatal("reply missing")
+	}
+	awaitPixels(build(reply, 320, 300, true), blue, 1500)
+	for _, w := range []int{820, 320} {
+		tt := build(loaded.Detail, w, 740, true)
+		awaitPixels(tt, green, 1200)
+		vShot(t, tt, fmt.Sprintf("media-%d-dark", w))
+	}
+	// Late response of another topic cannot replace the visible selection.
+	secondGate := m.pause("/t/700002?p=1")
+	if e := shown.Click("第二篇主题"); e != nil {
+		t.Fatal(e)
+	}
+	pending := vWait(t, inst, func(s bar.Snapshot) bool { return m.count("/t/700002?p=1") == 1 })
+	if e := build(pending.Detail, 1152, 740, false).Click("第三篇主题"); e != nil {
+		t.Fatal(e)
+	}
+	vWait(t, inst, func(s bar.Snapshot) bool { return vText(s.Detail, "第三篇正文") })
+	close(secondGate)
+	time.Sleep(60 * time.Millisecond)
+	if !vText(inst.Snapshot().Detail, "第三篇正文") || vText(inst.Snapshot().Detail, "第二篇正文") {
+		t.Fatal("late response replaced selected article")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.unexpected) != 0 {
+		t.Fatal("unexpected image/network route", m.unexpected)
+	}
+	t.Logf("geometry equal and synthetic RGB pixels verified; routes %v", m.calls)
 }

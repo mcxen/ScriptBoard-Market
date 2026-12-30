@@ -1,5 +1,5 @@
-<bar protocol-version="0" version="1.0.1" id="v2ex-reader" title="V2EX 阅读器" category="life" icon="bookmark" description="V2EX 公开主题和楼层回复的原生三栏阅读器" surfaces="panel,card,detail" detail-layout="split" refresh="30m" material="solid">
-<permissions><network origin="https://www.v2ex.com"/><storage/></permissions>
+<bar protocol-version="0" version="1.0.2" id="v2ex-reader" title="V2EX 阅读器" category="life" icon="bookmark" description="V2EX 公开主题和楼层回复的原生三栏阅读器" surfaces="panel,card,detail" detail-layout="split" refresh="30m" material="solid">
+<permissions><network origin="https://www.v2ex.com"/><network origin="https://cdn.v2ex.com"/><network origin="https://cdn.v2ex.co"/><network origin="https://i.v2ex.co"/><network origin="https://i.imgur.com"/><storage/></permissions>
 <script><![CDATA[
 // The provider reads two documented public feeds and the ordinary public topic
 // page used by x2ve. Rendering never initiates a network request.
@@ -13,12 +13,12 @@ const channels = [
 ];
 const cacheKey = "public-reading.v1";
 let feed = "hot", chosen = null, page = 1, shown = 12, channelsOpen = false;
-let cache = {v:1,items:[]};
+let cache = {v:2,items:[]};
 try {
   const saved = JSON.parse($metrix.storage.get(cacheKey) || "null");
-  if (saved && saved.v === 1 && Array.isArray(saved.items))
+  if (saved && (saved.v === 1 || saved.v === 2) && Array.isArray(saved.items))
     cache.items = saved.items.filter(x => x && typeof x.key === "string" && x.data &&
-      (x.key.indexOf("feed:") === 0 ? Array.isArray(x.data) : Array.isArray(x.data.replies))).slice(0,24);
+      (x.key.indexOf("feed:") === 0 ? Array.isArray(x.data) : Array.isArray(x.data.replies))).slice(0,24).map(x=>saved.v===1?Object.assign({},x,{at:0}):x);
 } catch (_) {}
 const pending = Object.create(null), errors = Object.create(null);
 let limitedUntil = 0;
@@ -112,13 +112,52 @@ function plain(n,limit) {
 }
 function member(n) {const link=first(n,x=>x.t==="a" && /^\/member\/[\w-]+\/?$/.test(x.a.href||"")); return link ? tidy(link.a.href.split("/")[2],48) : "";}
 function withClass(n,name) { return first(n,x=>has(x,name)); }
+// Use the native Image surface for supported public image hosts. Other image
+// locations remain available in the original topic, without an extra API call.
+function mediaURL(src){
+  let u=decode(String(src||"")).trim();
+  if(u.startsWith("//"))u="https:"+u;
+  else if(u.startsWith("/"))u=BASE+u;
+  else if(u.startsWith("http://"))u="https://"+u.slice(7);
+  if(u.length>2048 || !/^https:\/\/(?:www\.v2ex\.com|v2ex\.com|cdn\.v2ex\.com|cdn\.v2ex\.co|i\.v2ex\.co|i\.imgur\.com)(?:\/|$)/i.test(u))return "";
+  return u;
+}
+function avatarFrom(n){
+  const x=first(n,c=>c.t==="img"&&has(c,"avatar"))||first(n,c=>c.t==="a"&&/^\/member\//.test(c.a.href||"")&&first(c,y=>y.t==="img"));
+  const i=x&&x.t==="img"?x: first(x,y=>y.t==="img");
+  return i?mediaURL(i.a["data-src"]||i.a.src):"";
+}
+function contentMedia(nodes){
+  const out=[]; let buffer="",seen=0;
+  function flush(){const t=buffer.split(/\n/).map(line=>line.trim()).filter(Boolean).join("\n");if(t)for(const line of t.split("\n"))out.push({text:line});buffer="";}
+  function walk(n){
+    if(!n)return;
+    if(typeof n==="string"){if(buffer.length<20000)buffer+=n.replace(/\s+/g," ");return;}
+    if(n.t==="img"){
+      const src=mediaURL(n.a["data-src"]||n.a.src);
+      flush();if(++seen>20)return;
+      if(src)out.push({src:src,alt:tidy(decode(n.a.alt||""),120)});
+      else out.push({unavailable:true,alt:tidy(decode(n.a.alt||""),120)});
+      return;
+    }
+    const block=/^(p|div|h[1-6]|ol|ul|li|pre|blockquote|tr)$/.test(n.t);
+    if(block||n.t==="br")buffer+="\n";
+    if(n.t==="li")buffer+="• ";
+    for(const c of n.c)walk(c);
+    if(block)buffer+="\n";
+  }
+  for(const n of nodes)walk(n);flush();
+  // Keep article/reply cache bounded and preserve image order with text.
+  let chars=0;
+  return out.filter(x=>{chars+=(x.text||"").length;return chars<=20000;}).slice(0,160);
+}
 function parseFeed(raw) {
   if(!Array.isArray(raw))throw Error("layout");
   const seen=Object.create(null), out=[];
   for(const x of raw) {
     if(!x || !numberID(x.id) || !tidy(x.title) || seen[x.id])continue;
     seen[x.id]=true;
-    out.push({id:numberID(x.id),title:tidy(x.title,220),author:tidy(x.member&&x.member.username,48),
+    out.push({id:numberID(x.id),title:tidy(x.title,220),author:tidy(x.member&&x.member.username,48),avatar:mediaURL(x.member&&(x.member.avatar_normal||x.member.avatar_large||x.member.avatar_mini||x.member.avatar)),
       node:tidy(x.node&&(x.node.title||x.node.name),48),count:Math.max(0,Math.round(Number(x.replies)||0)),at:dateStamp(Number(x.created||x.last_modified)),
       summary:tidy(x.content,320)});
     if(out.length>=50)break;
@@ -134,7 +173,7 @@ function parseTab(html) {
     const id=/^(?:https:\/\/www\.v2ex\.com)?\/t\/(\d+)(?:[#?]|$)/.exec(a&&a.a.href||"");
     if(!id)continue;
     const info=withClass(r,"topic_info")||r, clk=withClass(r,"count_livid")||withClass(r,"count_blue");
-    out.push({id:id[1],title:plain(a,220),author:member(info),node:plain(withClass(info,"node"),48),count:Number(plain(clk,10))||0,at:sourceDate(info),summary:""});
+    out.push({id:id[1],title:plain(a,220),author:member(info),avatar:avatarFrom(r),node:plain(withClass(info,"node"),48),count:Number(plain(clk,10))||0,at:sourceDate(info),summary:""});
   }
   if(!out.length && (entries.length || !first(main,n=>n.a.id==="Tabs")))throw Error("layout");
   return out;
@@ -152,19 +191,21 @@ function parseTopic(html,topic,p) {
     const by=member(r), body=plain(c,1800);
     const mention=/^@([\w-]+)\s+#(\d+)\b/.exec(body);
     const parent=mention && replies.find(y=>y.floor===Number(mention[2]) && y.author===mention[1]);
-    replies.push({floor:floor,author:by,text:body,parent:parent?parent.floor:0,at:sourceDate(r)});
+    replies.push({floor:floor,author:by,avatar:avatarFrom(r),text:body,media:contentMedia([c]),parent:parent?parent.floor:0,at:sourceDate(r)});
   }
   const paging=first(main,n=>n.t==="input"&&has(n,"page_input"));
-  return {title:title,author:member(head)||topic.author,node:topic.node,at:sourceDate(head)||topic.at||0,
+  return {title:title,author:member(head)||topic.author,avatar:avatarFrom(head)||topic.avatar||"",media:contentMedia(bodies),node:topic.node,at:sourceDate(head)||topic.at||0,
     body:bodies.map(x=>plain(x,16000)).filter(Boolean).join("\n\n").slice(0,20000),
     replies:replies,pages:Math.max(p,Math.min(999,Number(paging&&paging.a.max)||1))};
 }
 function invalidate() { $metrix.invalidate(); }
-async function acquire(key,path,asJSON,parse,force) {
+function visible(key){return key==="feed:"+feed||!!chosen&&key===topicKey(chosen.id,page);}
+function refreshVisible(key){if(visible(key))invalidate();}
+async function acquire(key,path,asJSON,parse,force,selection) {
   const old=item(key);
-  if(pending[key] || (!force&&old&&Date.now()-old.at<TTL)) return;
-  if(Date.now()<limitedUntil){errors[key]="limited"; invalidate();return;}
-  pending[key]=true; delete errors[key]; invalidate();
+  if(pending[key] || (!force&&old&&Date.now()-old.at<TTL)){if(selection)refreshVisible(key);return;}
+  if(Date.now()<limitedUntil){errors[key]="limited"; refreshVisible(key);return;}
+  pending[key]=true; delete errors[key]; refreshVisible(key);
   try {
     const res=await fetch(BASE+path);
     if(!res.ok) {
@@ -179,27 +220,28 @@ async function acquire(key,path,asJSON,parse,force) {
     const value=parse(asJSON?await res.json():await res.text());
     save(key,value);
   } catch(e) {const code=String(e&&e.message||e); errors[key]=["layout","limited","private"].indexOf(code)>=0?code:"offline";}
-  finally {delete pending[key];invalidate();}
+  finally {delete pending[key];refreshVisible(key);}
 }
-function loadFeed(force) {
+function loadFeed(force,selection) {
   const b=chan(feed)[0], json=b==="hot"||b==="latest";
-  return acquire("feed:"+b,json?"/api/topics/"+b+".json":"/?tab="+b,json,json?parseFeed:parseTab,force);
+  return acquire("feed:"+b,json?"/api/topics/"+b+".json":"/?tab="+b,json,json?parseFeed:parseTab,force,selection);
 }
-function loadTopic(force) {
+function loadTopic(force,selection) {
   if(!chosen)return; const topic=chosen, p=page;
-  return acquire(topicKey(topic.id,p),"/t/"+topic.id+"?p="+p,false,h=>parseTopic(h,topic,p),force);
+  return acquire(topicKey(topic.id,p),"/t/"+topic.id+"?p="+p,false,h=>parseTopic(h,topic,p),force,selection);
 }
 function selectFeed(id) {
   if(!channels.some(x=>x[0]===id))return;
-  feed=id;chosen=null;page=1;shown=12;channelsOpen=false;invalidate();void loadFeed(false);
+  feed=id;chosen=null;page=1;shown=12;channelsOpen=false;void loadFeed(false,true);
 }
 function selectTopic(id,openWindow) {
   const t=rows().find(x=>x.id===String(id)); if(!t)return;
-  chosen=t;page=1;shown=12;channelsOpen=false;invalidate();void loadTopic(false);
+  if(chosen&&chosen.id===t.id&&page===1){if(openWindow)$metrix.openDetail();return;}
+  chosen=t;page=1;shown=12;channelsOpen=false;void loadTopic(false,true);
   if(openWindow)$metrix.openDetail();
 }
 function backToList(){chosen=null;page=1;shown=12;channelsOpen=false;invalidate();}
-function toPage(next){if(!chosen)return;const p=Number(next);if(!Number.isInteger(p)||p<1||p>999)return;page=p;shown=12;invalidate();void loadTopic(false);}
+function toPage(next){if(!chosen)return;const p=Number(next);if(!Number.isInteger(p)||p<1||p>999)return;if(p===page)return;page=p;shown=12;void loadTopic(false,true);}
 function notice(env,err){
   if(err==="limited")return tr(env,"请求已限流，请稍后再试。","Rate limited. Please try again later.");
   if(err==="private")return tr(env,"该内容未公开，或已被移除。","This content is unavailable to guests.");
@@ -208,14 +250,17 @@ function notice(env,err){
 }
 const stamps=["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACIAAAAiCAIAAAC1JZyVAAAAeklEQVR42mN88volA+0BEwNdwKg1I94aFlwSPt1NpJq1pbSONN+QYQd+XUz4VeNxIEk2jZAkQHwMExORg8835CW/oRM3xPtveAXaqDVDM0FDUjDxhTRpFQF5VQDJ1RpENRm5xKe7CZdNjLhaneRlRpKtGU3Qo9YMRWsAARwsKBmCI0sAAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACIAAAAiCAIAAAC1JZyVAAAAe0lEQVR42mP8/vIaA+0BEwNdwKg1I94aFlwSC+oySDUroWkGab4hww78upjwq8bjQJJsGiFJgPgYJiYiB59vyEt+QyduiPff8Aq0UWuGZoKGpGDiC2nSKgLyqgCSqzWIajJyyYK6DFw2MeJqdZKXGUm2ZjRBj1ozFK0BAKdyLHzqxi9zAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACIAAAAiCAIAAAC1JZyVAAAAe0lEQVR42mN8+fobA+0BEwNdwKg1I94aFlwSBdXTSDVrQmsWab4hww78upjwq8bjQJJsGiFJgPgYJiYiB59vyEt+QyduiPff8Aq0UWuGZoKGpGDiC2nSKgLyqgCSqzWIajJySUH1NFw2MeJqdZKXGUm2ZjRBj1ozFK0BAIsoLK688tNvAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACIAAAAiCAIAAAC1JZyVAAAAe0lEQVR42mP88uQpA+0BEwNdwKg1I94aFlwSm2raSTXLr6WSNN+QYQd+XUz4VeNxIEk2jZAkQHwMExORg8835CW/oRM3xPtveAXaqDVDM0FDUjDxhTRpFQF5VQDJ1RpENRm5ZFNNOy6bGHG1OsnLjCRbM5qgR60ZitYAAD93LO8dC/baAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACIAAAAiCAIAAAC1JZyVAAAAe0lEQVR42mN89vodA+0BEwNdwKg1I94aFlwSMfWTSDVrSWMeab4hww78upjwq8bjQJJsGiFJgPgYJiYiB59vyEt+QyduiPff8Aq0UWuGZoKGpGDiC2nSKgLyqgCSqzWIajJySUz9JFw2MeJqdZKXGUm2ZjRBj1ozFK0BAB6zLGVo/cMrAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACIAAAAiCAIAAAC1JZyVAAAAeklEQVR42mN8+/oOA+0BEwNdwKg1I94aFlwSXT3JpJpVVjKXNN+QYQd+XUz4VeNxIEk2jZAkQHwMExORg8835CW/oRM3xPtveAXaqDVDM0FDUjDxhTRpFQF5VQDJ1RpENRm5pKsnGZdNjLhaneRlRpKtGU3Qo9YMRWsA0uEsXDHnaP0AAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACIAAAAiCAIAAAC1JZyVAAAAe0lEQVR42mN89fg9A+0BEwNdwKg1I94aFlwSfU2zSTWrqC6VNN+QYQd+XUz4VeNxIEk2jZAkQHwMExORg8835CW/oRM3xPtveAXaqDVDM0FDUjDxhTRpFQF5VQDJ1RpENRm5pK9pNi6bGHG1OsnLjCRbM5qgR60ZitYAAOEuLNgPYzB9AAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACIAAAAiCAIAAAC1JZyVAAAAeklEQVR42mN8+fY6A+0BEwNdwKg1I94aFlwSTd0ppJpVVzqHNN+QYQd+XUz4VeNxIEk2jZAkQHwMExORg8835CW/oRM3xPtveAXaqDVDM0FDUjDxhTRpFQF5VQDJ1RpENRm5pKk7BZdNjLhaneRlRpKtGU3Qo9YMRWsAQRQsN4xJvc4AAAAASUVORK5CYII="];
 function stamp(s) {let n=0;for(const c of String(s||"?"))n=(n+c.charCodeAt(0))%stamps.length;return stamps[n];}
-function avatar(author,size){return h("Image",{src:stamp(author),width:size,height:size,radius:6,fit:"contain",alt:"",noShrink:true});}
+function avatar(author,size,url,key){const src=mediaURL(url);return h("Image",{key:key||"avatar:"+author+":"+size,src:src||stamp(author),width:size,height:size,radius:6,fit:"cover",alt:author,placeholderStatus:true,fadeMs:0,maxSide:96,noShrink:true});}
+function readingMedia(env,rec,key,size){const data=Array.isArray(rec.media)&&rec.media.length?rec.media:(rec.body||rec.text||"").split(/\n+/).filter(Boolean).map(text=>({text:text}));
+  return data.map((x,i)=>x.src?h("Image",{key:key+":image:"+i+":"+x.src,src:x.src,fillWidth:true,height:190,minWidth:0,radius:8,fit:"contain",placeholderStatus:true,alt:x.alt||tr(env,"图片加载失败","Image unavailable"),fadeMs:0,zoom:true}):x.unavailable?label(tr(env,"图片：请打开原帖查看","Image: open original topic"),12,"textMuted",{key:key+":link:"+i}):label(x.text||"",size,"text",{key:key+":p:"+i,lineHeight:1.55,fillWidth:true}));
+}
 function label(s,size,color,extra){return h("Text",Object.assign({fontSize:size,textColor:color,wrap:true,minWidth:0},extra||{}),s);}
 function btn(key,text,action,icon){return h("Button",{key:key,variant:"ghost",icon:icon,ariaLabel:text,onClick:action},text);}
 function badgeButton(key,icon,tooltip,click,loading,disabled) {return h("Button",{key:key,variant:loading?"soft":"ghost",icon:icon,iconSize:15,width:32,height:32,
     ariaLabel:tooltip,tooltip:tooltip,disabled:!!(loading||disabled),onClick:click});}
 function barRow(){return {fillWidth:true,alignItems:"center",gap:8,minWidth:0};}
 function listEntries(data){
-  return data.map(x=>({id:x.id,title:x.title,subtitle:[x.node,x.author].filter(Boolean).join("  ·  "),thumb:stamp(x.author),trailing:String(x.count),chevron:false}));
+  return data.map(x=>({id:x.id,title:x.title,subtitle:[x.node,x.author].filter(Boolean).join("  ·  "),thumb:mediaURL(x.avatar)||stamp(x.author),trailing:String(x.count),chevron:false}));
 }
 function stepTopic(delta){
   const data=rows();if(!data.length)return;
@@ -230,14 +275,14 @@ function topicRow(env,x){
     h("Row",{key:"choose:"+x.id,fillWidth:true,minWidth:0,alignItems:"center",gap:9,padding:[10,8],radius:7,
       background:active?"surfacePressed":"transparent",hover:{background:active?"surfacePressed":"surfaceHover"},
       pressed:{background:"surfacePressed"},tooltip:x.title,onClick:()=>selectTopic(x.id,false)},
-      avatar(x.author,34),
+      avatar(x.author,34,x.avatar,"row:"+x.id+":avatar"),
       h("Column",{grow:1,shrink:1,minWidth:0,gap:4},
-        label(x.title,14,"text",{fontWeight:active?620:500,fillWidth:true,lineHeight:1.36}),
+        label(x.title,14,"text",{fontWeight:550,fillWidth:true,lineHeight:1.36}),
         label([x.node,x.author].filter(Boolean).join(" · "),11.5,"textMuted",{singleLine:true,fillWidth:true})),
       h("Column",{noShrink:true,minWidth:28,alignItems:"end",gap:5},
         label(String(x.count),12,"textMuted",{fontWeight:550,singleLine:true}),
         timestamp?label(timestamp,10.5,"textMuted",{singleLine:true}):null,
-        active?h("Icon",{name:"check",fontSize:12,width:12,height:12,textColor:"textMuted"}):null)),
+        active?h("Icon",{name:"check",fontSize:12,width:12,height:12,textColor:"textMuted"}):h("Box",{width:12,height:12}))),
     $ui.divider());
 }
 function detailRows(env){
@@ -289,21 +334,21 @@ function replyNode(env,x,author) {
   const who=x.author||tr(env,"匿名","Guest"), date=displayDate(env,x.at,false);
   return h("Column",{key:"floor-"+x.floor,fillWidth:true,minWidth:0,gap:5,padding:[7,0,9,x.parent?16:0],
       borderWidth:x.parent?[0,0,0,2]:0,borderColor:"border"},
-    h("Row",barRow(),avatar(who,26),
+    h("Row",barRow(),avatar(who,26,x.avatar,"reply-avatar:"+chosen.id+":"+page+":"+x.floor),
       h("Column",{grow:1,shrink:1,minWidth:0,gap:2},
         label(who,12.5,"text",{fontWeight:600,wrap:true,fillWidth:true}),
         date?label(date,10.5,"textMuted",{singleLine:true}):null),
       who===author?$ui.badge(tr(env,"楼主","OP"),"neutral"):null,
       label(x.parent?"↳ #"+x.parent+" · #"+x.floor:"#"+x.floor,11,"textMuted",{singleLine:true,noShrink:true})),
     h("Column",{fillWidth:true,padding:[0,0,0,34]},
-      label(x.text||tr(env,"无正文","No text"),13.5,"text",{lineHeight:1.57,fillWidth:true})));
+      ...(x.text||x.media&&x.media.length?readingMedia(env,x,"reply:"+chosen.id+":"+page+":"+x.floor,13.5):[label(tr(env,"无正文","No text"),13.5,"text")])));
 }
 function article(env) {
   if(!chosen)return $ui.emptyState({icon:"bookmark",title:tr(env,"选一个想读的主题","Pick a topic to read"),description:tr(env,"正文和讨论会显示在这里。","The article and conversation appear here.")});
   const key=topicKey(chosen.id,page), rec=item(key), d=rec?rec.data:null, err=errors[key], busy=!!pending[key];
   const refresh=()=>{void loadTopic(true);};
   const openSource=()=>{$metrix.openURL(BASE+"/t/"+chosen.id+"?p="+page);};
-  const blocks=d?d.body.split(/\n+/).filter(Boolean):[];
+  const blocks=d?readingMedia(env,d,"article:"+chosen.id+":"+page,15):[];
   const shownReplies=d?d.replies.slice(0,shown):[];
   return h("Column",{key:"reading-shell",fillWidth:true,fillHeight:true,minHeight:0,
     shortcuts:{"Escape":backToList,"CmdOrCtrl+R":refresh,"Alt+Up":()=>stepTopic(-1),"Alt+Down":()=>stepTopic(1)}},
@@ -314,16 +359,16 @@ function article(env) {
     $ui.divider(),
     h("Scroll",{key:"reading-"+chosen.id+"-"+page,grow:1,minHeight:0,fillWidth:true},
     h("Column",{fillWidth:true,minWidth:0,gap:15,padding:[18,19,25,19]},
-      label(d?d.title:chosen.title,22,"text",{fontWeight:680,fillWidth:true,lineHeight:1.3}),
-      h("Row",barRow(),avatar((d||chosen).author,34),
+      label(chosen.title,22,"text",{fontWeight:680,fillWidth:true,lineHeight:1.3}),
+      h("Row",barRow(),avatar((d||chosen).author,34,(d||chosen).avatar,"article-avatar:"+chosen.id),
         h("Column",{grow:1,shrink:1,minWidth:0,gap:3},label((d||chosen).author||tr(env,"匿名","Guest"),13,"text",{fontWeight:600,fillWidth:true}),
-          (d||chosen).at?label(displayDate(env,(d||chosen).at,false),11,"textMuted",{singleLine:true}):null),
+          label(displayDate(env,(d||chosen).at,false)||" ",11,"textMuted",{singleLine:true})),
         $ui.badge(tidy((d||chosen).node,18) || "V2EX","neutral")),
       err?h("Column",{fillWidth:true,padding:9,gap:4,background:"warningSurface",radius:7},
         label(notice(env,err)+(d?tr(env," 已保留上次内容。"," Showing saved content."):""),12,"text"),btn("topic-retry",tr(env,"重试","Retry"),refresh,"refresh-cw")):null,
       !d && busy?$ui.skeleton({variant:"article",count:3}):null,
       !d&&!busy&&err?label(tr(env,"也可点右上角查看原帖。","You can also open the original above."),12,"textMuted"):null,
-      ...(d?(blocks.length?blocks.map((v,i)=>label(v,15,"text",{key:"p"+i,lineHeight:1.55,fillWidth:true})):
+      ...(d?(blocks.length?blocks:
         [label(tr(env,"这个主题没有文字正文。","There is no text in this topic."),13,"textMuted")]):[]),
       d?$ui.divider():null,
       d?h("Row",barRow(),h("Icon",{name:"message-square",fontSize:14,textColor:"textMuted"}),
@@ -331,15 +376,15 @@ function article(env) {
       d&&!d.replies.length?label(tr(env,"还没有回复。","No replies yet."),13,"textMuted"):null,
       ...shownReplies.map(x=>h("Column",{key:"reply-"+x.floor,gap:0,fillWidth:true},replyNode(env,x,d.author),$ui.divider())),
       d&&shown<d.replies.length?btn("more-replies",tr(env,"继续阅读回复","Show more replies"),()=>{shown+=12;invalidate();},"chevron-down"):null)),
-    d&&d.pages>1?h("Column",{fillWidth:true,gap:0},$ui.divider(),h("Row",{fillWidth:true,padding:[4,13],alignItems:"center",gap:6},
+    h("Column",{fillWidth:true,gap:0},$ui.divider(),h("Row",{fillWidth:true,padding:[4,13],alignItems:"center",gap:6},
       h("Button",{key:"prev-page",variant:"ghost",icon:"chevron-left",ariaLabel:tr(env,"上一页","Previous page"),disabled:page<=1,onClick:()=>toPage(page-1)},tr(env,"上一页","Previous")),
-      label(String(page)+" / "+d.pages,11.5,"textMuted",{grow:1,textAlign:"center",singleLine:true}),
-      h("Button",{key:"next-page",variant:"ghost",icon:"chevron-right",ariaLabel:tr(env,"下一页","Next page"),disabled:page>=d.pages,onClick:()=>toPage(page+1)},tr(env,"下一页","Next")))):null);
+      label(d?String(page)+" / "+d.pages:"—",11.5,"textMuted",{grow:1,textAlign:"center",singleLine:true}),
+      h("Button",{key:"next-page",variant:"ghost",icon:"chevron-right",ariaLabel:tr(env,"下一页","Next page"),disabled:!d||page>=d.pages,onClick:()=>toPage(page+1)},tr(env,"下一页","Next")))));
 }
 
 function detail(env){
   const inner=$ui.masterDetail({key:"reader",layout:"split",sidebarWidth:346,collapseWidth:695,activeDetail:!!chosen,
-    detailKey:chosen?chosen.id+":"+page:"none",backLabel:tr(env,"主题列表","Topics"),onBack:backToList,
+    detailKey:"reader-content",backLabel:tr(env,"主题列表","Topics"),onBack:backToList,
     sidebar:topicList(env),detail:article(env)});
   return $ui.masterDetail({key:"workspace",layout:"split",sidebarWidth:180,collapseWidth:990,activeDetail:!channelsOpen,
     backLabel:tr(env,"频道","Channels"),onBack:chosen?undefined:()=>{channelsOpen=true;invalidate();},sidebar:rail(env),detail:inner});

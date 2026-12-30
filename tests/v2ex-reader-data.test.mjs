@@ -5,7 +5,7 @@ import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 
-const dir=join(dirname(fileURLToPath(import.meta.url)),'../widgets/v2ex-reader');
+const dir=process.env.V2EX_DATA_DIR||join(dirname(fileURLToPath(import.meta.url)),'../widgets/v2ex-reader');
 const src=readFileSync(join(dir,'widget.bar'),'utf8').split('<![CDATA[')[1].split(']]>')[0].replace('export default {','const component = {');
 function provider(){
   const store=new Map(),queue=[],calls=[];
@@ -68,6 +68,22 @@ test('bounded cache does not grow with reading history',()=>{
   const persisted=JSON.parse(store.get('public-reading.v1'));assert.ok(persisted.items.length<24);
   assert.ok(store.get('public-reading.v1').length<=192000);assert.ok(Buffer.byteLength(store.get('public-reading.v1'))<1024*1024);
 });
+
+test('public topic and reply media retain source order and nullable real avatars',()=>{
+  const {a}=provider(), x=jar().topics[0];
+  x.member.avatar_normal="//cdn.v2ex.com/avatar/example.png";
+  const t=a.parseFeed([x])[0];
+  assert.equal(t.avatar,"https://cdn.v2ex.com/avatar/example.png");
+  const raw='<div id="Main"><div class="header"><img class="avatar" src="//cdn.v2ex.com/avatar/author.png"><a href="/member/mock">mock</a><h1>Media</h1></div><div class="topic_content"><p>before</p><img src="https://i.v2ex.co/topic.png"><p>after</p><img src="https://example.invalid/external.png"></div><div id="r_1"><img class="avatar" src="//cdn.v2ex.com/avatar/reply.png"><a href="/member/reply">reply</a><span class="no">1</span><div class="reply_content"><img data-src="//i.imgur.com/reply.png" src="placeholder.png"></div></div></div>';
+  const d=a.parseTopic(raw,t,1);
+  assert.equal(d.avatar,"https://cdn.v2ex.com/avatar/author.png");
+  assert.equal(d.media[0].text,"before");
+  assert.equal(d.media[1].src,"https://i.v2ex.co/topic.png");
+  assert.equal(d.media[2].text,"after");assert.equal(d.media[3].unavailable,true);
+  assert.equal(d.replies[0].avatar,"https://cdn.v2ex.com/avatar/reply.png");
+  assert.equal(d.replies[0].media[0].src,"https://i.imgur.com/reply.png");
+});
+
 const reference=process.env.X2VE_FIXTURES;
 test('upstream invented homepage: all topic IDs, titles, authors and reply counts',{skip:!reference},()=>{
   const {a}=provider(),name='home-tab',expected=JSON.parse(readFileSync(join(reference,name+'.expected.json'),'utf8'));
