@@ -221,9 +221,10 @@ func TestV2EXMarketReader(t *testing.T) {
 		return x
 	}
 	selectFeed := func(id string) { n := node(inst.Snapshot().Detail, "channel-list"); run(n.OnChangeID, id) }
-	selectArticle := func(id string) { n := node(inst.Snapshot().Detail, "detail-topics"); run(n.OnChangeID, id) }
+	selectArticle := func(id string) { n := node(inst.Snapshot().Detail, "choose:"+id); run(n.OnClickID, "") }
 	tap := func(key string) { run(node(inst.Snapshot().Detail, key).OnClickID, "") }
 	wt := func(text string) bar.Snapshot {
+		t.Helper()
 		return vWait(t, inst, func(x bar.Snapshot) bool { return vText(x.Detail, text) })
 	}
 	cards := func() bool {
@@ -278,7 +279,7 @@ func TestV2EXMarketReader(t *testing.T) {
 		key  string
 		w, h int
 		dark bool
-	}{{"desktop-light", 1152, 740, false}, {"desktop-dark", 1152, 740, true}, {"tablet", 820, 640, false}, {"mobile-article", 320, 600, false}} {
+	}{{"desktop-light", 1152, 740, false}, {"desktop-dark", 1152, 740, true}, {"tablet", 820, 640, false}, {"mobile-article", 320, 600, false}, {"mobile-dark", 320, 600, true}} {
 		tt := makeUI(inst.Snapshot().Detail, tc.w, tc.h, tc.dark)
 		if !tt.HasExactText(f.Topics[0].Title) || !tt.HasExactText(f.Paragraphs[0]) {
 			t.Fatal(tc.key, "article unavailable")
@@ -294,19 +295,28 @@ func TestV2EXMarketReader(t *testing.T) {
 		if tc.w == 320 && (!tt.HasExactText("主题列表") || tt.HasExactText(f.Topics[1].Title)) {
 			t.Fatal("320px article is not isolated")
 		}
-		if tc.w == 820 && (!tt.HasExactText(f.Topics[1].Title) || tt.HasExactText("公开阅读 · 无需登录")) {
+		if tc.w == 820 && (!tt.HasExactText(f.Topics[1].Title) || !tt.HasExactText("最热") || tt.HasExactText("公开阅读 · 无需登录")) {
 			t.Fatal("two-column tablet fallback failed")
 		}
 		vShot(t, tt, tc.key)
 	}
 	vShot(t, makeUI(inst.Snapshot().Panel, 352, 370, false), "panel")
 	vShot(t, makeUI(inst.Snapshot().Card, 336, 214, false), "card")
+	// The custom wrapping row still uses the real compositor hit target.
+	desktop := makeUI(inst.Snapshot().Detail, 1152, 740, false)
+	if e := desktop.Click(f.Topics[1].Title); e != nil {
+		t.Fatal(e)
+	}
+	wt("另一个主题的独立正文。")
+	desktop = makeUI(inst.Snapshot().Detail, 1152, 740, false)
+	desktop.Key(ui.Alt, ui.KeyUp)
+	wt(f.Paragraphs[0])
 	oldTopic := m.count(topic)
 	oldFeed := m.count(base)
 	makeUI(inst.Snapshot().Detail, 1152, 740, false).Key(ui.Cmd, ui.KeyR)
 	vWait(t, inst, func(x bar.Snapshot) bool {
 		n := vKey(x.Detail, "topic-refresh")
-		return m.count(topic) == oldTopic+1 && n != nil && n.Props["background"] != "accentSurface"
+		return m.count(topic) == oldTopic+1 && n != nil && n.Props["disabled"] != true
 	})
 	if m.count(base) != oldFeed {
 		t.Fatal("article refresh key also fetched feed")
@@ -318,11 +328,45 @@ func TestV2EXMarketReader(t *testing.T) {
 	wt(f.Paragraphs[0])
 	m.code(topic, 200)
 	tap("topic-retry")
-	vWait(t, inst, func(s bar.Snapshot) bool { return vKey(s.Detail, "topic-retry") == nil })
+	vWait(t, inst, func(s bar.Snapshot) bool {
+		r := vKey(s.Detail, "topic-refresh")
+		return vKey(s.Detail, "topic-retry") == nil && r != nil && r.Props["disabled"] != true
+	})
 	tap("more-replies")
 	wt(f.Replies[17][1])
-	tap("next-page")
+	// Scroll a long article to the last reply without moving its toolbar or pager.
+	scrolled := makeUI(inst.Snapshot().Detail, 820, 640, false)
+	source0, ok := scrolled.Find("查看原帖")
+	if !ok {
+		t.Fatal("no accessible original action")
+	}
+	pager0, ok := scrolled.Find("下一页")
+	if !ok {
+		t.Fatal("no accessible page navigation")
+	}
+	scrolled.Scroll(ui.Point{X: 560, Y: 300}, 0, 6000)
+	scrolled.Advance(250 * time.Millisecond)
+	last, ok := scrolled.Find(f.Replies[17][1])
+	if !ok || last.Y < source0.Y+source0.H || last.Y+last.H >= pager0.Y {
+		t.Fatalf("last reply outside reading viewport: %+v", last)
+	}
+	source1, _ := scrolled.Find("查看原帖")
+	pager1, _ := scrolled.Find("下一页")
+	if source0 != source1 || pager0 != pager1 {
+		t.Fatalf("reading controls shifted on scroll: %+v → %+v, %+v → %+v", source0, source1, pager0, pager1)
+	}
+	vShot(t, scrolled, "tablet-scrolled")
+	if e := scrolled.Focus("下一页"); e != nil {
+		t.Fatal(e)
+	}
+	scrolled.Key(0, ui.KeyEnter)
+	scrolled.Advance(150 * time.Millisecond)
 	wt("第二页的合成结尾")
+	freshPage := makeUI(inst.Snapshot().Detail, 820, 640, false)
+	pageBody, ok := freshPage.Find(f.Paragraphs[0])
+	if !ok || pageBody.Y < 44 || pageBody.Y > 300 {
+		t.Fatalf("new page did not open at article start: %+v", pageBody)
+	}
 	tap("prev-page")
 	wt(f.Paragraphs[0])
 	tap("original")
@@ -345,7 +389,18 @@ func TestV2EXMarketReader(t *testing.T) {
 	if !rail.HasExactText("问与答") {
 		t.Fatal("mobile channels missing")
 	}
-	selectFeed("latest")
+	// Two columns used to hide the rail while viewing an article.
+	// Open the native picker and choose a different channel without backing out.
+	selectArticle("700001")
+	wt(f.Paragraphs[0])
+	picker := makeUI(inst.Snapshot().Detail, 820, 640, false)
+	if e := picker.Click("最热"); e != nil {
+		t.Fatal(e)
+	}
+	picker.Advance(250 * time.Millisecond)
+	if e := picker.Click("最新"); e != nil {
+		t.Fatal(e)
+	}
 	vWait(t, inst, func(x bar.Snapshot) bool {
 		return m.count(latest) == 1 && !x.Refreshing && node(x.Detail, "detail-topics").Props["loading"] != true
 	})
@@ -354,12 +409,13 @@ func TestV2EXMarketReader(t *testing.T) {
 	}
 	selectFeed("tech")
 	vWait(t, inst, func(x bar.Snapshot) bool {
-		items, _ := bar.ParseCollectionItems(node(x.Detail, "detail-topics").Props["items"])
-		return len(items) == 1 && items[0].Title == "技术频道的合成主题"
+		return vKey(x.Detail, "choose:700002") != nil && vText(x.Detail, "技术频道的合成主题")
 	})
 	m.code(second, 403)
 	selectArticle("700002")
-	wt("该内容未公开，或已被移除。")
+	tap("topic-refresh")
+	wt("该内容未公开，或已被移除。 已保留上次内容。")
+	wt("另一个主题的独立正文。")
 	m.code(second, 200)
 	tap("topic-retry")
 	wt("另一个主题的独立正文。")
@@ -375,7 +431,7 @@ func TestV2EXMarketReader(t *testing.T) {
 	m.code(base, 429)
 	run(node(inst.Snapshot().Panel, "panel-refresh").OnClickID, "")
 	vWait(t, inst, func(x bar.Snapshot) bool {
-		return strings.Contains(fmt.Sprint(node(x.Detail, "detail-topics").Props["error"]), "限流")
+		return vKey(x.Detail, "feed-retry") != nil
 	})
 	before := m.count(base)
 	run(node(inst.Snapshot().Panel, "panel-refresh").OnClickID, "")

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798614663000,
+  "updated_at": 1798616647992,
   "widgets": [
     {
       "format": "scriptboard.package",
@@ -9,7 +9,7 @@
       "id": "v2ex-reader",
       "kind": "bar",
       "name": "V2EX 阅读器",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "ScriptBoard 社区",
       "category": "life",
       "icon": "bookmark",
@@ -24,7 +24,7 @@
         "min": 1
       },
       "created_at": 1798614663000,
-      "updated_at": 1798614663000,
+      "updated_at": 1798616647992,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png",
       "presentation": {
@@ -37,7 +37,7 @@
         ],
         "detailLayout": "split"
       },
-      "sha256": "82571650e2b710aa240f69c21edc5fde6e3efc2c9ff26c23f08fc8508e902c27"
+      "sha256": "4b4fa89c2c367bdb6db8ae7f415f8044f1fc7a9bc25801159dbce8d27656eb01"
     },
     {
       "id": "coolapk-reader",

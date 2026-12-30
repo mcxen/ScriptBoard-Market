@@ -27,6 +27,16 @@ test('JSON topics normalize optional fields and deduplicate by numeric ID',()=>{
   assert.throws(()=>a.parseFeed({message:"unavailable"}),/layout/);
   assert.throws(()=>a.parseFeed([{id:7}]),/layout/);
 });
+test('dates follow the public source offset, with feed fallback and no fabricated reply timestamp',()=>{
+  const {a}=provider();
+  const src=publicTopic(1,'测试 readout').replace('<h1>','<span title="2026-12-30 08:17:00 +0800">published</span><h1>')
+    .replace('</main>','<div id="r_1"><a href="/member/mock">mock</a><span class="no">1</span><span title="2026-12-30 09:25:00 +0800">replied</span><div class="reply_content">混合内容 Mixed text</div></div></main>');
+  const topic=a.parseTopic(src,{at:100,id:'1'},1);
+  assert.equal(topic.at,Date.parse("2026-12-30T00:17:00Z")/1000);
+  assert.equal(topic.replies[0].at,Date.parse("2026-12-30T01:25:00Z")/1000);
+  assert.equal(a.parseTopic(publicTopic(1,'fallback'),{at:100,id:'1'},1).at,100);
+  assert.equal(a.parseTopic(src.replaceAll(/title="[^"]+"/g,'title="unknown"'),{at:100,id:'1'},1).replies[0].at,0);
+});
 test('missing topic or malformed homepage is not saved as an empty feed',()=>{
   const {a}=provider();for(const html of ['<html><title>Unavailable</title></html>','<main id="Main"></main>']){
     assert.throws(()=>a.parseTopic(html,{},1),/layout/);assert.throws(()=>a.parseTab(html),/layout/);

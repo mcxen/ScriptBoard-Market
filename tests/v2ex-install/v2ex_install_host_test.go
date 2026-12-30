@@ -48,7 +48,7 @@ func TestV2EXReleaseInstall(t *testing.T) {
 		}
 		settle(target)
 		installed, ok := a.installedCommunityScript("v2ex-reader")
-		if !ok || installed.SBAPackage == "" || installed.CommunityVersion != "1.0.0" || installed.Source != string(src) {
+		if !ok || installed.SBAPackage == "" || installed.CommunityVersion != "1.0.1" || installed.Source != string(src) {
 			t.Fatal("wrong SBA installation")
 		}
 		if data, e := a.sbaArchive(installed.SBAPackage); e != nil || !bytes.Equal(data, raw) {
@@ -76,7 +76,7 @@ func TestV2EXReleaseInstall(t *testing.T) {
 			}
 		}
 		sum := sha256.Sum256(src)
-		if v.SHA256 != hex.EncodeToString(sum[:]) || v.File != "widget.bar" || v.Kind != "bar" || v.Version != "1.0.0" {
+		if v.SHA256 != hex.EncodeToString(sum[:]) || v.File != "widget.bar" || v.Kind != "bar" || v.Version != "1.0.1" {
 			t.Fatal("invalid market record", v)
 		}
 		// Real install from already loaded/cached detail, exactly the published source.
