@@ -64,15 +64,6 @@ for (const [id, inputs, labels] of barCases) {
     assert.equal(JSON.stringify(widget.render({ lang: "fr", inputs })), expected);
   });
 }
-for (const id of ["agy-resets-card", "ip-dashboard", "magpie-quotas-card"]) {
-  test(id + " uses existing English fallback for Japanese and Russian", async () => {
-    const widget = await js(id);
-    const meta = lang => JSON.stringify(widget.meta({ lang }));
-    assert.notEqual(meta("zh-CN"), meta("en"));
-    assert.equal(meta("ja"), meta("en"));
-    assert.equal(meta("ru"), meta("en"));
-  });
-}
 
 test("weather translations retain every interpolation placeholder", async () => {
   const copy = await bar("weather-pastel-cards", {}, "I18N");
@@ -104,6 +95,9 @@ test("V2EX leaves titles and author names from the feed intact", async () => {
 });
 
 const localizedDataCases = [
+  ["agy-resets-card", ["リセット記録はまだありません", "Записей о сбросе пока нет", "暂无重置记录", "No reset record yet"], ["AgyResets", "AgyResets", "AgyResets", "AgyResets"]],
+  ["ip-dashboard", ["ネットワーク情報を待っています", "Ожидание сведений о сети", "等待网络探测完成", "Waiting for network probe"], ["IP とネットワーク", "IP и сеть", "IP 与网络看板", "IP & Network"]],
+  ["magpie-quotas-card", ["Magpie に接続できません", "Magpie недоступен", "Magpie 未连接", "Magpie unreachable"], ["Magpie 利用枠", "Квоты Magpie", "Magpie 额度", "Magpie Quotas"]],
   ["gold-kv", ["金価格を取得できません", "Не удалось получить цены", "未能取到金价", "Could not fetch gold"], ["店頭金価格", "Золото в магазинах", "门市金价", "Store gold"]],
   ["fx-rates", ["為替レートを取得できません", "Не удалось получить курс", "未能取到实时汇率", "Could not fetch live rate"], ["為替レート", "Курсы валют", "实时汇率", "Live FX"]],
   ["crypto-spot", ["価格を取得できません", "Не удалось получить котировки", "未能取到行情", "Could not fetch quotes"], ["暗号資産", "Криптовалюты", "加密货币", "Crypto"]],
@@ -114,7 +108,9 @@ for (const [id, errors, names] of localizedDataCases) {
     const widget = await js(id);
     const base = { sources: {}, vars: {}, view: {}, now: Date.UTC(2026, 11, 31, 12) };
     for (const [i, lang] of ["ja-JP", "ru-RU", "zh-CN", "en-US", "fr"].entries()) {
-      assert.equal(widget.meta({ lang }).name, names[Math.min(i, 3)]);
+      const meta = widget.meta({ lang });
+      assert.equal(meta.name, names[Math.min(i, 3)]);
+      if (i < 2) assert.notEqual(meta.description, widget.meta({ lang: "en" }).description);
       assert.ok(widget.render({ ...base, lang }).sub.includes(errors[Math.min(i, 3)]));
     }
   });

@@ -1,17 +1,22 @@
 // IP 与网络看板：聚合出口 IPv4、地理位置与 IP 属性、6 站点 12 轮点阵连通性及网站分流出口汇总。
 // Language: meta({lang}) and render(ctx) both get lang ("zh" or "en").
 let EN = false;
-const isChinese = lang => !lang || /^zh/i.test(String(lang));
-const t = (zh, en) => (EN ? en : zh);
+let locale = "zh";
+function setLocale(lang) {
+  const tag = String(lang || "zh").toLowerCase().split(/[-_]/)[0];
+  locale = tag === "zh" || tag === "ja" || tag === "ru" ? tag : "en";
+  EN = locale !== "zh";
+}
+const t = (zh, en, ja, ru) => locale === "zh" ? zh : locale === "ja" ? (ja || en) : locale === "ru" ? (ru || en) : en;
 
 function siteLabel(name) {
   const map = {
-    "网易": t("网易", "NetEase"),
-    "字节跳动": t("字节跳动", "ByteDance"),
-    "淘宝": t("淘宝", "Taobao"),
-    "微信": t("微信", "WeChat"),
-    "Cloudflare中国": t("Cloudflare中国", "Cloudflare CN"),
-    "高通中国": t("高通中国", "Qualcomm CN"),
+    "网易": t("网易", "NetEase", "NetEase", "NetEase"),
+    "字节跳动": t("字节跳动", "ByteDance", "ByteDance", "ByteDance"),
+    "淘宝": t("淘宝", "Taobao", "Taobao", "Taobao"),
+    "微信": t("微信", "WeChat", "WeChat", "WeChat"),
+    "Cloudflare中国": t("Cloudflare中国", "Cloudflare CN", "Cloudflare 中国", "Cloudflare Китай"),
+    "高通中国": t("高通中国", "Qualcomm CN", "Qualcomm 中国", "Qualcomm Китай"),
   };
   return map[name] || name;
 }
@@ -34,26 +39,26 @@ function catLabel(cat) {
   // Bilingual category labels; the previous hard-coded English map leaked
   // "Crypto / Dev / Static" into the Chinese detail table.
   const m = {
-    social: t("社交", "Social"),
+    social: t("社交", "Social", "SNS", "Соцсети"),
     ai: "AI",
-    crypto: t("加密", "Crypto"),
-    tools: t("工具", "Tools"),
-    speed: t("测速", "Speed"),
-    dev: t("开发", "Dev"),
-    static: t("静态", "Static"),
+    crypto: t("加密", "Crypto", "暗号資産", "Крипто"),
+    tools: t("工具", "Tools", "ツール", "Инструменты"),
+    speed: t("测速", "Speed", "速度", "Скорость"),
+    dev: t("开发", "Dev", "開発", "Разработка"),
+    static: t("静态", "Static", "静的", "Статика"),
   };
   return m[cat] || "";
 }
 
 function riskStatusText(risk) {
-  if (!risk) return { text: t("未获取风控信息", "Unavailable"), status: "info" };
+  if (!risk) return { text: t("未获取风控信息", "Unavailable", "情報なし", "Недоступно"), status: "info" };
   const flags = [];
   if (risk.is_tor) flags.push("Tor");
   if (risk.is_vpn) flags.push("VPN");
   if (risk.is_proxy) flags.push("Proxy");
   if (risk.is_abuser) flags.push("Abuser");
-  if (risk.is_datacenter) flags.push(t("机房", "DC"));
-  if (risk.isResidential) flags.push(t("住宅", "Residential"));
+  if (risk.is_datacenter) flags.push(t("机房", "DC", "データセンター", "Дата-центр"));
+  if (risk.isResidential) flags.push(t("住宅", "Residential", "住宅用", "Домашний"));
   if (flags.length === 0) return { text: t("正常，无异常标记", "Clean, no proxy flags"), status: "ok" };
   const warn = !!(risk.is_tor || risk.is_vpn || risk.is_proxy || risk.is_abuser);
   return { text: flags.join(EN ? ", " : "、"), status: warn ? "warn" : "ok" };
@@ -61,43 +66,43 @@ function riskStatusText(risk) {
 
 function buildIPDetails(ip, geo, isp, prop, risk, sites) {
   const kv = [];
-  if (ip) kv.push({ label: t("IP 地址", "IP Address"), value: ip, status: "info" });
-  if (geo) kv.push({ label: t("地理位置", "Location"), value: geo });
+  if (ip) kv.push({ label: t("IP 地址", "IP Address", "IP アドレス", "IP-адрес"), value: ip, status: "info" });
+  if (geo) kv.push({ label: t("地理位置", "Location", "所在地", "Местоположение"), value: geo });
   if (prop) {
     const isRes = risk && risk.isResidential;
-    kv.push({ label: t("IP 属性", "IP Type"), value: prop, status: isRes ? "ok" : "info" });
+    kv.push({ label: t("IP 属性", "IP Type", "IP の種類", "Тип IP"), value: prop, status: isRes ? "ok" : "info" });
   }
-  if (isp) kv.push({ label: t("运营商 / ISP", "ISP / Org"), value: isp });
+  if (isp) kv.push({ label: t("运营商 / ISP", "ISP / Org", "ISP / 組織", "Провайдер / организация"), value: isp });
   if (risk) {
     if (risk.asn) {
       const org = risk.asOrganization ? ", " + risk.asOrganization : "";
       kv.push({ label: "ASN", value: "AS" + risk.asn + org });
     }
-    if (risk.cidr) kv.push({ label: t("网段 CIDR", "CIDR"), value: risk.cidr });
+    if (risk.cidr) kv.push({ label: t("网段 CIDR", "CIDR", "CIDR", "CIDR"), value: risk.cidr });
     if (risk.abuser_score) {
       const low = String(risk.abuser_score).toLowerCase().indexOf("low") >= 0;
-      kv.push({ label: t("滥用评分", "Abuse Score"), value: risk.abuser_score, status: low ? "ok" : "warn" });
+      kv.push({ label: t("滥用评分", "Abuse Score", "不正利用スコア", "Оценка злоупотреблений"), value: risk.abuser_score, status: low ? "ok" : "warn" });
     }
     const rs = riskStatusText(risk);
-    kv.push({ label: t("风险标记", "Risk Flags"), value: rs.text, status: rs.status });
-    if (risk.timezone) kv.push({ label: t("时区", "Timezone"), value: risk.timezone });
+    kv.push({ label: t("风险标记", "Risk Flags", "リスク表示", "Признаки риска"), value: rs.text, status: rs.status });
+    if (risk.timezone) kv.push({ label: t("时区", "Timezone", "タイムゾーン", "Часовой пояс"), value: risk.timezone });
   }
   if (sites && sites.length) {
     kv.push({
-      label: t("分流站点", "Matched Sites"),
+      label: t("分流站点", "Matched Sites", "一致したサイト", "Совпавшие сайты"),
       value: sites.map(siteLabel).join(", "),
-      badge: String(sites.length) + t(" 站", " sites"),
+      badge: String(sites.length) + t(" 站", " sites", " サイト", " сайтов"),
     });
   }
   return kv;
 }
 
 export function meta(a) {
-  EN = !isChinese(a && a.lang);
+  setLocale(a && a.lang);
   return {
-    name: t("IP 与网络看板", "IP & Network"),
-    description: t("当前 IP、地理位置、6 站点 12 轮网络连通性与网站分流出口汇总", "Local IP, geolocation, 12-round connectivity matrix, and split-routing exit summary"),
-    version: "1.2.1",
+    name: t("IP 与网络看板", "IP & Network", "IP とネットワーク", "IP и сеть"),
+    description: t("当前 IP、地理位置、6 站点 12 轮网络连通性与网站分流出口汇总", "Local IP, geolocation, 12-round connectivity matrix, and split-routing exit summary", "IP、所在地、接続状況、ルート別の出口を表示", "IP, местоположение, состояние подключений и выходы по маршрутам"),
+    version: "1.2.2",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "globe",
@@ -107,11 +112,11 @@ export function meta(a) {
     dims: [
       {
         key: "group",
-        label: t("分流分组", "Routing"),
+        label: t("分流分组", "Routing", "経路", "Маршруты"),
         options: [
-          { value: 0, label: t("全部", "All") },
-          { value: 1, label: t("国内", "Domestic") },
-          { value: 2, label: t("国际", "Global") },
+          { value: 0, label: t("全部", "All", "すべて", "Все") },
+          { value: 1, label: t("国内", "Domestic", "国内", "Внутренние") },
+          { value: 2, label: t("国际", "Global", "海外", "Международные") },
           { value: 3, label: "AI" },
         ],
       },
@@ -122,13 +127,13 @@ export function meta(a) {
 }
 
 export function render(ctx) {
-  EN = !isChinese(ctx && ctx.lang);
+  setLocale(ctx && ctx.lang);
   const np = ctx.netprobe;
-  const title = t("IP 与网络看板", "IP & Network");
+  const title = t("IP 与网络看板", "IP & Network", "IP とネットワーク", "IP и сеть");
 
   if (!np || np.error) {
-    const why = (np && np.error) ? String(np.error) : t("等待网络探测完成", "Waiting for network probe");
-    const sub = (np && np.error) ? t("探测失败：", "Probe failed: ") + why : why;
+    const why = (np && np.error) ? String(np.error) : t("等待网络探测完成", "Waiting for network probe", "ネットワーク情報を待っています", "Ожидание сведений о сети");
+    const sub = (np && np.error) ? t("探测失败：", "Probe failed: ", "ネットワーク情報を取得できません：", "Не удалось получить сведения о сети: ") + why : why;
     return {
       title: title,
       icon: "globe",
@@ -149,7 +154,7 @@ export function render(ctx) {
   const splits = Array.isArray(np.splits) ? np.splits : [];
 
   if (!hero.ip && probes.length === 0 && exits.length === 0) {
-    const emptySub = t("未能获取网络探测结果", "No network probe data");
+    const emptySub = t("未能获取网络探测结果", "No network probe data", "ネットワーク情報なし", "Нет сведений о сети");
     return {
       title: title,
       icon: "globe",
@@ -174,7 +179,7 @@ export function render(ctx) {
   const probeItems = probes.map((p) => {
     const ms = typeof p.medianMs === "number" ? p.medianMs : -1;
     let st = "err";
-    let txt = t("超时", "Timeout");
+    let txt = t("超时", "Timeout", "タイムアウト", "Тайм-аут");
     if (ms >= 0) {
       onlineCount++;
       sumMs += ms;
@@ -215,7 +220,7 @@ export function render(ctx) {
     const g = EN ? (ex.geoEn || ex.geoZh || "") : (ex.geoZh || ex.geoEn || "");
     const pr = EN ? (ex.propertyEn || ex.propertyZh || "") : (ex.propertyZh || ex.propertyEn || "");
     const cnt = ex.count || 0;
-    const badge = cnt > 0 ? String(cnt) + t(" 站", " sites") : "";
+    const badge = cnt > 0 ? String(cnt) + t(" 站", " sites", " サイト", " сайтов") : "";
     return {
       flag: ex.countryCode || "",
       value: ex.ip || "",
@@ -243,8 +248,8 @@ export function render(ctx) {
     if (groupVal === 3 && sp.category !== "ai") continue;
 
     const grpText = sp.type === "domestic"
-      ? t("国内", "Domestic")
-      : (catLabel(sp.category) ? t("国际（", "Global (") + catLabel(sp.category) + ")" : t("国际", "Global"));
+      ? t("国内", "Domestic", "国内", "Внутренние")
+      : (catLabel(sp.category) ? t("国际（", "Global (", "海外 (", "Международные (") + catLabel(sp.category) + ")" : t("国际", "Global", "海外", "Международные"));
     let geoText = EN ? (sp.geoEn || sp.geoZh || "") : (sp.geoZh || sp.geoEn || "");
     const latText = sp.status === "ok" && sp.latencyMs >= 0 ? (sp.latencyMs + "ms") : "--";
     const stVal = sp.status === "ok" ? "ok" : "err";
@@ -273,13 +278,13 @@ export function render(ctx) {
 
   const menu = [];
   if (hero.ip) {
-    menu.push({ label: t("复制出口 IP: ", "Copy IP: ") + hero.ip, copy: hero.ip });
-    menu.push({ label: t("在 ip.net.coffee 查询质量", "Open on ip.net.coffee"), url: "https://ip.net.coffee/ip/" + hero.ip });
+    menu.push({ label: t("复制出口 IP: ", "Copy IP: ", "IP をコピー：", "Скопировать IP: ") + hero.ip, copy: hero.ip });
+    menu.push({ label: t("在 ip.net.coffee 查询质量", "Open on ip.net.coffee", "ip.net.coffee で開く", "Открыть на ip.net.coffee"), url: "https://ip.net.coffee/ip/" + hero.ip });
     menu.push({ separator: true });
   }
-  menu.push({ label: t("立即重新探测", "Probe Now"), action: "refresh" });
+  menu.push({ label: t("立即重新探测", "Probe Now", "今すぐ更新", "Обновить"), action: "refresh" });
 
-  const onlinePart = onlineCount + "/" + probes.length + t(" 在线", " online");
+  const onlinePart = onlineCount + "/" + probes.length + t(" 在线", " online", " オンライン", " онлайн");
   const subSummary = heroGeo
     ? (heroGeo + (probes.length ? (EN ? ", " : "，") + onlinePart : ""))
     : onlinePart;
@@ -297,7 +302,7 @@ export function render(ctx) {
       icon: "dot",
       color: menubarColor,
     },
-    menu: [{ label: t("打开网络看板", "Open network dashboard"), action: "open" }, ...menu],
+    menu: [{ label: t("打开网络看板", "Open network dashboard", "ネットワークの詳細を開く", "Открыть сведения о сети"), action: "open" }, ...menu],
     chart: {
       type: "bento",
       bento: {
@@ -307,38 +312,37 @@ export function render(ctx) {
           flag: heroFlag,
           value: heroIP,
           masked: maskIP(heroIP),
-          location: heroGeo || t("未知位置", "Unknown location"),
+          location: heroGeo || t("未知位置", "Unknown location", "所在地不明", "Неизвестное местоположение"),
           meta: heroProp || hero.source || "",
           copy: hero.ip || "",
           details: buildIPDetails(heroIP, heroGeo, hero.isp || "", heroProp, hero.risk, null),
         },
         probes: {
-          title: t("网络连通性", "Network Connectivity"),
-          actionText: t("查看更多 ›", "More ›"),
+          title: t("网络连通性", "Network Connectivity", "接続状況", "Подключения"),
+          actionText: t("查看更多 ›", "More ›", "詳細 ›", "Подробнее ›"),
           columns: 3,
           items: probeItems,
         },
         pills: {
-          title: t("分流出口 IP 汇总（点击查询 IP 质量）", "Split-Route Exit IPs (click for IP quality)"),
+          title: t("分流出口 IP 汇总（点击查询 IP 质量）", "Split-Route Exit IPs (click for IP quality)", "ルート別出口 IP（詳細を表示）", "Выходные IP по маршрутам (подробнее)"),
           columns: 4,
           items: pillItems,
         },
-        detailTitle: t("网站分流测试", "Website Split-Routing Test"),
+        detailTitle: t("网站分流测试", "Website Split-Routing Test", "サイト別の接続経路", "Маршруты сайтов"),
         detailDesc: t(
           "检测访问不同网站时实际使用的出口 IP 及地理位置规则",
-          "Observed exit IP and geolocation across domestic and global websites"
-        ),
+          "Observed exit IP and geolocation across domestic and global websites", "国内・海外サイトの出口 IP と所在地", "Выходные IP и местоположение для внутренних и международных сайтов"),
         detailTable: {
           searchable: true,
           striped: true,
           compact: 6,
           columns: [
-            { title: t("网站", "Website"), width: 3 },
-            { title: t("分组", "Group"), format: "badge", align: "center", width: 2 },
+            { title: t("网站", "Website", "サイト", "Сайт"), width: 3 },
+            { title: t("分组", "Group", "グループ", "Группа"), format: "badge", align: "center", width: 2 },
             { title: "IP", width: 2 },
-            { title: t("地理位置", "Geolocation"), width: 4 },
-            { title: t("延迟", "Latency"), align: "right", width: 1 },
-            { title: t("状态", "Status"), format: "status", align: "center", width: 1 },
+            { title: t("地理位置", "Geolocation", "所在地", "Местоположение"), width: 4 },
+            { title: t("延迟", "Latency", "遅延", "Задержка"), align: "right", width: 1 },
+            { title: t("状态", "Status", "状態", "Состояние"), format: "status", align: "center", width: 1 },
           ],
           rows: rows,
         },

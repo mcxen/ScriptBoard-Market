@@ -1,8 +1,116 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798682850000,
+  "updated_at": 1798683060000,
   "widgets": [
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "agy-resets-card",
+      "kind": "js",
+      "name": "AgyResets · 卡片版",
+      "version": "1.1.2",
+      "author": "ScriptBoard 社区",
+      "category": "other",
+      "icon": "rotate-ccw",
+      "description": "跨端（桌面 + 移动端）追踪 Google Antigravity 中 Gemini 配额重置公告：支持 26 周热力图与可搜索公告时间线视图切换、三栏间隔统计与菜单栏托盘。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "13af143d49de16949c0075b6561487bb49b62c32cadaaf270fd123c27edfa822",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "detail"
+        ],
+        "primaryWindow": "home",
+        "detailLayout": "full"
+      },
+      "created_at": 1796572821093,
+      "updated_at": 1798683060000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "ip-dashboard",
+      "kind": "js",
+      "name": "IP 与网络看板",
+      "version": "1.2.2",
+      "author": "ScriptBoard 官方",
+      "category": "network",
+      "icon": "globe",
+      "description": "聚合出口 IPv4、地理位置属性与 6 站点 12 轮点阵连通性检测，支持一键隐私遮罩。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "a4ffb1706d9b9aefe8b94bc69cb78f78cfb6c8d0b2b42db7f106ca208cbbaf20",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "detail"
+        ],
+        "primaryWindow": "home",
+        "detailLayout": "full"
+      },
+      "created_at": 1796293452684,
+      "updated_at": 1798683060000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "magpie-quotas-card",
+      "kind": "js",
+      "name": "Magpie 额度卡片",
+      "version": "1.1.2",
+      "author": "mcxen",
+      "category": "dev",
+      "icon": "gauge",
+      "description": "ScriptBoard 首页卡片 & 菜单栏版 Magpie 监控组件：支持额度进度条、可搜索账号明细表与网关状态三视图，支持配置任意本机或远程 Magpie 地址及 Bearer 密钥。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "33aff4d95080fdb6ce182cc6d18b851754023d4fa08063e75f0a5a6acbe62cc8",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "detail"
+        ],
+        "primaryWindow": "home",
+        "detailLayout": "full"
+      },
+      "created_at": 1797233803653,
+      "updated_at": 1798683060000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
     {
       "format": "scriptboard.package",
       "formatVersion": 1,
@@ -374,42 +482,6 @@
       "hostApi": {
         "min": 1
       },
-      "id": "agy-resets-card",
-      "kind": "js",
-      "name": "AgyResets · 卡片版",
-      "version": "1.1.1",
-      "author": "ScriptBoard 社区",
-      "category": "other",
-      "icon": "rotate-ccw",
-      "description": "跨端（桌面 + 移动端）追踪 Google Antigravity 中 Gemini 配额重置公告：支持 26 周热力图与可搜索公告时间线视图切换、三栏间隔统计与菜单栏托盘。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "04b1acdc1dbe4a289bb58623f2c264b5e2c6c85051b6c72cb39ac3392f7e4f5f",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "detail"
-        ],
-        "primaryWindow": "home",
-        "detailLayout": "full"
-      },
-      "created_at": 1796572821093,
-      "updated_at": 1798682280000,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
       "id": "anime-airing",
       "kind": "bar",
       "name": "放送日历 Anime Airing",
@@ -507,78 +579,6 @@
         "primaryWindow": "panel"
       },
       "created_at": 1796293474251,
-      "updated_at": 1798682280000,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "ip-dashboard",
-      "kind": "js",
-      "name": "IP 与网络看板",
-      "version": "1.2.1",
-      "author": "ScriptBoard 官方",
-      "category": "network",
-      "icon": "globe",
-      "description": "聚合出口 IPv4、地理位置属性与 6 站点 12 轮点阵连通性检测，支持一键隐私遮罩。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "50d8d552111f31bd7a8005201108aacf55d66240a8c49cb7c047a86cbaca4ef9",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "detail"
-        ],
-        "primaryWindow": "home",
-        "detailLayout": "full"
-      },
-      "created_at": 1796293452684,
-      "updated_at": 1798682280000,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "magpie-quotas-card",
-      "kind": "js",
-      "name": "Magpie 额度卡片",
-      "version": "1.1.1",
-      "author": "mcxen",
-      "category": "dev",
-      "icon": "gauge",
-      "description": "ScriptBoard 首页卡片 & 菜单栏版 Magpie 监控组件：支持额度进度条、可搜索账号明细表与网关状态三视图，支持配置任意本机或远程 Magpie 地址及 Bearer 密钥。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "3572b45d7eebdf0d2a423a28834c6327281df45d4d694800b5be1a18f213936c",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "detail"
-        ],
-        "primaryWindow": "home",
-        "detailLayout": "full"
-      },
-      "created_at": 1797233803653,
       "updated_at": 1798682280000,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
