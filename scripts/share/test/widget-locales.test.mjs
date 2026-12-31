@@ -25,6 +25,7 @@ function runtimeGlobals(saved = {}) {
       storage: { get: key => saved[key] || "", getJSON: (_key, fallback) => fallback, set: denySideEffect, setJSON: denySideEffect },
       fetch: denySideEffect, fetchJSON: denySideEffect, openURL: denySideEffect,
       invalidate: denySideEffect, openDetail: denySideEffect, copy: denySideEffect,
+      resource: () => ({ data: null, loading: false }),
     },
   };
 }
@@ -33,15 +34,17 @@ const bar = async (id, saved, expression = "widget") => {
   const script = xml.match(/<script><!\[CDATA\[([\s\S]*?)\]\]><\/script>/)?.[1];
   assert.ok(script, "missing BAR script: " + id);
   const globals = runtimeGlobals(saved);
-  return vm.runInNewContext(script.replace(/\bexport default\s+\{/, "globalThis.widget = {") + "\n" + expression, globals, { timeout: 1000 });
+  return vm.runInNewContext(script.replace(/\bexport default\s+\{/, "globalThis.widget = {").replace(/\bexport\s+(?=(?:async\s+)?function\b)/g, "") + "\n" + expression, globals, { timeout: 1000 });
 };
 const js = async id => {
   const script = await source(id, "js");
   const globals = runtimeGlobals();
-  return vm.runInNewContext(script.replace(/\bexport\s+(?=function\b)/g, "") + "\n({ meta, render })", globals, { timeout: 1000 });
+  return vm.runInNewContext(script.replace(/\bexport\s+(?=(?:async\s+)?function\b)/g, "") + "\n({ meta, render })", globals, { timeout: 1000 });
 };
 
 const barCases = [
+  ["agy-resets", {}, ["Gemini の上限リセット", "Сброс квот Gemini", "配额重置追踪", "Gemini Quota Resets"]],
+  ["open-slum", {}, ["データなし", "Нет данных", "暂无数据", "No data"]],
   ["v2ex-reader", {}, ["公開リーダー", "Публичный ридер", "公开阅读", "Public reader"]],
   ["anime-airing", {}, ["配信カレンダー", "Расписание аниме", "放送日历", "Airing Calendar"]],
   ["anime-trending", {}, ["今期の人気作", "Популярное в сезоне", "本季热度榜", "Trending This Season"]],
@@ -116,3 +119,45 @@ for (const [id, errors, names] of localizedDataCases) {
     }
   });
 }
+
+function displayScript(xml) {
+  const code = xml.match(/<script><!\[CDATA\[([\s\S]*?)\]\]><\/script>/)?.[1];
+  assert.ok(code);
+  new vm.Script(code.replace(/\bexport default\s+\{/, "globalThis.widget = {"));
+  return code;
+}
+
+test("Coolapk locale dictionaries keep author placeholders in ordinary reading UI", async () => {
+  const code = displayScript(await source("coolapk-reader", "bar"));
+  // Evaluate only the copy dictionary and interpolation helper; do not start the provider.
+  const part = code.match(/const I18N = \{[\s\S]+?^let lang = "zh";\nfunction tr\(key, vars\) \{[\s\S]+?^\}/m)?.[0];
+  assert.ok(part);
+  for (const [language, selected, author] of [
+    ["ja", "投稿を選択", "@fixture_author に返信"],
+    ["ru", "Выберите публикацию", "Ответ @fixture_author"],
+  ]) {
+    const checks = vm.runInNewContext(part + "\nlang = " + JSON.stringify(language) + "; [tr('selectPost'),tr('replyAuthorPrefix',{name:'fixture_author'}), tr('login')]", {}, { timeout: 1000 });
+    assert.equal(checks[0], selected);
+    assert.equal(checks[1], author);
+    assert.equal(checks[2], "Sign in");
+  }
+});
+
+test("Wi-Fi Permit translates only informational labels and uses original fallback", async () => {
+  const code = displayScript(await source("wifi-permit", "bar"));
+  // Read the presentation dictionaries only. No command bridge is initialized.
+  const part = code.match(/const I18N = \{[\s\S]+?^    function t\(lang\) \{[\s\S]+?^    \}/m)?.[0];
+  assert.ok(part);
+  const checks = vm.runInNewContext(part + "\n[t('ja-JP').ssidLabel, t('ru-RU').ssidLabel, t('en').ssidLabel, t('zh').ssidLabel, t('id').ssidLabel]", {}, { timeout: 1000 });
+  assert.deepEqual(Array.from(checks), ["ネットワーク名", "Имя сети", "Network SSID", "网络名称", "Network SSID"]);
+});
+
+test("Magpie panel's quota display localizes independently of the provider", async () => {
+  const code = displayScript(await source("magpie-quotas", "bar"));
+  const part = code.match(/let displayLocale = "zh";\n    function uiText\(en, english, zh, ja, ru\) \{[\s\S]+?^    \}/m)?.[0];
+  const balance = code.match(/uiText\(en, "Balance", "[^"]+", "[^"]+", "[^"]+"\)/)?.[0];
+  assert.ok(part && balance);
+  for (const [lang, message] of [["ja", "残高"], ["ru", "Баланс"], ["en", "Balance"]]) {
+    assert.equal(vm.runInNewContext(part + "\nlet en = true; displayLocale = " + JSON.stringify(lang) + "; " + balance, {}, { timeout: 1000 }), message);
+  }
+});

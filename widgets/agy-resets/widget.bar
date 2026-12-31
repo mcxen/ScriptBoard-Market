@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.1.0"
+     version="1.1.1"
      id="agy-resets"
      title="AgyResets"
      category="developer"
@@ -318,6 +318,12 @@
       }
     }
 
+    // Localize presentation only; incoming provider names and records stay untouched.
+    let displayLocale = "zh";
+    function uiText(en, english, zh, ja, ru) {
+      return displayLocale === "ja" ? ja : displayLocale === "ru" ? ru : en ? english : zh;
+    }
+
     function renderHeatmapSection(history, weeks, nowMs, dark, en) {
       const cols = buildHeatmap(history, weeks, nowMs);
       // Flex columns/cells stretch to the available panel width so the grid
@@ -336,13 +342,13 @@
       return h("Column", { fillWidth: true, gap: 7 },
         h("Row", { fillWidth: true, alignItems: "center" },
           h("Text", { fontSize: 11, fontWeight: "semibold", color: "textMuted" },
-            en ? (weeks + "-week heatmap") : (weeks + " 周重置热力图")
+            uiText(en, weeks + "-week heatmap", weeks + " 周重置热力图", weeks + "週間のヒートマップ", "Сбросы за " + weeks + " нед.")
           ),
           $ui.spacer(),
           h("Row", { gap: 8, alignItems: "center" },
-            legendItem("weekly", en ? "Weekly" : "每周"),
-            legendItem("rate_limit", en ? "Limit" : "限流"),
-            legendItem("unspecified", en ? "Other" : "其他")
+            legendItem("weekly", uiText(en, "Weekly", "每周", "毎週", "Еженедельно")),
+            legendItem("rate_limit", uiText(en, "Limit", "限流", "上限", "Лимит")),
+            legendItem("unspecified", uiText(en, "Other", "其他", "その他", "Другое"))
           )
         ),
         h("Row", { fillWidth: true, gap: cellGap, alignItems: "start" },
@@ -380,7 +386,7 @@
           $ui.topBar({
             icon: "rotate-ccw",
             title: "AgyResets",
-            subtitle: en ? "Gemini Quota Resets" : "配额重置追踪",
+            subtitle: uiText(en, "Gemini Quota Resets", "配额重置追踪", "Gemini の上限リセット", "Сброс квот Gemini"),
             externalURL: WEBSITE_URL,
             loading: loading,
             onRefresh: refreshData
@@ -389,9 +395,9 @@
           lastError
             ? $ui.empty({
                 icon: "alert-circle",
-                title: en ? "Failed to load resets" : "数据获取失败",
+                title: uiText(en, "Failed to load resets", "数据获取失败", "リセット記録を取得できません", "Не удалось загрузить сбросы"),
                 subtitle: lastError,
-                actionLabel: en ? "Retry" : "重试",
+                actionLabel: uiText(en, "Retry", "重试", "再試行", "Повторить"),
                 onAction: refreshData
               })
             : $ui.skeleton("hero")
@@ -411,21 +417,21 @@
           loading: loading,
           onRefresh: refreshData
         }),
-        lastError ? $ui.staleError((en ? "Refresh failed: " : "刷新失败：") + lastError) : null,
+        lastError ? $ui.staleError((uiText(en, "Refresh failed: ", "刷新失败：", "更新できませんでした：", "Не удалось обновить: ")) + lastError) : null,
         $ui.hero({
           value: formatRelative(latest.announced_at, nowMs, en),
           fontSize: 36,
           fontWeight: 300,
           letterSpacing: -1.4,
-          label: (en ? "Latest: " : "最近重置：") + formatLocalDateTime(latest.announced_at, en),
+          label: (uiText(en, "Latest: ", "最近重置：", "最新：", "Последний: ")) + formatLocalDateTime(latest.announced_at, en),
           secondary: kindLabel(latest.kind, en) + (latest.source && latest.source.author ? ((en ? ", @" : "，@") + latest.source.author) : ""),
           icon: "rotate-ccw",
           iconColor: kindTone(latest.kind),
           iconSize: 34,
           metrics: [
-            { icon: "layers", value: (en ? "Total " : "累计 ") + dashboard.total + (en ? "" : " 次") },
-            { icon: "activity", value: (en ? "Avg " : "平均 ") + formatDays(dashboard.averageDays, en) },
-            { icon: "clock", value: (en ? "Max " : "最长 ") + formatDays(dashboard.longestDays, en) }
+            { icon: "layers", value: (uiText(en, "Total ", "累计 ", "累計 ", "Всего ")) + dashboard.total + (en ? "" : " 次") },
+            { icon: "activity", value: (uiText(en, "Avg ", "平均 ", "平均 ", "Среднее ")) + formatDays(dashboard.averageDays, en) },
+            { icon: "clock", value: (uiText(en, "Max ", "最长 ", "最長 ", "Макс. ")) + formatDays(dashboard.longestDays, en) }
           ]
         }),
         $ui.divider(),
@@ -434,11 +440,11 @@
         h("Column", { fillWidth: true, gap: 4 },
           h("Row", { fillWidth: true, alignItems: "center" },
             h("Text", { fontSize: 11, fontWeight: "semibold", color: "textMuted" },
-              en ? "Recent announcements" : "近期重置公告"
+              uiText(en, "Recent announcements", "近期重置公告", "最近の告知", "Последние объявления")
             ),
             $ui.spacer(),
             h("Text", { fontSize: 11, color: "textFaint", fontFeatures: "tnum" },
-              dashboard.history.length + (en ? " total" : " 条")
+              dashboard.history.length + (uiText(en, " total", " 条", " 件", " всего"))
             )
           ),
           ...recent.map(function(rec) {
@@ -461,7 +467,7 @@
                 icon: "layers",
                 iconPlain: true,
                 iconColor: "textMuted",
-                title: en ? "All announcements" : "查看完整公告时间线",
+                title: uiText(en, "All announcements", "查看完整公告时间线", "すべての告知", "Все объявления"),
                 value: String(dashboard.history.length),
                 onClick: function() { nav.push("timeline"); }
               })
@@ -474,9 +480,9 @@
       const en = isEnglishLang(env);
       const list = (dashboard && dashboard.history) || [];
       return {
-        title: en ? "Timeline" : "公告时间线",
-        subtitle: list.length + (en ? " resets" : " 条记录"),
-        backLabel: en ? "Back" : "返回",
+        title: uiText(en, "Timeline", "公告时间线", "告知一覧", "Лента"),
+        subtitle: list.length + (uiText(en, " resets", " 条记录", " 件", " сбросов")),
+        backLabel: uiText(en, "Back", "返回", "戻る", "Назад"),
         actions: [
           $ui.iconButton({
             icon: "external-link",
@@ -515,28 +521,28 @@
       if (!rec && dashboard) rec = dashboard.latest;
       if (!rec) {
         return {
-          title: en ? "Detail" : "详情",
-          backLabel: en ? "Back" : "返回",
-          body: [$ui.empty({ icon: "info", title: en ? "Record not found" : "未找到记录" })]
+          title: uiText(en, "Detail", "详情", "詳細", "Подробности"),
+          backLabel: uiText(en, "Back", "返回", "戻る", "Назад"),
+          body: [$ui.empty({ icon: "info", title: uiText(en, "Record not found", "未找到记录", "記録が見つかりません", "Запись не найдена") })]
         };
       }
       const sourceURL = (rec.source && rec.source.url) || WEBSITE_URL;
       const models = Array.isArray(rec.models) && rec.models.length ? rec.models.join(", ") : "--";
       const plans = Array.isArray(rec.plans) && rec.plans.length ? rec.plans.join(", ") : "--";
       const triggerLabel = function(t) {
-        if (t === "weekly_schedule" || t === "scheduled") return en ? "Weekly schedule" : "每周计划";
-        if (t === "manual") return en ? "Manual" : "手动触发";
-        if (t === "rate_limit") return en ? "Rate limit" : "触发限流";
+        if (t === "weekly_schedule" || t === "scheduled") return uiText(en, "Weekly schedule", "每周计划", "毎週の予定", "Еженедельный график");
+        if (t === "manual") return uiText(en, "Manual", "手动触发", "手動", "Вручную");
+        if (t === "rate_limit") return uiText(en, "Rate limit", "触发限流", "レート制限", "Лимит запросов");
         return t;
       };
       return {
         title: kindLabel(rec.kind, en),
         subtitle: formatLocalDateTime(rec.announced_at, en),
-        backLabel: en ? "Back" : "返回",
+        backLabel: uiText(en, "Back", "返回", "戻る", "Назад"),
         actions: [
           $ui.iconButton({
             icon: "external-link",
-            tooltip: en ? "Open source post" : "打开原帖",
+            tooltip: uiText(en, "Open source post", "打开原帖", "元の投稿を開く", "Открыть оригинал"),
             onClick: function() { $metrix.openURL(sourceURL); }
           })
         ],
@@ -556,10 +562,10 @@
             ? h("Text", { fontSize: 12.5, color: "text", lineHeight: 1.5 }, rec.text)
             : null,
           (rec.note || rec.text) ? $ui.divider() : null,
-          $ui.kv(en ? "Models" : "适用模型", models),
-          $ui.kv(en ? "Plans" : "适用方案", plans),
-          rec.trigger ? $ui.kv(en ? "Trigger" : "触发原因", triggerLabel(rec.trigger)) : null,
-          rec.limit_change ? $ui.kv(en ? "Limit change" : "限额变更", rec.limit_change) : null
+          $ui.kv(uiText(en, "Models", "适用模型", "対象モデル", "Модели"), models),
+          $ui.kv(uiText(en, "Plans", "适用方案", "プラン", "Планы"), plans),
+          rec.trigger ? $ui.kv(uiText(en, "Trigger", "触发原因", "理由", "Причина"), triggerLabel(rec.trigger)) : null,
+          rec.limit_change ? $ui.kv(uiText(en, "Limit change", "限额变更", "上限の変更", "Изменение лимита"), rec.limit_change) : null
         ]
       };
     }
@@ -575,9 +581,9 @@
         const loadingBody = lastError
           ? $ui.empty({
               icon: "alert-circle",
-              title: en ? "Failed to load resets" : "数据获取失败",
+              title: uiText(en, "Failed to load resets", "数据获取失败", "リセット記録を取得できません", "Не удалось загрузить сбросы"),
               subtitle: lastError,
-              actionLabel: en ? "Retry" : "重试",
+              actionLabel: uiText(en, "Retry", "重试", "再試行", "Повторить"),
               onAction: refreshData
             })
           : $ui.skeleton("hero");
@@ -590,12 +596,12 @@
           sidebarWidth: 340,
           collapseWidth: 680,
           activeDetail: false,
-          backLabel: en ? "Back" : "返回",
+          backLabel: uiText(en, "Back", "返回", "戻る", "Назад"),
           sidebar: h("Column", { fillWidth: true, fillHeight: true, padding: [14, 14, 18, 14], gap: 12 },
             $ui.topBar({
               icon: "rotate-ccw",
               title: "AgyResets",
-              subtitle: en ? "Gemini Quota Resets" : "配额重置追踪",
+              subtitle: uiText(en, "Gemini Quota Resets", "配额重置追踪", "Gemini の上限リセット", "Сброс квот Gemini"),
               externalURL: WEBSITE_URL,
               loading: loading,
               onRefresh: refreshData
@@ -605,7 +611,7 @@
           ),
           detail: h("Column", { fillWidth: true, fillHeight: true, padding: [20, 20], justifyContent: "center" },
             lastError
-              ? $ui.empty({ icon: "alert-circle", title: en ? "Waiting for data" : "等待数据加载", subtitle: lastError })
+              ? $ui.empty({ icon: "alert-circle", title: uiText(en, "Waiting for data", "等待数据加载", "データを待っています", "Ожидание данных"), subtitle: lastError })
               : $ui.skeleton({ variant: "article" })
           )
         });
@@ -633,21 +639,21 @@
             loading: loading,
             onRefresh: refreshData
           }),
-          lastError ? $ui.staleError((en ? "Refresh failed: " : "刷新失败：") + lastError) : null,
+          lastError ? $ui.staleError((uiText(en, "Refresh failed: ", "刷新失败：", "更新できませんでした：", "Не удалось обновить: ")) + lastError) : null,
           $ui.hero({
             value: formatRelative(latest.announced_at, nowMs, en),
             fontSize: 32,
             fontWeight: 300,
             letterSpacing: -1.2,
-            label: (en ? "Latest: " : "最近重置：") + formatLocalDateTime(latest.announced_at, en),
+            label: (uiText(en, "Latest: ", "最近重置：", "最新：", "Последний: ")) + formatLocalDateTime(latest.announced_at, en),
             secondary: kindLabel(latest.kind, en) + (latest.source && latest.source.author ? ((en ? ", @" : "，@") + latest.source.author) : ""),
             icon: "rotate-ccw",
             iconColor: kindTone(latest.kind),
             iconSize: 30,
             metrics: [
-              { icon: "layers", value: (en ? "Total " : "累计 ") + dashboard.total + (en ? "" : " 次") },
-              { icon: "activity", value: (en ? "Avg " : "平均 ") + formatDays(dashboard.averageDays, en) },
-              { icon: "clock", value: (en ? "Max " : "最长 ") + formatDays(dashboard.longestDays, en) }
+              { icon: "layers", value: (uiText(en, "Total ", "累计 ", "累計 ", "Всего ")) + dashboard.total + (en ? "" : " 次") },
+              { icon: "activity", value: (uiText(en, "Avg ", "平均 ", "平均 ", "Среднее ")) + formatDays(dashboard.averageDays, en) },
+              { icon: "clock", value: (uiText(en, "Max ", "最长 ", "最長 ", "Макс. ")) + formatDays(dashboard.longestDays, en) }
             ]
           }),
           $ui.divider(),
@@ -655,11 +661,11 @@
           $ui.divider(),
           h("Row", { fillWidth: true, alignItems: "center" },
             h("Text", { fontSize: 11, fontWeight: "semibold", color: "textMuted" },
-              en ? "Announcement Timeline" : "公告时间线"
+              uiText(en, "Announcement Timeline", "公告时间线", "告知一覧", "Лента объявлений")
             ),
             $ui.spacer(),
             h("Text", { fontSize: 11, color: "textFaint", fontFeatures: "tnum" },
-              list.length + (en ? " resets" : " 条记录")
+              list.length + (uiText(en, " resets", " 条记录", " 件", " сбросов"))
             )
           ),
           h("Column", { fillWidth: true, gap: 4 },
@@ -702,8 +708,8 @@
         rightPane = h("Column", { fillWidth: true, fillHeight: true, padding: [20, 20], justifyContent: "center" },
           $ui.emptyState({
             icon: "rotate-ccw",
-            title: en ? "Select an announcement" : "选择左侧一条公告",
-            description: en ? "Click any reset record on the left to inspect its full post, affected models, and trigger details." : "点击左侧任意重置记录，即可在此查看完整公告内容、适用模型与触发详情。"
+            title: uiText(en, "Select an announcement", "选择左侧一条公告", "告知を選択", "Выберите объявление"),
+            description: uiText(en, "Click any reset record on the left to inspect its full post, affected models, and trigger details.", "点击左侧任意重置记录，即可在此查看完整公告内容、适用模型与触发详情。", "左から告知を選ぶと、本文・対象モデル・理由を表示します。", "Выберите запись, чтобы увидеть текст, модели и причину сброса.")
           })
         );
       } else {
@@ -711,17 +717,17 @@
         const models = Array.isArray(activeRec.models) && activeRec.models.length ? activeRec.models.join(", ") : "--";
         const plans = Array.isArray(activeRec.plans) && activeRec.plans.length ? activeRec.plans.join(", ") : "--";
         const triggerLabel = function(t) {
-          if (t === "weekly_schedule" || t === "scheduled") return en ? "Weekly schedule" : "每周计划";
-          if (t === "manual") return en ? "Manual" : "手动触发";
-          if (t === "rate_limit") return en ? "Rate limit" : "触发限流";
+          if (t === "weekly_schedule" || t === "scheduled") return uiText(en, "Weekly schedule", "每周计划", "毎週の予定", "Еженедельный график");
+          if (t === "manual") return uiText(en, "Manual", "手动触发", "手動", "Вручную");
+          if (t === "rate_limit") return uiText(en, "Rate limit", "触发限流", "レート制限", "Лимит запросов");
           return t;
         };
         const kvItems = [
-          { icon: "cpu", label: en ? "Models" : "适用模型", value: models },
-          { icon: "layers", label: en ? "Plans" : "适用方案", value: plans }
+          { icon: "cpu", label: uiText(en, "Models", "适用模型", "対象モデル", "Модели"), value: models },
+          { icon: "layers", label: uiText(en, "Plans", "适用方案", "プラン", "Планы"), value: plans }
         ];
-        if (activeRec.trigger) kvItems.push({ icon: "zap", label: en ? "Trigger" : "触发原因", value: triggerLabel(activeRec.trigger) });
-        if (activeRec.limit_change) kvItems.push({ icon: "sliders", label: en ? "Limit change" : "限额变更", value: activeRec.limit_change });
+        if (activeRec.trigger) kvItems.push({ icon: "zap", label: uiText(en, "Trigger", "触发原因", "理由", "Причина"), value: triggerLabel(activeRec.trigger) });
+        if (activeRec.limit_change) kvItems.push({ icon: "sliders", label: uiText(en, "Limit change", "限额变更", "上限の変更", "Изменение лимита"), value: activeRec.limit_change });
 
         rightPane = h("Scroll", { key: "detail-scroll-" + activeRec.id, fillWidth: true, fillHeight: true },
           h("Column", { fillWidth: true, padding: [18, 22, 24, 22], gap: 14 },
@@ -737,7 +743,7 @@
                 variant: "soft",
                 icon: "external-link",
                 onClick: function() { $metrix.openURL(sourceURL); }
-              }, en ? "Source post" : "打开原帖")
+              }, uiText(en, "Source post", "打开原帖", "元の投稿", "Оригинал"))
             ),
             h("Text", { fontSize: 20, fontWeight: 650, color: "text" },
               kindLabel(activeRec.kind, en) + " · " + formatLocalDateTime(activeRec.announced_at, en)
@@ -747,7 +753,7 @@
               : null,
             activeRec.text
               ? $ui.card({ padding: [14, 16], gap: 8 },
-                  h("Text", { fontSize: 11.5, fontWeight: "semibold", color: "textMuted" }, en ? "Announcement" : "公告正文"),
+                  h("Text", { fontSize: 11.5, fontWeight: "semibold", color: "textMuted" }, uiText(en, "Announcement", "公告正文", "告知", "Объявление")),
                   h("Text", { fontSize: 13.5, color: "text", lineHeight: 1.6, wrap: true }, activeRec.text)
                 )
               : null,
@@ -773,7 +779,7 @@
         activeDetail: Boolean(detailSelectedId),
         detailKey: activeId,
         detailTitle: activeRec ? kindLabel(activeRec.kind, en) : "AgyResets",
-        backLabel: en ? "Back" : "返回",
+        backLabel: uiText(en, "Back", "返回", "戻る", "Назад"),
         onBack: function() {
           detailSelectedId = "";
           $metrix.invalidate();
@@ -788,14 +794,15 @@
         await refreshData(env);
       },
       render(env) {
+        displayLocale = String((env && env.lang) || "zh").toLowerCase().split(/[-_]/)[0];
         const en = isEnglishLang(env);
         const nowMs = Date.now();
         const trayTitle = dashboard && dashboard.latest
           ? formatTrayShort(dashboard.latest.announced_at, nowMs)
           : "AGY";
         const trayTip = dashboard && dashboard.latest
-          ? ("AgyResets, " + (en ? "Latest " : "最近重置 ") + formatRelative(dashboard.latest.announced_at, nowMs, en) +
-             ", " + (en ? "Total " : "累计 ") + dashboard.total)
+          ? ("AgyResets, " + (uiText(en, "Latest ", "最近重置 ", "最新 ", "Последний ")) + formatRelative(dashboard.latest.announced_at, nowMs, en) +
+             ", " + (uiText(en, "Total ", "累计 ", "累計 ", "Всего ")) + dashboard.total)
           : "AgyResets";
 
         const latest = dashboard && dashboard.latest;
@@ -803,15 +810,15 @@
           h("Row", { fillWidth: true, gap: 6, alignItems: "center" },
             h("Icon", { name: "rotate-ccw", textColor: "accent", fontSize: 14 }),
             h("Text", { grow: 1, fontSize: 12, fontWeight: 600 }, "AgyResets"),
-            lastError ? $ui.badge(latest ? (en ? "Cached" : "缓存") : (en ? "Unavailable" : "暂不可用"), "warning") : null
+            lastError ? $ui.badge(latest ? (uiText(en, "Cached", "缓存", "キャッシュ", "Из кеша")) : (uiText(en, "Unavailable", "暂不可用", "利用できません", "Недоступно")), "warning") : null
           ),
           h("Text", { fontSize: compact ? 18 : 24, fontWeight: 650, singleLine: true },
             latest ? formatRelative(latest.announced_at, nowMs, en) : "—"),
           latest ? h("Text", { fontSize: 12, textColor: "textMuted", singleLine: true },
-            (en ? "Last reset · " : "最近重置 · ") + (latest.announced_at || "").slice(0, 10)) : null,
+            (uiText(en, "Last reset · ", "最近重置 · ", "最新のリセット · ", "Последний сброс · ")) + (latest.announced_at || "").slice(0, 10)) : null,
           latest && !compact ? h("Row", { fillWidth: true, gap: 8 },
-            [[en ? "Resets" : "累计重置", dashboard.total], [en ? "Average" : "平均间隔", formatDays(dashboard.averageDays, en)],
-             [en ? "Longest" : "最长间隔", formatDays(dashboard.longestDays, en)]].map(([key, value]) =>
+            [[uiText(en, "Resets", "累计重置", "リセット数", "Сбросы"), dashboard.total], [uiText(en, "Average", "平均间隔", "平均", "Среднее"), formatDays(dashboard.averageDays, en)],
+             [uiText(en, "Longest", "最长间隔", "最長", "Максимум"), formatDays(dashboard.longestDays, en)]].map(([key, value]) =>
               h("Column", { grow: 1, basis: 0, minWidth: 0, gap: 2 },
                 h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true }, key),
                 h("Text", { fontSize: 14, fontWeight: 600, singleLine: true }, String(value))))) : null

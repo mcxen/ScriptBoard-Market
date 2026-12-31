@@ -8,7 +8,7 @@
   "id": "open-slum",
   "kind": "bar",
   "name": "Open SLUM 监控",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "author": "mcxen",
   "category": "network",
   "icon": "activity",
@@ -19,7 +19,7 @@
     "storage"
   ],
   "file": "widget.bar",
-  "sha256": "01c454222f7008c18254aa4fa8c32d6c6ce30d167d9eefc38424984bf1a5d83d",
+  "sha256": "dcc7ee8232aa766805049c7cbe3833e1d197ec7a52f6e82be9c0e87d175b7b57",
   "preview": "preview.png",
   "preview_dark": "preview-dark.png",
   "presentation": {
@@ -35,5 +35,5 @@
     "detailLayout": "split"
   },
   "created_at": 1797472555606,
-  "updated_at": 1798634073580
+  "updated_at": 1798682850000
 }

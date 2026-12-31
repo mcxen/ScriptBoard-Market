@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.2.0"
+     version="1.2.1"
      id="magpie-quotas"
      title="Magpie 额度"
      category="developer"
@@ -648,8 +648,14 @@
       return d === fmtPct(rem);
     }
 
+    // Localize presentation only; incoming provider names and records stay untouched.
+    let displayLocale = "zh";
+    function uiText(en, english, zh, ja, ru) {
+      return displayLocale === "ja" ? ja : displayLocale === "ru" ? ru : en ? english : zh;
+    }
+
     function renderWindowCompact(w, nowMs, en) {
-      const name = String(w.name || (en ? "Window" : "窗口"));
+      const name = String(w.name || (uiText(en, "Window", "窗口", "期間", "Период")));
       if (w.balance != null) {
         const balTxt = w.balanceText || (String(Math.round(w.balance * 100) / 100) + (w.unit ? " " + w.unit : ""));
         return h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
@@ -659,7 +665,7 @@
         );
       }
       if (w.text || w.unlimited) {
-        const txt = w.unlimited ? (en ? "Unlimited" : "不限额") : String(w.display || "--");
+        const txt = w.unlimited ? (uiText(en, "Unlimited", "不限额", "無制限", "Без лимита")) : String(w.display || "--");
         return h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
           h("Text", { fontSize: 11.5, textColor: "textMuted", width: 76, singleLine: true }, name),
           h("Spacer"),
@@ -686,7 +692,7 @@
             parts.push(w.display + (w.unit ? " " + w.unit : ""));
           }
           if (w.runsOutAt) {
-            parts.push((en ? "exp " : "到期 ") + formatClockShort(w.runsOutAt, nowMs));
+            parts.push((uiText(en, "exp ", "到期 ", "期限 ", "до ")) + formatClockShort(w.runsOutAt, nowMs));
           }
           if (!parts.length) return null;
           return h("Row", { fillWidth: true, gap: 6 },
@@ -710,7 +716,7 @@
           $ui.dot(dotTone, card.last ? "pulse" : "none", 7),
           h("Text", { fontSize: 13, fontWeight: 600, singleLine: true, shrink: 0 }, String(card.name || card.provider || "Provider")),
           card.plan ? h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true, shrink: 0 }, String(card.plan)) : null,
-          card.last ? $ui.badge(en ? "ACTIVE" : "当前", "accent", { shrink: 0 }) : null,
+          card.last ? $ui.badge(uiText(en, "ACTIVE", "当前", "使用中", "АКТИВНО"), "accent", { shrink: 0 }) : null,
           subWho
             ? h("Text", { fontSize: 11, textColor: "textFaint", singleLine: true, grow: 1, shrink: 1, minWidth: 0, textAlign: "end" }, subWho)
             : h("Spacer"),
@@ -721,7 +727,7 @@
       if (card.kind === "balance" && card.balance != null) {
         children.push(
           h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
-            h("Text", { fontSize: 11.5, textColor: "textMuted" }, en ? "Balance" : "可用余额"),
+            h("Text", { fontSize: 11.5, textColor: "textMuted" }, uiText(en, "Balance", "可用余额", "残高", "Баланс")),
             h("Spacer"),
             h("Text", { fontSize: 13, fontWeight: 600, fontFeatures: "tnum", textColor: "accent" }, String(card.balanceText || card.balance))
           )
@@ -768,10 +774,10 @@
       const headerBar = $ui.topBar({
         icon: "gauge",
         title: "Magpie",
-        badge: activeReq > 0 ? (activeReq + (en ? " live" : " 请求中")) : "",
+        badge: activeReq > 0 ? (activeReq + (uiText(en, " live", " 请求中", " 件処理中", " активных"))) : "",
         badgeTone: "accent",
         loading: loading,
-        refreshTip: en ? "Refresh live quotas from vendors" : "立即向供应商实时刷新额度",
+        refreshTip: uiText(en, "Refresh live quotas from vendors", "立即向供应商实时刷新额度", "最新の利用枠を取得", "Обновить квоты"),
         onRefresh: function () { refreshNow(true); }
       });
 
@@ -791,9 +797,9 @@
             icon: blocked ? "shield-alert" : "gauge",
             title: blocked
               ? (en ? "Request blocked by security policy" : "请求已被安全策略拦截")
-              : (en ? "Magpie Not Connected" : "未连接到 Magpie"),
+              : (uiText(en, "Magpie Not Connected", "未连接到 Magpie", "Magpie に接続できません", "Нет подключения к Magpie")),
             subtitle: lastError || securityNotice || (en ? "Start Magpie locally at " + base : "请先启动本地 Magpie（默认端口 3425）"),
-            actionLabel: blocked ? (en ? "Open settings" : "打开设置") : (en ? "Retry" : "重新连接"),
+            actionLabel: blocked ? (uiText(en, "Open settings", "打开设置", "設定を開く", "Открыть настройки")) : (uiText(en, "Retry", "重新连接", "再試行", "Повторить")),
             onAction: function () {
               if (blocked) { try { $metrix.openSettings(); } catch (_) {} }
               else refreshNow(true);
@@ -812,7 +818,7 @@
       let heroValue = "--";
       let heroUnit = "";
       let heroTone = "text";
-      let heroLabel = en ? "No providers configured" : "暂未配置供应商";
+      let heroLabel = uiText(en, "No providers configured", "暂未配置供应商", "プロバイダーがありません", "Нет провайдеров");
       let heroSecondary = "";
 
       if (heroCard) {
@@ -823,7 +829,7 @@
           heroUnit = "%";
           heroTone = rem <= 10 ? "danger" : (rem <= 30 ? "warning" : "text");
           const rst = heroWin.resetsAt ? formatRelative(heroWin.resetsAt, nowMs, en) : "";
-          heroSecondary = heroWin.name + (rst ? (" · " + (en ? "resets " : "重置 ") + rst) : "");
+          heroSecondary = heroWin.name + (rst ? (" · " + (uiText(en, "resets ", "重置 ", "リセット ", "сброс ")) + rst) : "");
         } else if (heroWin && heroWin.balance != null) {
           heroValue = heroWin.balanceText || String(heroWin.balance);
           heroSecondary = heroWin.name || "";
@@ -836,7 +842,7 @@
       const heroMetrics = [
         {
           icon: "layers",
-          value: rawQuotas.length + (en ? " accts" : " 账号")
+          value: rawQuotas.length + (uiText(en, " accts", " 账号", " アカウント", " акк."))
         }
       ];
       if (lowCount > 0) {
@@ -844,13 +850,13 @@
           icon: "bell",
           tone: "warning",
           iconColor: "warning",
-          value: lowCount + (en ? " low" : " 低额度")
+          value: lowCount + (uiText(en, " low", " 低额度", " 件が残り少", " с малым остатком"))
         });
       }
       if (usage && typeof usage.calls === "number") {
         heroMetrics.push({
           icon: "activity",
-          value: usage.calls + (en ? " /30d" : " 次/30d")
+          value: usage.calls + (uiText(en, " /30d", " 次/30d", " /30日", " /30 д."))
         });
       }
       if (usage && typeof usage.cost === "number" && usage.cost > 0) {
@@ -877,10 +883,10 @@
       const filterBar = h("Segmented", {
         value: filterTab,
         options: [
-          { value: "all", label: en ? "All" : "全部" },
-          { value: "sub", label: en ? "Plans" : "订阅" },
-          { value: "bal", label: en ? "Balance" : "余额" },
-          { value: "low", label: en ? "Low" : "低额" }
+          { value: "all", label: uiText(en, "All", "全部", "すべて", "Все") },
+          { value: "sub", label: uiText(en, "Plans", "订阅", "プラン", "Планы") },
+          { value: "bal", label: uiText(en, "Balance", "余额", "残高", "Баланс") },
+          { value: "low", label: uiText(en, "Low", "低额", "残り少", "Мало") }
         ],
         onChange: function (v) {
           filterTab = String(v || "all");
@@ -894,8 +900,8 @@
         listChildren.push(
           $ui.empty({
             icon: "gauge",
-            title: en ? "No Matching Providers" : "当前筛选无匹配账号",
-            subtitle: en ? "Switch tabs or configure providers in Magpie." : "可切换上方标签或在 Magpie 中启用账号"
+            title: uiText(en, "No Matching Providers", "当前筛选无匹配账号", "該当するプロバイダーがありません", "Провайдеры не найдены"),
+            subtitle: uiText(en, "Switch tabs or configure providers in Magpie.", "可切换上方标签或在 Magpie 中启用账号", "タブを切り替えるか Magpie の設定を確認してください。", "Смените вкладку или настройте провайдеров в Magpie.")
           })
         );
       } else {
@@ -906,11 +912,11 @@
       }
 
       const updatedText = formatUpdatedAt(state.fetchedAt, nowMs, en);
-      const modeTag = state.live ? (en ? "Live" : "实时") : (en ? "Cached" : "快照");
+      const modeTag = state.live ? (uiText(en, "Live", "实时", "最新", "Актуально")) : (uiText(en, "Cached", "快照", "キャッシュ", "Из кеша"));
       const verTag = version ? ("v" + version + " · ") : "";
       // A failed refresh with stale cache must not read as freshly updated.
       const footerLeft = lastError
-        ? (en ? "Update failed · showing cached snapshot" : "更新失败 · 当前为缓存快照")
+        ? (uiText(en, "Update failed · showing cached snapshot", "更新失败 · 当前为缓存快照", "更新できないため保存済みのデータを表示", "Не удалось обновить · данные из кеша"))
         : (verTag + modeTag + (updatedText ? " · " + updatedText : ""));
 
       return h("Column", { fillWidth: true, grow: 1, minHeight: 0, gap: 10 },
@@ -926,7 +932,7 @@
         $ui.footer(
           footerLeft,
           h("Text", { fontSize: 11, textColor: "textFaint", singleLine: true, shrink: 0 },
-            en ? "Tap row for history" : "点击账号看明细"
+            uiText(en, "Tap row for history", "点击账号看明细", "行を選んで履歴を表示", "Нажмите строку для истории")
           )
         )
       );
@@ -938,17 +944,17 @@
       const tone = pctMode ? toneForRemaining(rem, false) : "accent";
       const rows = [
         h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
-          h("Text", { fontSize: 12.5, fontWeight: 600 }, String(w.name || (en ? "Window" : "窗口"))),
-          w.aside ? $ui.badge(en ? "Aside" : "附属池", "neutral") : null,
-          w.credits ? $ui.badge(en ? "Credits spillover" : "超额转积分", "accent") : null,
-          w.free ? $ui.badge(en ? "Free" : "赠送", "success") : null,
+          h("Text", { fontSize: 12.5, fontWeight: 600 }, String(w.name || (uiText(en, "Window", "窗口", "期間", "Период")))),
+          w.aside ? $ui.badge(uiText(en, "Aside", "附属池", "追加枠", "Доп. квота"), "neutral") : null,
+          w.credits ? $ui.badge(uiText(en, "Credits spillover", "超额转积分", "超過分はクレジットを使用", "Сверх квоты — кредиты"), "accent") : null,
+          w.free ? $ui.badge(uiText(en, "Free", "赠送", "無料", "Бесплатно"), "success") : null,
           h("Spacer"),
           pctMode
             ? h("Text", { fontSize: 12.5, fontWeight: 600, fontFeatures: "tnum", textColor: tone },
-                (en ? "Left " : "剩余 ") + fmtPct(rem) + "%"
+                (uiText(en, "Left ", "剩余 ", "残り ", "Осталось ")) + fmtPct(rem) + "%"
               )
             : h("Text", { fontSize: 12.5, fontWeight: 600, fontFeatures: "tnum", textColor: "accent" },
-                w.balance != null ? (w.balanceText || String(w.balance)) : (w.unlimited ? (en ? "Unlimited" : "不限额") : String(w.display || "--"))
+                w.balance != null ? (w.balanceText || String(w.balance)) : (w.unlimited ? (uiText(en, "Unlimited", "不限额", "無制限", "Без лимита")) : String(w.display || "--"))
               )
         )
       ];
@@ -958,17 +964,17 @@
       }
 
       if (w.display) {
-        rows.push($ui.kv(en ? "Usage" : "计量读数", w.display + (w.unit ? " " + w.unit : "")));
+        rows.push($ui.kv(uiText(en, "Usage", "计量读数", "利用量", "Расход"), w.display + (w.unit ? " " + w.unit : "")));
       }
       if (w.resetsAt) {
-        rows.push($ui.kv(en ? "Resets" : "重置时间", formatDateTime(w.resetsAt) + " (" + formatRelative(w.resetsAt, nowMs, en) + ")"));
+        rows.push($ui.kv(uiText(en, "Resets", "重置时间", "リセット日時", "Сброс"), formatDateTime(w.resetsAt) + " (" + formatRelative(w.resetsAt, nowMs, en) + ")"));
       }
       if (w.runsOutAt) {
         const expVal = formatDateTime(w.runsOutAt) + (w.runsOut ? " · " + w.runsOut.toFixed(1) : "");
-        rows.push($ui.kv(en ? "Expires" : "积分到期", expVal, { valueColor: "warning" }));
+        rows.push($ui.kv(uiText(en, "Expires", "积分到期", "有効期限", "Истекает"), expVal, { valueColor: "warning" }));
       }
       if (typeof w.outlasts === "number" && w.outlasts > 0) {
-        rows.push($ui.kv(en ? "Outlasts reset" : "跨周期结转", String(Math.round(w.outlasts * 100) / 100)));
+        rows.push($ui.kv(uiText(en, "Outlasts reset", "跨周期结转", "リセット後に繰越", "Перенос после сброса"), String(Math.round(w.outlasts * 100) / 100)));
       }
       if (w.holds) {
         const hInfo = w.holds;
@@ -976,12 +982,12 @@
         if (typeof hInfo.tokens === "number") holdParts.push(fmtTokens(hInfo.tokens) + " tok");
         if (hInfo.priced && typeof hInfo.cost === "number") holdParts.push(fmtCost(hInfo.cost));
         if (holdParts.length > 0) {
-          rows.push($ui.kv(en ? "Window est." : "整窗估算", holdParts.join(" · "), { valueColor: "accent" }));
+          rows.push($ui.kv(uiText(en, "Window est.", "整窗估算", "期間の見積り", "Оценка за период"), holdParts.join(" · "), { valueColor: "accent" }));
         }
         if (hInfo.routed && typeof hInfo.routed.calls === "number") {
           const rTxt = hInfo.routed.calls + (en ? " calls · " : " 次 · ") + fmtTokens(hInfo.routed.tokens || 0) +
             (hInfo.routed.cost ? " · " + fmtCost(hInfo.routed.cost) : "");
-          rows.push($ui.kv(en ? "Magpie routed" : "网关已路由", rTxt));
+          rows.push($ui.kv(uiText(en, "Magpie routed", "网关已路由", "Magpie 経由", "Через Magpie"), rTxt));
         }
       } else if (w.holdsWhy) {
         rows.push(h("Text", { fontSize: 11, textColor: "textFaint", wrap: true }, holdsWhyText(w.holdsWhy, en)));
@@ -1000,8 +1006,8 @@
       if (!card) {
         return {
           title: "Magpie",
-          backLabel: en ? "Back" : "返回",
-          body: [$ui.empty({ icon: "gauge", title: en ? "Account not found" : "未找到该账号" })]
+          backLabel: uiText(en, "Back", "返回", "戻る", "Назад"),
+          body: [$ui.empty({ icon: "gauge", title: uiText(en, "Account not found", "未找到该账号", "アカウントが見つかりません", "Аккаунт не найден") })]
         };
       }
 
@@ -1026,13 +1032,13 @@
 
       const metrics = [];
       if (card.readAt) {
-        metrics.push({ icon: "clock", value: (en ? "Read " : "读取 ") + formatRelative(card.readAt, nowMs, en) });
+        metrics.push({ icon: "clock", value: (uiText(en, "Read ", "读取 ", "取得 ", "Получено ")) + formatRelative(card.readAt, nowMs, en) });
       }
       if (card.lastServedAt) {
-        metrics.push({ icon: "activity", value: (en ? "Used " : "最近 ") + formatRelative(card.lastServedAt, nowMs, en) });
+        metrics.push({ icon: "activity", value: (uiText(en, "Used ", "最近 ", "最終利用 ", "Использовано ")) + formatRelative(card.lastServedAt, nowMs, en) });
       }
       if (card.until) {
-        metrics.push({ icon: "calendar-days", value: (en ? "Until " : "到期 ") + card.until.slice(0, 10) });
+        metrics.push({ icon: "calendar-days", value: (uiText(en, "Until ", "到期 ", "期限 ", "До ")) + card.until.slice(0, 10) });
       }
 
       const histKey = (card.provider || "") + "|" + (card.user || "");
@@ -1048,10 +1054,10 @@
           historyNode = h("Column", { fillWidth: true, gap: 6 },
             h("Row", { fillWidth: true, alignItems: "center" },
               h("Text", { fontSize: 11.5, fontWeight: 600, textColor: "textMuted" },
-                (en ? "7D Remaining · " : "7 日剩余趋势 · ") + (line.name || "")
+                (uiText(en, "7D Remaining · ", "7 日剩余趋势 · ", "7日間の残り推移 · ", "Остаток за 7 дней · ")) + (line.name || "")
               ),
               h("Spacer"),
-              h("Text", { fontSize: 11, fontFeatures: "tnum", textColor: "textFaint" }, pts.length + (en ? " pts" : " 采样点"))
+              h("Text", { fontSize: 11, fontFeatures: "tnum", textColor: "textFaint" }, pts.length + (uiText(en, " pts", " 采样点", " 点", " точек")))
             ),
             h("Chart", {
               type: "area",
@@ -1075,11 +1081,11 @@
         scrollChildren.push($ui.divider());
         for (let i = 0; i < card.balanceSplit.length; i++) {
           const part = card.balanceSplit[i];
-          scrollChildren.push($ui.kv(part.label || (en ? "Part" : "分项"), String(part.amount != null ? part.amount : (part.value || "--"))));
+          scrollChildren.push($ui.kv(part.label || (uiText(en, "Part", "分项", "内訳", "Часть")), String(part.amount != null ? part.amount : (part.value || "--"))));
         }
       }
       if (card.sharedBalance) {
-        scrollChildren.push($ui.kv(en ? "Shared wallet" : "共享余额", card.sharedBalance));
+        scrollChildren.push($ui.kv(uiText(en, "Shared wallet", "共享余额", "共有残高", "Общий баланс"), card.sharedBalance));
       }
       if (historyNode) {
         scrollChildren.push($ui.divider());
@@ -1098,14 +1104,14 @@
         icon: "refresh-cw",
         spin: loading,
         status: loading ? "loading" : "",
-        tooltip: en ? "Refresh live" : "实时刷新",
+        tooltip: uiText(en, "Refresh live", "实时刷新", "今すぐ更新", "Обновить"),
         onClick: function () { refreshNow(true); }
       }));
 
       return {
         title: String(card.name || card.provider || "Provider"),
         subtitle: String(card.plan || kindLabel(card.kind, en)),
-        backLabel: en ? "Back" : "返回",
+        backLabel: uiText(en, "Back", "返回", "戻る", "Назад"),
         actions: actions,
         body: [
           card.error || card.readError ? $ui.staleError(String(card.error || card.readError)) : null,
@@ -1139,7 +1145,7 @@
       const version = state && state.hello && state.hello.version ? state.hello.version : "";
       const fullTopBar = embedded ? null : $ui.topBar({
         icon: "gauge",
-        title: en ? "Magpie Quota Monitor" : "Magpie 供应商额度监控",
+        title: uiText(en, "Magpie Quota Monitor", "Magpie 供应商额度监控", "Magpie 利用枠", "Квоты Magpie"),
         subtitle: version ? "v" + version : "",
         loading: loading,
         onRefresh: function () { refreshNow(true); }
@@ -1153,9 +1159,9 @@
             icon: blocked ? "shield-alert" : "gauge",
             title: blocked
               ? (en ? "Request blocked by security policy" : "请求已被安全策略拦截")
-              : (en ? "Magpie Not Connected" : "未连接到 Magpie"),
+              : (uiText(en, "Magpie Not Connected", "未连接到 Magpie", "Magpie に接続できません", "Нет подключения к Magpie")),
             subtitle: lastError || securityNotice || (en ? "Start Magpie locally at 127.0.0.1:3425" : "请先启动本地 Magpie"),
-            actionLabel: blocked ? (en ? "Open settings" : "打开设置") : (en ? "Retry" : "重试"),
+            actionLabel: blocked ? (uiText(en, "Open settings", "打开设置", "設定を開く", "Открыть настройки")) : (uiText(en, "Retry", "重试", "再試行", "Повторить")),
             onAction: function () {
               if (blocked) { try { $metrix.openSettings(); } catch (_) {} }
               else refreshNow(true);
@@ -1166,10 +1172,10 @@
 
       const activeReqs = conc && Array.isArray(conc.active) ? conc.active : [];
       const statItems = [
-        { label: en ? "Providers / Accounts" : "供应商账号", value: String(quotas.length), icon: "layers", tone: "text" },
-        { label: en ? "Active Requests" : "当前并发请求", value: String(conc ? (conc.requests || 0) : 0), icon: "activity", tone: activeReqs.length > 0 ? "accent" : "text", dot: activeReqs.length > 0 ? "accent" : "", pulse: activeReqs.length > 0 },
-        { label: en ? "30d Calls" : "30 日请求数", value: usage && usage.calls != null ? String(usage.calls) : "--", icon: "zap", tone: "text" },
-        { label: en ? "30d Est. Cost" : "30 日估算成本", value: usage && typeof usage.cost === "number" ? fmtCost(usage.cost) : "--", icon: "coins", tone: "accent" }
+        { label: uiText(en, "Providers / Accounts", "供应商账号", "プロバイダーとアカウント", "Провайдеры и аккаунты"), value: String(quotas.length), icon: "layers", tone: "text" },
+        { label: uiText(en, "Active Requests", "当前并发请求", "処理中のリクエスト", "Активные запросы"), value: String(conc ? (conc.requests || 0) : 0), icon: "activity", tone: activeReqs.length > 0 ? "accent" : "text", dot: activeReqs.length > 0 ? "accent" : "", pulse: activeReqs.length > 0 },
+        { label: uiText(en, "30d Calls", "30 日请求数", "30日間のリクエスト", "Запросы за 30 д."), value: usage && usage.calls != null ? String(usage.calls) : "--", icon: "zap", tone: "text" },
+        { label: uiText(en, "30d Est. Cost", "30 日估算成本", "30日間の推定費用", "Оценка затрат за 30 д."), value: usage && typeof usage.cost === "number" ? fmtCost(usage.cost) : "--", icon: "coins", tone: "accent" }
       ];
 
       const cardBlocks = quotas.map(function (c, i) {
@@ -1179,7 +1185,7 @@
             $ui.dot(c.last ? "accent" : toneForRemaining(cardMinRemaining(c), !!c.error), c.last ? "pulse" : "none", 8),
             h("Text", { fontSize: 14, fontWeight: 600 }, String(c.name || c.provider)),
             c.plan ? $ui.badge(String(c.plan), "neutral") : null,
-            c.last ? $ui.badge(en ? "ACTIVE" : "当前路由", "accent") : null,
+            c.last ? $ui.badge(uiText(en, "ACTIVE", "当前路由", "使用中", "АКТИВНО"), "accent") : null,
             h("Spacer"),
             h("Text", { fontSize: 12, textColor: "textMuted" }, cardIdentity(c))
           )
@@ -1189,7 +1195,7 @@
         if (c.kind === "balance" && c.balance != null) {
           blockChildren.push(
             h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
-              h("Text", { fontSize: 12.5, textColor: "textMuted" }, en ? "Balance" : "可用余额"),
+              h("Text", { fontSize: 12.5, textColor: "textMuted" }, uiText(en, "Balance", "可用余额", "残高", "Баланс")),
               h("Spacer"),
               h("Text", { fontSize: 14, fontWeight: 600, textColor: "accent" }, String(c.balanceText || c.balance))
             )
@@ -1198,11 +1204,11 @@
         if (Array.isArray(c.balanceSplit) && c.balanceSplit.length > 0) {
           for (let k = 0; k < c.balanceSplit.length; k++) {
             const part = c.balanceSplit[k];
-            blockChildren.push($ui.kv(part.label || (en ? "Part" : "分项"), String(part.amount != null ? part.amount : (part.value || "--"))));
+            blockChildren.push($ui.kv(part.label || (uiText(en, "Part", "分项", "内訳", "Часть")), String(part.amount != null ? part.amount : (part.value || "--"))));
           }
         }
         if (c.sharedBalance) {
-          blockChildren.push($ui.kv(en ? "Shared wallet" : "共享余额", c.sharedBalance));
+          blockChildren.push($ui.kv(uiText(en, "Shared wallet", "共享余额", "共有残高", "Общий баланс"), c.sharedBalance));
         }
         for (let w = 0; w < ws.length; w++) {
           blockChildren.push(renderWindowDetailBlock(ws[w], nowMs, en));
@@ -1221,7 +1227,7 @@
           // host exposes no viewport width to widgets for a 4-col variant.
           $ui.statGrid(statItems, 2),
           $ui.divider(),
-          activeReqs.length > 0 ? $ui.section(en ? "In-Flight Requests" : "进行中的请求",
+          activeReqs.length > 0 ? $ui.section(uiText(en, "In-Flight Requests", "进行中的请求", "処理中のリクエスト", "Запросы в процессе"),
             ...activeReqs.map(function (r, idx) {
               return $ui.kv(
                 (r.agent || "agent") + " · " + (r.model || r.provider || ""),
@@ -1263,8 +1269,8 @@
           title = tag;
         }
         const ver = state && state.hello && state.hello.version ? ("v" + state.hello.version + " · ") : "";
-        tip = "Magpie " + ver + quotas.length + (en ? " accounts" : " 账号") +
-          (reqs > 0 ? (" · " + reqs + (en ? " active" : " 请求中")) : "");
+        tip = "Magpie " + ver + quotas.length + (uiText(en, " accounts", " 账号", " アカウント", " акк.")) +
+          (reqs > 0 ? (" · " + reqs + (uiText(en, " active", " 请求中", " 件処理中", " активных"))) : "");
       } else if (lastError) {
         title = "OFF";
         tip = "Magpie · " + lastError;
@@ -1285,15 +1291,15 @@
       }
       if (menu.length > 0) menu.push({ separator: true });
       menu.push({
-        label: en ? "Refresh Live Quotas" : "实时刷新全部额度",
+        label: uiText(en, "Refresh Live Quotas", "实时刷新全部额度", "最新の利用枠を取得", "Обновить квоты"),
         onClick: function () { refreshNow(true); }
       });
       menu.push({
-        label: en ? "Open Full View" : "打开完整面板",
+        label: uiText(en, "Open Full View", "打开完整面板", "詳細を開く", "Открыть подробности"),
         onClick: function () { nav.push("full"); }
       });
       menu.push({
-        label: en ? "Open Magpie Web" : "打开 Magpie Web",
+        label: uiText(en, "Open Magpie Web", "打开 Magpie Web", "Magpie Web を開く", "Открыть Magpie Web"),
         onClick: function () { $metrix.openURL(normalizeBaseUrl(env.inputs && env.inputs.baseUrl)); }
       });
 
@@ -1313,6 +1319,7 @@
       },
 
       render(env) {
+        displayLocale = String((env && env.lang) || "zh").toLowerCase().split(/[-_]/)[0];
         lastEnv = env || lastEnv;
         const nowMs = Date.now();
         const tray = buildTray(env || {}, nowMs);
@@ -1325,13 +1332,13 @@
         const quotaSummary = (showMeter) => h("Column", { fillWidth: true, padding: 12, gap: 8 },
           h("Row", { fillWidth: true, alignItems: "center", gap: 4 },
             h("Text", { fontSize: 13, grow: 1, fontWeight: 600 }, "Magpie"),
-            h("Text", { fontSize: 11, textColor: "textMuted" }, String(accounts.length) + (en ? " accounts" : " 个账号"))),
+            h("Text", { fontSize: 11, textColor: "textMuted" }, String(accounts.length) + (uiText(en, " accounts", " 个账号", " アカウント", " акк.")))),
           h("Text", { fontSize: 22, fontWeight: 650, fontFeatures: "tnum", singleLine: true }, tray.title),
           showMeter && percent != null ? h("Progress", { value: percent / 100, fillWidth: true, height: 5, color: percent < 15 ? "warning" : "accent" }) : null,
           h("Text", { fontSize: 11, textColor: lastError ? "warning" : "textMuted", singleLine: true },
-            lastError ? (active ? (en ? "Cached quota" : "上次缓存额度") : (en ? "Check connection" : "请检查连接设置")) :
-            loading ? (en ? "Updating…" : "正在更新…") : active ? (percent == null ? (en ? "Balance" : "当前余额") : (en ? "Remaining" : "剩余额度")) :
-            (en ? "No quota data" : "暂无额度数据"))
+            lastError ? (active ? (uiText(en, "Cached quota", "上次缓存额度", "保存済みの利用枠", "Квота из кеша")) : (uiText(en, "Check connection", "请检查连接设置", "接続を確認", "Проверьте подключение"))) :
+            loading ? (uiText(en, "Updating…", "正在更新…", "更新中…", "Обновление…")) : active ? (percent == null ? (uiText(en, "Balance", "当前余额", "残高", "Баланс")) : (uiText(en, "Remaining", "剩余额度", "残りの利用枠", "Остаток"))) :
+            (uiText(en, "No quota data", "暂无额度数据", "利用枠のデータなし", "Нет данных о квоте")))
         );
         return {
           card: quotaSummary(true),
@@ -1346,14 +1353,14 @@
               const en = isEnLang(e);
               const ver = state && state.hello && state.hello.version ? state.hello.version : "";
               return {
-                title: en ? "Full Dashboard" : "完整看板",
+                title: uiText(en, "Full Dashboard", "完整看板", "ダッシュボード", "Панель"),
                 subtitle: ver ? ("v" + ver) : "",
-                backLabel: en ? "Back" : "返回",
+                backLabel: uiText(en, "Back", "返回", "戻る", "Назад"),
                 actions: [
                   $ui.iconButton({
                     icon: "refresh-cw",
                     spin: loading,
-                    tooltip: en ? "Refresh live quotas" : "实时刷新额度",
+                    tooltip: uiText(en, "Refresh live quotas", "实时刷新额度", "最新の利用枠を取得", "Обновить квоты"),
                     onClick: function () { refreshNow(true); }
                   })
                 ],

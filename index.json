@@ -1,8 +1,192 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798682610000,
+  "updated_at": 1798682850000,
   "widgets": [
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "agy-resets",
+      "kind": "bar",
+      "name": "AgyResets",
+      "version": "1.1.1",
+      "author": "ScriptBoard 社区",
+      "category": "other",
+      "icon": "rotate-ccw",
+      "description": "追踪 Google Antigravity 中 Gemini 配额重置公告：毛玻璃顶栏、最近重置倒计时、累计/平均/最长间隔、26 周按重置类型着色热力图，以及可钻取的完整公告时间线与详情页。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "cd82f5857a2181c71359204e6ff044a29f268d36fa510b10d6d921f03638fb6b",
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "dock",
+          "detail"
+        ],
+        "primaryWindow": "panel",
+        "detailLayout": "split"
+      },
+      "created_at": 1796572815452,
+      "updated_at": 1798682850000
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "coolapk-reader",
+      "kind": "bar",
+      "name": "酷安阅读器",
+      "version": "1.2.1",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "newspaper",
+      "description": "酷安 MenuBar 阅读器：面板看热门/快讯/数码帖子并刷新，面板内直接读文章，点开进 Detail 大页读完整正文、图片网格与回复。支持 WebView 登录获取 Cookie 带登录态，也可手动填 Cookie；游客可读公开内容。",
+      "permissions": [
+        "network",
+        "storage"
+      ],
+      "file": "widget.bar",
+      "sha256": "286ad8ccc192d0a7af5ca24938a0a1a30b5be2a707cfb0637124c001962151e8",
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "dock",
+          "detail"
+        ],
+        "primaryWindow": "panel",
+        "detailLayout": "split"
+      },
+      "created_at": 1798112521946,
+      "updated_at": 1798682850000
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "magpie-quotas",
+      "kind": "bar",
+      "name": "Magpie 额度",
+      "version": "1.2.1",
+      "author": "mcxen",
+      "category": "dev",
+      "icon": "gauge",
+      "description": "监控本机或远程 Magpie AI 网关的供应商订阅窗口、余额、重置倒计时、实时并发与 7 日额度趋势（基于 yetone/magpie 开源 API，支持自定义网关地址与 Bearer 密钥）。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "01ed3252638d6262b247c3f231e1ac3b3349eb163626f409b9d8693688dced36",
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "dock",
+          "detail"
+        ],
+        "primaryWindow": "panel"
+      },
+      "created_at": 1797233796341,
+      "updated_at": 1798682850000
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "open-slum",
+      "kind": "bar",
+      "name": "Open SLUM 监控",
+      "version": "1.4.1",
+      "author": "mcxen",
+      "category": "network",
+      "icon": "activity",
+      "description": "查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。",
+      "permissions": [
+        "network",
+        "notifications",
+        "storage"
+      ],
+      "file": "widget.bar",
+      "sha256": "dcc7ee8232aa766805049c7cbe3833e1d197ec7a52f6e82be9c0e87d175b7b57",
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "dock",
+          "detail"
+        ],
+        "primaryWindow": "panel",
+        "detailLayout": "split"
+      },
+      "created_at": 1797472555606,
+      "updated_at": 1798682850000
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "wifi-permit",
+      "kind": "bar",
+      "name": "Wi-Fi 通行证",
+      "version": "1.0.5",
+      "author": "mcxen",
+      "category": "system",
+      "icon": "wifi",
+      "description": "入境通行证风格的本机 Wi-Fi 信息卡：仅展示 net-wifi 真实探测数据，桥不可用或命令失败时显示可读错误与重试，不回退假 IP/MAC/信号；访客密码仅存内存、不落盘。",
+      "permissions": [
+        "shell",
+        "storage"
+      ],
+      "file": "widget.bar",
+      "sha256": "fb4e67347b9b159c39f9681bcc554642a9b46a682ef480126e2b5fa7d794f373",
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
+      "presentation": {
+        "windows": [
+          "menuBar",
+          "panel",
+          "desktop"
+        ],
+        "primaryWindow": "panel"
+      },
+      "created_at": 1796575432063,
+      "updated_at": 1798682850000
+    },
     {
       "format": "scriptboard.package",
       "formatVersion": 1,
@@ -659,156 +843,6 @@
       "hostApi": {
         "min": 1
       },
-      "id": "open-slum",
-      "kind": "bar",
-      "name": "Open SLUM 监控",
-      "version": "1.4.0",
-      "author": "mcxen",
-      "category": "network",
-      "icon": "activity",
-      "description": "查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。",
-      "permissions": [
-        "network",
-        "notifications",
-        "storage"
-      ],
-      "file": "widget.bar",
-      "sha256": "01c454222f7008c18254aa4fa8c32d6c6ce30d167d9eefc38424984bf1a5d83d",
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "dock",
-          "detail"
-        ],
-        "primaryWindow": "panel",
-        "detailLayout": "split"
-      },
-      "created_at": 1797472555606,
-      "updated_at": 1798634073580
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "magpie-quotas",
-      "kind": "bar",
-      "name": "Magpie 额度",
-      "version": "1.2.0",
-      "author": "mcxen",
-      "category": "dev",
-      "icon": "gauge",
-      "description": "监控本机或远程 Magpie AI 网关的供应商订阅窗口、余额、重置倒计时、实时并发与 7 日额度趋势（基于 yetone/magpie 开源 API，支持自定义网关地址与 Bearer 密钥）。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.bar",
-      "sha256": "071fb25bcfca30dde4d7c02ecb459e69d0dfa130753082c01cf6fd35f42b1912",
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "dock",
-          "detail"
-        ],
-        "primaryWindow": "panel"
-      },
-      "created_at": 1797233796341,
-      "updated_at": 1798634073565
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "coolapk-reader",
-      "kind": "bar",
-      "name": "酷安阅读器",
-      "version": "1.2.0",
-      "author": "mcxen",
-      "category": "life",
-      "icon": "newspaper",
-      "description": "酷安 MenuBar 阅读器：面板看热门/快讯/数码帖子并刷新，面板内直接读文章，点开进 Detail 大页读完整正文、图片网格与回复。支持 WebView 登录获取 Cookie 带登录态，也可手动填 Cookie；游客可读公开内容。",
-      "permissions": [
-        "network",
-        "storage"
-      ],
-      "file": "widget.bar",
-      "sha256": "1666221e995388cf42c235e8ebb18af1b9fd5662ea2873c2a0a5d780e500b636",
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "dock",
-          "detail"
-        ],
-        "primaryWindow": "panel",
-        "detailLayout": "split"
-      },
-      "created_at": 1798112521946,
-      "updated_at": 1798634073514
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "agy-resets",
-      "kind": "bar",
-      "name": "AgyResets",
-      "version": "1.1.0",
-      "author": "ScriptBoard 社区",
-      "category": "other",
-      "icon": "rotate-ccw",
-      "description": "追踪 Google Antigravity 中 Gemini 配额重置公告：毛玻璃顶栏、最近重置倒计时、累计/平均/最长间隔、26 周按重置类型着色热力图，以及可钻取的完整公告时间线与详情页。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.bar",
-      "sha256": "0eaf39f59cb8de4f2f92ade7d397b094c85882c0f104f61f8875239c175c7841",
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "dock",
-          "detail"
-        ],
-        "primaryWindow": "panel",
-        "detailLayout": "split"
-      },
-      "created_at": 1796572815452,
-      "updated_at": 1798634073467
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
       "id": "bing-wallpapers",
       "kind": "js",
       "name": "必应每日壁纸",
@@ -871,40 +905,6 @@
         "detailLayout": "centered"
       },
       "created_at": 1797652953170,
-      "updated_at": 1798620107760
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "wifi-permit",
-      "kind": "bar",
-      "name": "Wi-Fi 通行证",
-      "version": "1.0.4",
-      "author": "mcxen",
-      "category": "system",
-      "icon": "wifi",
-      "description": "入境通行证风格的本机 Wi-Fi 信息卡：仅展示 net-wifi 真实探测数据，桥不可用或命令失败时显示可读错误与重试，不回退假 IP/MAC/信号；中英双语，访客密码仅存内存、不落盘。",
-      "permissions": [
-        "shell",
-        "storage"
-      ],
-      "file": "widget.bar",
-      "sha256": "c7664fe6563e16c6e3318be16b4457dedf0e5db893c010f6519df1badeb86f64",
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png",
-      "presentation": {
-        "windows": [
-          "menuBar",
-          "panel",
-          "desktop"
-        ],
-        "primaryWindow": "panel"
-      },
-      "created_at": 1796575432063,
       "updated_at": 1798620107760
     }
   ]

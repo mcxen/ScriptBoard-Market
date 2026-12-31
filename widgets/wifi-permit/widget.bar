@@ -1,6 +1,6 @@
-<bar protocol-version="0" version="1.0.3" id="wifi-permit" title="Wi-Fi 通行证"
+<bar protocol-version="0" version="1.0.5" id="wifi-permit" title="Wi-Fi 通行证"
      category="system" icon="wifi"
-     description="入境通行证风格的本机 Wi-Fi 信息卡：仅展示 net-wifi 真实探测数据，桥不可用或命令失败时显示可读错误与重试，绝不回退假 IP/MAC/信号；中英双语，访客密码仅存内存、不落盘。"
+     description="入境通行证风格的本机 Wi-Fi 信息卡：仅展示 net-wifi 真实探测数据，桥不可用或命令失败时显示可读错误与重试，绝不回退假 IP/MAC/信号；访客密码仅存内存、不落盘。"
      refresh="60s" material="glass">
   <permissions>
     <command id="net-wifi" />
@@ -169,8 +169,59 @@
       }
     };
 
+    const displayCopy = {
+      ja: {
+        appTitle: "Wi-Fi パス",
+        loading: "Wi-Fi 情報を読み込み中…",
+        errTitle: "Wi-Fi 情報を取得できません",
+        errUnknown: "Wi-Fi 情報の取得中に不明なエラーが発生しました。",
+        retry: "再試行",
+        retryTooltip: "Wi-Fi 情報を更新",
+        offline: "Wi-Fi に接続していません",
+        staleBanner: "更新できないため、前回の情報を表示：",
+        ssidLabel: "ネットワーク名",
+        ssidEn: "SSID",
+        ipLabel: "ローカル IP",
+        ipEn: "LAN",
+        bandLabel: "帯域 · チャンネル",
+        bandEn: "Band · Ch",
+        sigLabel: "信号 · セキュリティ",
+        sigEn: "Signal · Sec",
+        leaseLabel: "有効期限",
+        leaseEn: "Valid until",
+        menuRefresh: "Wi-Fi 情報を更新",
+        trayUnavailable: "Wi-Fi 情報なし",
+        trayLoading: "Wi-Fi 情報を読み込み中…",
+        backLabel: "戻る",
+      },
+      ru: {
+        appTitle: "Пропуск Wi-Fi",
+        loading: "Загрузка сведений о Wi-Fi…",
+        errTitle: "Сведения о Wi-Fi недоступны",
+        errUnknown: "Неизвестная ошибка при чтении сведений о Wi-Fi.",
+        retry: "Повторить",
+        retryTooltip: "Обновить сведения о Wi-Fi",
+        offline: "Нет подключения к Wi-Fi",
+        staleBanner: "Не удалось обновить. Показаны предыдущие данные:",
+        ssidLabel: "Имя сети",
+        ssidEn: "SSID",
+        ipLabel: "Локальный IP",
+        ipEn: "LAN",
+        bandLabel: "Диапазон · канал",
+        bandEn: "Band · Ch",
+        sigLabel: "Сигнал · защита",
+        sigEn: "Signal · Sec",
+        leaseLabel: "Действует до",
+        leaseEn: "Valid until",
+        menuRefresh: "Обновить сведения Wi-Fi",
+        trayUnavailable: "Сведения о Wi-Fi недоступны",
+        trayLoading: "Wi-Fi…",
+        backLabel: "Назад",
+      },
+    };
     function t(lang) {
-      return I18N[lang] || I18N.en;
+      const locale = String(lang || "zh").toLowerCase().split(/[-_]/)[0];
+      return I18N[locale] || (displayCopy[locale] ? { ...I18N.en, ...displayCopy[locale] } : I18N.en);
     }
 
     function pad2(n) { return n < 10 ? "0" + n : String(n); }

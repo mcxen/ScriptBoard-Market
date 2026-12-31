@@ -1,4 +1,4 @@
-<bar protocol-version="0" version="1.4.0" id="open-slum"
+<bar protocol-version="0" version="1.4.1" id="open-slum"
      title="Open SLUM 监控" category="network" icon="activity"
      surfaces="card,panel,desktop,dock,detail" detail-layout="split"
      description="查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。"
@@ -353,12 +353,15 @@
         const inputs = (env && env.inputs) || {};
         const hostLang = (typeof $metrix !== "undefined" && $metrix && $metrix.lang) ||
           (env && env.lang) || "zh";
-        const tr = (zh, english) => {
-          if (typeof $metrix !== "undefined" && $metrix && typeof $metrix.t === "function") {
-            return $metrix.t(zh, english);
-          }
-          return /^zh/i.test(hostLang) ? zh : english;
+        const locale = String(hostLang).toLowerCase().split(/[-_]/)[0];
+        const tr = (zh, english, ja, ru) => locale === "zh" ? zh : locale === "ja" ? (ja || english) : locale === "ru" ? (ru || english) : english;
+        const stateCopy = {
+          UP: ["確認済み", "Проверено"], PROTECTED: ["保護対象", "Защищено"],
+          DEGRADED: ["不安定", "Нестабильно"], DOWN: ["停止", "Недоступно"],
+          TIMEOUT: ["時間切れ", "Тайм-аут"], COLLECTING: ["収集中", "Сбор данных"],
+          UNKNOWN: ["不明", "Неизвестно"],
         };
+        const stateLabel = id => tr(states[id][0], states[id][1], stateCopy[id][0], stateCopy[id][1]);
         const en = !/^zh/i.test(hostLang);
         const ctrl = getResource();
         const snapshot = ctrl.data;
@@ -375,27 +378,27 @@
         let problem = "";
         let banner = "";
         if (env.offline) {
-          problem = tr("离线模式，无法更新站点状态", "Offline mode; status cannot be refreshed");
-          if (snapshot) banner = tr("离线模式，显示上次缓存数据", "Offline; showing the last cached snapshot");
+          problem = tr("离线模式，无法更新站点状态", "Offline mode; status cannot be refreshed", "オフラインでは状態を更新できません", "Офлайн: обновление недоступно");
+          if (snapshot) banner = tr("离线模式，显示上次缓存数据", "Offline; showing the last cached snapshot", "オフライン · 保存済みの状態を表示", "Офлайн · состояние из кеша");
         } else if (failure === "SLUM HTML") {
-          problem = tr("站点返回内容不完整，暂时无法解析", "The status page is incomplete and could not be parsed");
-          if (snapshot) banner = tr("更新失败：站点内容不完整，仍显示缓存数据", "Refresh failed: incomplete status page; showing cached data");
+          problem = tr("站点返回内容不完整，暂时无法解析", "The status page is incomplete and could not be parsed", "状態ページを読み込めませんでした", "Не удалось прочитать страницу состояния");
+          if (snapshot) banner = tr("更新失败：站点内容不完整，仍显示缓存数据", "Refresh failed: incomplete status page; showing cached data", "更新できないため保存済みの状態を表示", "Не удалось обновить. Показано состояние из кеша.");
         } else if (failure === "SLUM timestamp") {
-          problem = tr("来源时间早于本地缓存，已保留旧数据", "Source timestamp is older than cache; cached data kept");
-          if (snapshot) banner = tr("来源时间异常，仍显示缓存数据", "Unexpected source timestamp; showing cached data");
+          problem = tr("来源时间早于本地缓存，已保留旧数据", "Source timestamp is older than cache; cached data kept", "配信時刻が古いため保存済みの状態を表示", "Источник старее кеша. Показано сохранённое состояние.");
+          if (snapshot) banner = tr("来源时间异常，仍显示缓存数据", "Unexpected source timestamp; showing cached data", "配信時刻を確認できないため保存済みの状態を表示", "Неверное время источника. Показано сохранённое состояние.");
         } else if (failure) {
           const code = String(failure);
-          problem = tr("站点暂时不可用（", "Source unavailable (") + code + "）";
-          if (snapshot) banner = tr("刷新失败（", "Refresh failed (") + code + tr("），正在显示缓存数据", "); showing cached data");
+          problem = tr("站点暂时不可用（", "Source unavailable (", "取得元が利用できません（", "Источник недоступен (") + code + "）";
+          if (snapshot) banner = tr("刷新失败（", "Refresh failed (", "更新できませんでした（", "Не удалось обновить (") + code + tr("），正在显示缓存数据", "); showing cached data", "）。保存済みの状態を表示", "). Показаны данные из кеша");
         } else if (staleNow) {
-          banner = tr("来源超过 30 分钟未更新", "Source has not updated for over 30 minutes");
+          banner = tr("来源超过 30 分钟未更新", "Source has not updated for over 30 minutes", "配信元は30分以上更新されていません", "Источник не обновлялся более 30 минут");
         }
         const tray = inputs.tray === "issues" ? String(issues) : ratio;
         const refreshNow = () => refresh(env, true);
         const warning = banner ? $ui.staleError(banner) : null;
-        const note = tr("受保护表示可达，内容未经验证。", "Protected sites respond, but content is unverified.");
+        const note = tr("受保护表示可达，内容未经验证。", "Protected sites respond, but content is unverified.", "保護対象は応答していますが、内容は未確認です。", "Защищённые сайты отвечают, но содержимое не проверено.");
         const time = snapshot ? timestamp(snapshot.time) : "";
-        const summary = tr("可达 ", "Reachable ") + ratio + "，" + tr("异常 ", "Issues ") + issues;
+        const summary = tr("可达 ", "Reachable ", "応答あり ", "Доступно ") + ratio + "，" + tr("异常 ", "Issues ", "異常 ", "Проблемы ") + issues;
 
         function groupRow(group) {
           const status = group.status;
@@ -413,7 +416,7 @@
             h("Box", { width: 6, height: 6, radius: 3, background: states[status][2] }),
             text(group.name, 13, "text", { grow: 1, shrink: 1, fontWeight: 500 }),
             text(value, 12, valueTone),
-            text(status === "UP" ? tr("正常", "Up") : states[status][en ? 1 : 0], 12,
+            text(status === "UP" ? tr("正常", "Up", "正常", "Работает") : stateLabel(status), 12,
               status === "UP" ? "textMuted" : states[status][2], { width: en ? 65 : 44, textAlign: "right" }),
             h("Icon", { name: "chevron-right", width: 12, height: 12, fontSize: 12, textColor: "textFaint" })
           );
@@ -421,28 +424,28 @@
 
         function overview() {
           const header = $ui.topBar({
-            icon: "activity", title: "Open SLUM", subtitle: tr("站点监控", "Monitor"),
-            externalURL: HOME, externalTip: tr("查看来源", "View source"),
-            loading, onRefresh: refreshNow, refreshTip: tr("刷新", "Refresh")
+            icon: "activity", title: "Open SLUM", subtitle: tr("站点监控", "Monitor", "稼働状況", "Состояние"),
+            externalURL: HOME, externalTip: tr("查看来源", "View source", "データの出典を開く", "Открыть источник"),
+            loading, onRefresh: refreshNow, refreshTip: tr("刷新", "Refresh", "更新", "Обновить")
           });
           if (!domains.length) {
             const available = snapshot
-              ? tr("可用分组：", "Available groups: ") +
+              ? tr("可用分组：", "Available groups: ", "利用可能なグループ：", "Доступные группы: ") +
                 snapshot.groups.map(group => group.id).join(en ? ", " : "、")
               : "";
             return { header, body: [
-              snapshot ? $ui.empty({ title: tr("没有匹配的分组", "No matching groups"),
+              snapshot ? $ui.empty({ title: tr("没有匹配的分组", "No matching groups", "一致するグループがありません", "Подходящих групп нет"),
                 subtitle: available }) :
-              problem ? $ui.empty({ title: tr("暂无监控数据", "No monitoring data"), subtitle: problem }) : $ui.skeleton("hero")
+              problem ? $ui.empty({ title: tr("暂无监控数据", "No monitoring data", "状態データなし", "Нет данных о состоянии"), subtitle: problem }) : $ui.skeleton("hero")
             ] };
           }
           const verified = domains.filter(domain => domain.status === "UP").length;
           const pending = domains.length - count - issues;
           const labels = [
-            [verified, tr("已验证", "Verified"), "success"],
-            [count - verified, tr("受保护", "Protected"), "accent"],
+            [verified, tr("已验证", "Verified", "確認済み", "Проверено"), "success"],
+            [count - verified, tr("受保护", "Protected", "保護対象", "Защищено"), "accent"],
             [issues, tr("异常", issues === 1 ? "Issue" : "Issues"), "danger"],
-            [pending, tr("待定", "Pending"), "textFaint"]
+            [pending, tr("待定", "Pending", "確認待ち", "Ожидание"), "textFaint"]
           ].filter(entry => entry[0]);
           const order = Object.keys(states);
           const values = domains.map(domain => incident(domain) ? "DOWN" : domain.status)
@@ -452,7 +455,7 @@
             h("Row", { fillWidth: true, alignItems: "center", gap: 7 },
               text(count, 46, "text", { fontWeight: 300, letterSpacing: -1.6 }),
               text("/ " + domains.length, 20, "textMuted", { fontWeight: 400 }),
-              h("Spacer"), text(tr("可达域名", "Reachable domains"), 13, "textMuted")
+              h("Spacer"), text(tr("可达域名", "Reachable domains", "応答のあるドメイン", "Доступные домены"), 13, "textMuted")
             ),
             h("Column", { fillWidth: true, gap: 8 },
               strip(values, 12),
@@ -465,27 +468,27 @@
             h("Column", { fillWidth: true }, ...groups.map(groupRow)),
             $ui.divider(),
             h("Row", { fillWidth: true, alignItems: "center" },
-              text(tr("来源更新", "Source updated"), 11, "textMuted"), h("Spacer"), text(time, 11, "textMuted")),
+              text(tr("来源更新", "Source updated", "配信元の更新", "Обновление источника"), 11, "textMuted"), h("Spacer"), text(time, 11, "textMuted")),
             inputs.alerts && alertError ? $ui.staleError(tr("通知发送失败，请检查授权", "Check notification access")) : null
           ] };
         }
 
         function detail(params) {
           const group = groups.find(entry => entry.id === params.id);
-          if (!group) return { title: "Open SLUM", body: $ui.empty({ title: tr("分组已变更", "Group unavailable") }) };
+          if (!group) return { title: "Open SLUM", body: $ui.empty({ title: tr("分组已变更", "Group unavailable", "グループがありません", "Группа недоступна") }) };
           return {
             title: group.name,
-            actions: [$ui.iconButton({ icon: "globe", tooltip: tr("查看探测日志", "View monitoring logs"),
+            actions: [$ui.iconButton({ icon: "globe", tooltip: tr("查看探测日志", "View monitoring logs", "状態履歴を表示", "Открыть журнал"),
               onClick: () => $metrix.openURL(HOME + group.id + ".html") })],
             body: [
               warning,
-              h("Row", { fillWidth: true }, text(tr("近 4 小时", "Last 4 hours"), 11, "textMuted"),
+              h("Row", { fillWidth: true }, text(tr("近 4 小时", "Last 4 hours", "直近4時間", "За 4 часа"), 11, "textMuted"),
                 h("Spacer"), text(time, 11, "textMuted")),
               ...group.domains.map(domain => h("Column", { fillWidth: true, gap: 6 },
                 h("Row", { fillWidth: true, gap: 8, alignItems: "center" },
                   text(domain.name, 12, "text", { grow: 1, shrink: 1, fontWeight: 500 }),
-                  text(states[domain.status][en ? 1 : 0], 11, states[domain.status][2])),
-                domain.history.length ? strip(domain.history, 8) : text(tr("暂无历史", "No history"), 11, "textFaint")
+                  text(stateLabel(domain.status), 11, states[domain.status][2])),
+                domain.history.length ? strip(domain.history, 8) : text(tr("暂无历史", "No history", "履歴なし", "Нет истории"), 11, "textFaint")
               )),
               $ui.divider(),
               h("Text", { fontSize: 11, textColor: "textMuted", wrap: true }, note)
@@ -495,19 +498,19 @@
 
         function splitDetail() {
           const header = $ui.topBar({
-            icon: "activity", title: "Open SLUM", subtitle: tr("站点监控", "Monitor"),
-            externalURL: HOME, externalTip: tr("查看来源", "View source"),
-            loading, onRefresh: refreshNow, refreshTip: tr("刷新", "Refresh")
+            icon: "activity", title: "Open SLUM", subtitle: tr("站点监控", "Monitor", "稼働状況", "Состояние"),
+            externalURL: HOME, externalTip: tr("查看来源", "View source", "データの出典を開く", "Открыть источник"),
+            loading, onRefresh: refreshNow, refreshTip: tr("刷新", "Refresh", "更新", "Обновить")
           });
 
           if (!domains.length) {
             const available = snapshot
-              ? tr("可用分组：", "Available groups: ") +
+              ? tr("可用分组：", "Available groups: ", "利用可能なグループ：", "Доступные группы: ") +
                 snapshot.groups.map(group => group.id).join(en ? ", " : "、")
               : "";
             const emptyLeft = snapshot
-              ? $ui.empty({ title: tr("没有匹配的分组", "No matching groups"), subtitle: available })
-              : (problem ? $ui.empty({ title: tr("暂无监控数据", "No monitoring data"), subtitle: problem }) : $ui.skeleton("hero"));
+              ? $ui.empty({ title: tr("没有匹配的分组", "No matching groups", "一致するグループがありません", "Подходящих групп нет"), subtitle: available })
+              : (problem ? $ui.empty({ title: tr("暂无监控数据", "No monitoring data", "状態データなし", "Нет данных о состоянии"), subtitle: problem }) : $ui.skeleton("hero"));
             return $ui.masterDetail({
               key: "open-slum-split",
               layout: "split",
@@ -517,14 +520,14 @@
               sidebarWidth: 340,
               collapseWidth: 680,
               activeDetail: false,
-              backLabel: tr("返回", "Back"),
+              backLabel: tr("返回", "Back", "戻る", "Назад"),
               sidebar: h("Column", { fillWidth: true, fillHeight: true, padding: [14, 14, 20, 14], gap: 12 },
                 header,
                 $ui.divider(),
                 emptyLeft
               ),
               detail: h("Column", { fillWidth: true, fillHeight: true, padding: [20, 20], justifyContent: "center" },
-                problem ? $ui.empty({ title: tr("等待监控数据", "Waiting for monitoring data"), subtitle: problem }) : $ui.skeleton({ variant: "article" })
+                problem ? $ui.empty({ title: tr("等待监控数据", "Waiting for monitoring data", "状態データを待っています", "Ожидание данных"), subtitle: problem }) : $ui.skeleton({ variant: "article" })
               )
             });
           }
@@ -532,10 +535,10 @@
           const verified = domains.filter(domain => domain.status === "UP").length;
           const pending = domains.length - count - issues;
           const labels = [
-            [verified, tr("已验证", "Verified"), "success"],
-            [count - verified, tr("受保护", "Protected"), "accent"],
+            [verified, tr("已验证", "Verified", "確認済み", "Проверено"), "success"],
+            [count - verified, tr("受保护", "Protected", "保護対象", "Защищено"), "accent"],
             [issues, tr("异常", issues === 1 ? "Issue" : "Issues"), "danger"],
-            [pending, tr("待定", "Pending"), "textFaint"]
+            [pending, tr("待定", "Pending", "確認待ち", "Ожидание"), "textFaint"]
           ].filter(entry => entry[0]);
           const order = Object.keys(states);
           const values = domains.map(domain => incident(domain) ? "DOWN" : domain.status)
@@ -551,7 +554,7 @@
               h("Row", { fillWidth: true, alignItems: "center", gap: 7 },
                 text(count, 42, "text", { fontWeight: 300, letterSpacing: -1.4 }),
                 text("/ " + domains.length, 18, "textMuted", { fontWeight: 400 }),
-                h("Spacer"), text(tr("可达域名", "Reachable domains"), 12.5, "textMuted")
+                h("Spacer"), text(tr("可达域名", "Reachable domains", "応答のあるドメイン", "Доступные домены"), 12.5, "textMuted")
               ),
               h("Column", { fillWidth: true, gap: 8 },
                 strip(values, 12),
@@ -588,14 +591,14 @@
                     h("Box", { width: 6, height: 6, radius: 3, background: states[status][2] }),
                     text(group.name, 13, "text", { grow: 1, shrink: 1, fontWeight: selected ? 650 : 500 }),
                     text(value, 12, valueTone),
-                    text(status === "UP" ? tr("正常", "Up") : states[status][en ? 1 : 0], 12,
+                    text(status === "UP" ? tr("正常", "Up", "正常", "Работает") : stateLabel(status), 12,
                       status === "UP" ? "textMuted" : states[status][2], { width: en ? 65 : 44, textAlign: "right" })
                   );
                 })
               ),
               $ui.divider(),
               h("Row", { fillWidth: true, alignItems: "center" },
-                text(tr("来源更新", "Source updated"), 11, "textMuted"), h("Spacer"), text(time, 11, "textMuted")),
+                text(tr("来源更新", "Source updated", "配信元の更新", "Обновление источника"), 11, "textMuted"), h("Spacer"), text(time, 11, "textMuted")),
               inputs.alerts && alertError ? $ui.staleError(tr("通知发送失败，请检查授权", "Check notification access")) : null
             )
           );
@@ -605,8 +608,8 @@
             rightPane = h("Column", { fillWidth: true, fillHeight: true, padding: [20, 20], justifyContent: "center" },
               $ui.emptyState({
                 icon: "activity",
-                title: tr("选择一个分组", "Select a group"),
-                description: tr("点击左侧监控分组查看各域名近 4 小时探活状态序列。", "Pick a group on the left to inspect per-domain 4-hour probe history.")
+                title: tr("选择一个分组", "Select a group", "グループを選択", "Выберите группу"),
+                description: tr("点击左侧监控分组查看各域名近 4 小时探活状态序列。", "Pick a group on the left to inspect per-domain 4-hour probe history.", "左からグループを選ぶと、ドメインごとの直近4時間を表示します。", "Выберите группу, чтобы увидеть историю доменов за четыре часа.")
               })
             );
           } else {
@@ -618,20 +621,20 @@
                 warning,
                 h("Row", { fillWidth: true, alignItems: "center", gap: 8, wrap: true },
                   h("Text", { fontSize: 20, fontWeight: 650, textColor: "text" }, activeGroup.name),
-                  $ui.badge(groupStatus === "UP" ? tr("全部正常", "All Up") : states[groupStatus][en ? 1 : 0], states[groupStatus][2]),
+                  $ui.badge(groupStatus === "UP" ? tr("全部正常", "All Up", "すべて正常", "Всё работает") : stateLabel(groupStatus), states[groupStatus][2]),
                   $ui.spacer(),
-                  text(tr("近 4 小时", "Last 4 hours") + (time ? " · " + time : ""), 11.5, "textMuted"),
+                  text(tr("近 4 小时", "Last 4 hours", "直近4時間", "За 4 часа") + (time ? " · " + time : ""), 11.5, "textMuted"),
                   h("Button", {
                     key: "open-slum-log",
                     variant: "soft",
                     icon: "globe",
                     onClick: () => $metrix.openURL(HOME + activeGroup.id + ".html")
-                  }, tr("探测日志", "Probe Logs"))
+                  }, tr("探测日志", "Probe Logs", "状態ログ", "Журнал состояния"))
                 ),
                 $ui.keyValue([
-                  { icon: "check-circle", label: tr("可达域名", "Reachable"), value: groupReachable + " / " + activeGroup.domains.length },
-                  { icon: "alert-triangle", label: tr("异常域名", "Issues"), value: String(groupIssues) },
-                  { icon: "clock", label: tr("更新时间", "Updated"), value: time || "--" }
+                  { icon: "check-circle", label: tr("可达域名", "Reachable", "応答あり", "Доступно"), value: groupReachable + " / " + activeGroup.domains.length },
+                  { icon: "alert-triangle", label: tr("异常域名", "Issues", "異常", "Проблемы"), value: String(groupIssues) },
+                  { icon: "clock", label: tr("更新时间", "Updated", "更新", "Обновлено"), value: time || "--" }
                 ], {
                   layout: "grid",
                   columns: 3,
@@ -647,9 +650,9 @@
                 },
                   h("Row", { fillWidth: true, gap: 8, alignItems: "center" },
                     text(domain.name, 13, "text", { grow: 1, shrink: 1, fontWeight: 600 }),
-                    $ui.badge(states[domain.status][en ? 1 : 0], states[domain.status][2])
+                    $ui.badge(stateLabel(domain.status), states[domain.status][2])
                   ),
-                  domain.history.length ? strip(domain.history, 10) : text(tr("暂无历史", "No history"), 11, "textFaint")
+                  domain.history.length ? strip(domain.history, 10) : text(tr("暂无历史", "No history", "履歴なし", "Нет истории"), 11, "textFaint")
                 )),
                 $ui.divider(),
                 h("Text", { fontSize: 11.5, textColor: "textMuted", wrap: true }, note)
@@ -668,7 +671,7 @@
             activeDetail: Boolean(detailGroupId),
             detailKey: activeGroup ? activeGroup.id : "",
             detailTitle: activeGroup ? activeGroup.name : "Open SLUM",
-            backLabel: tr("返回", "Back"),
+            backLabel: tr("返回", "Back", "戻る", "Назад"),
             onBack: () => {
               detailGroupId = "";
               $metrix.invalidate();
@@ -681,11 +684,11 @@
         const coverage = (expanded) => h("Column", { fillWidth: true, padding: 12, gap: 7 },
           h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
             h("Text", { fontSize: 13, grow: 1, fontWeight: 600 }, "Open SLUM"),
-            banner ? $ui.badge(tr("缓存", "Cached"), "warning") : null),
+            banner ? $ui.badge(tr("缓存", "Cached", "キャッシュ", "Из кеша"), "warning") : null),
           h("Text", { fontSize: 24, fontWeight: 650, fontFeatures: "tnum", singleLine: true }, domains.length ? ratio : "—"),
           h("Text", { fontSize: 12, textColor: issues ? "warning" : "textMuted", singleLine: true },
-            domains.length ? tr("可达", "Reachable") + " · " + issues + tr(" 项异常", " incidents") :
-              problem || (loading ? tr("更新中…", "Updating…") : tr("暂无数据", "No data"))),
+            domains.length ? tr("可达", "Reachable", "応答あり", "Доступно") + " · " + issues + tr(" 项异常", " incidents", " 件の異常", " инц.") :
+              problem || (loading ? tr("更新中…", "Updating…", "更新中…", "Обновление…") : tr("暂无数据", "No data", "データなし", "Нет данных"))),
           expanded && snapshot ? h("Text", { fontSize: 11, singleLine: true, textColor: "textMuted" }, time) : null
         );
         return {
@@ -695,10 +698,10 @@
           tray: {
             icon: "lucide:activity", iconTemplate: true,
             title: inputs.tray === "icon" ? "" : (!domains.length || problem ? "--" : tray),
-            tooltip: "Open SLUM：" + (problem || banner || (domains.length ? summary : tr("暂无数据", "No data")))
+            tooltip: "Open SLUM：" + (problem || banner || (domains.length ? summary : tr("暂无数据", "No data", "データなし", "Нет данных")))
           },
           panel: $ui.navStack(nav, { overview, group: detail }, {
-            preferredWidth: 336, gap: 11, backLabel: tr("返回", "Back")
+            preferredWidth: 336, gap: 11, backLabel: tr("返回", "Back", "戻る", "Назад")
           }),
           detail: splitDetail()
         };

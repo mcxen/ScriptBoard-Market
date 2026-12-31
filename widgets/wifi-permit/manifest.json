@@ -8,17 +8,17 @@
   "id": "wifi-permit",
   "kind": "bar",
   "name": "Wi-Fi 通行证",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "author": "mcxen",
   "category": "system",
   "icon": "wifi",
-  "description": "入境通行证风格的本机 Wi-Fi 信息卡：仅展示 net-wifi 真实探测数据，桥不可用或命令失败时显示可读错误与重试，不回退假 IP/MAC/信号；中英双语，访客密码仅存内存、不落盘。",
+  "description": "入境通行证风格的本机 Wi-Fi 信息卡：仅展示 net-wifi 真实探测数据，桥不可用或命令失败时显示可读错误与重试，不回退假 IP/MAC/信号；访客密码仅存内存、不落盘。",
   "permissions": [
     "shell",
     "storage"
   ],
   "file": "widget.bar",
-  "sha256": "c7664fe6563e16c6e3318be16b4457dedf0e5db893c010f6519df1badeb86f64",
+  "sha256": "fb4e67347b9b159c39f9681bcc554642a9b46a682ef480126e2b5fa7d794f373",
   "preview": "preview.png",
   "preview_dark": "preview-dark.png",
   "presentation": {
@@ -30,5 +30,5 @@
     "primaryWindow": "panel"
   },
   "created_at": 1796575432063,
-  "updated_at": 1798620107760
+  "updated_at": 1798682850000
 }
