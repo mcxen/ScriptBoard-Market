@@ -1,34 +1,31 @@
 // 加密货币：币安现货 24h、日 K、U 本位资金费与实时价格线，无需 key。离线或失败时不造数。
 // 币种是 vars 里的一个变量：要加币种，在 COINS 里加一行即可（需要币安有该 USDT 合约）。
 // 实时：视图选「实时」时，ticker 每 5 秒取一次，历史画成一条会动的线（最近约 15 分钟）。
-// 语言：meta({lang}) 和 render(ctx) 都带 lang（"zh" 或 "en"）。
-// Language: meta({lang}) and render(ctx) both get lang ("zh" or "en").
-let EN = false;
-const t = (zh, en) => (EN ? en : zh);
-// Shipped copy is zh + English; ja/ru and any other non-zh locale use English.
-function isEnLang(lang) {
-  return !/^zh/i.test(String(lang || "zh"));
+// Resolve the UI language for each invocation.
+function tOf(ctx) {
+  const lang = String((ctx && ctx.lang) || "zh").toLowerCase().split(/[-_]/)[0];
+  return (zh, en, ja, ru) => lang === "zh" ? zh : lang === "ja" ? (ja || en || zh) : lang === "ru" ? (ru || en || zh) : (en || zh);
 }
+let t = tOf();
 function localizeError(e) {
   const s = String((e && e.message) || e || "");
-  if (/timeout|deadline|timed out/i.test(s)) return t("请求超时，请稍后重试", "Request timed out; try again later");
-  if (/network|fetch|offline|connection|dial|dns|resolve/i.test(s)) return t("网络不可用，请检查连接", "Network unavailable; check the connection");
-  if (/^5\d\d|HTTP 5\d\d|status 5\d\d/i.test(s)) return t("行情服务暂时不可用（5xx）", "Quote service unavailable (5xx)");
-  if (/^4\d\d|HTTP 4\d\d|status 4\d\d/i.test(s)) return t("行情服务拒绝了请求（4xx）", "Quote service rejected the request (4xx)");
-  return s || t("未知错误", "Unknown error");
+  if (/timeout|deadline|timed out/i.test(s)) return t("请求超时，请稍后重试", "Request timed out; try again later", "タイムアウトしました。再度お試しください。", "Время ожидания истекло. Повторите позже.");
+  if (/network|fetch|offline|connection|dial|dns|resolve/i.test(s)) return t("网络不可用，请检查连接", "Network unavailable; check the connection", "ネットに接続できません。接続をご確認ください。", "Нет доступа к сети. Проверьте подключение.");
+  if (/^5\d\d|HTTP 5\d\d|status 5\d\d/i.test(s)) return t("行情服务暂时不可用（5xx）", "Quote service unavailable (5xx)", "相場サービスが利用できません（5xx）", "Сервис котировок недоступен (5xx)");
+  if (/^4\d\d|HTTP 4\d\d|status 4\d\d/i.test(s)) return t("行情服务拒绝了请求（4xx）", "Quote service rejected the request (4xx)", "相場サービスが要求を拒否しました（4xx）", "Сервис котировок отклонил запрос (4xx)");
+  return s || t("未知错误", "Unknown error", "不明なエラー", "Неизвестная ошибка");
 }
 
 const COINS = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE"];
 
 export function meta(a) {
-  EN = isEnLang(a && a.lang);
+  t = tOf(a);
   return {
-    name: t("加密货币", "Crypto"),
+    name: t("加密货币", "Crypto", "暗号資産", "Криптовалюты"),
     description: t(
       "所选币种的实时价格线、现货、日 K 线和资金费率",
-      "Spot price, a live price line, daily candles and funding rate for a coin"
-    ),
-    version: "1.3.0",
+      "Spot price, a live price line, daily candles and funding rate for a coin", "暗号資産の現物価格、リアルタイム推移、日足、資金調達率", "Спотовая цена, график в реальном времени, дневные свечи и ставка финансирования"),
+    version: "1.3.1",
     platforms: ["desktop", "mobile"],
     defaultSize: "large",
     menubar: true,
@@ -37,19 +34,19 @@ export function meta(a) {
     dims: [
       {
         key: "range",
-        label: t("视图", "View"),
+        label: t("视图", "View", "表示", "Вид"),
         options: [
-          { value: 0, label: t("实时", "Live") },
-          { value: 7, label: t("7 天", "7 days") },
-          { value: 30, label: t("30 天", "30 days") },
-          { value: 60, label: t("60 天", "60 days") },
+          { value: 0, label: t("实时", "Live", "リアルタイム", "Сейчас") },
+          { value: 7, label: t("7 天", "7 days", "7日", "7 дней") },
+          { value: 30, label: t("30 天", "30 days", "30日", "30 дней") },
+          { value: 60, label: t("60 天", "60 days", "60日", "60 дней") },
         ],
       },
     ],
     vars: [
       {
         key: "coin",
-        label: t("币种", "Coin"),
+        label: t("币种", "Coin", "銘柄", "Монета"),
         default: "BTC",
         options: COINS.map((c) => ({ value: c, label: c + " / USDT" })),
       },
@@ -166,7 +163,7 @@ function empty(title, why, lines) {
     icon: "circle-dollar-sign",
     big: "--",
     menubar: { title: "—", tooltip: title + " · " + why, click: "menu", icon: "dot", refreshSec: 60 },
-    menu: [{ label: title, sub: why, action: "open" }, { label: t("重试", "Retry"), action: "refresh" }],
+    menu: [{ label: title, sub: why, action: "open" }, { label: t("重试", "Retry", "再試行", "Повторить"), action: "refresh" }],
     sub: why,
     lines: lines || [],
     chart: null,
@@ -174,7 +171,7 @@ function empty(title, why, lines) {
 }
 
 export function render(ctx) {
-  EN = isEnLang(ctx && ctx.lang);
+  t = tOf(ctx);
   // Defensive guards: older hosts / bare sandboxes may omit vars or view.
   const vars = (ctx && ctx.vars) || {};
   const view = (ctx && ctx.view) || {};
@@ -192,9 +189,9 @@ export function render(ctx) {
       (sources.ticker && sources.ticker.error) ||
       (sources.klines && sources.klines.error) ||
       "";
-    const why = rawWhy ? localizeError(rawWhy) : t("无数据", "no data");
-    return empty(title, t("未能取到行情：", "Could not fetch quotes: ") + why, [
-      t("需要网络才能取币安行情", "Needs the network for Binance quotes"),
+    const why = rawWhy ? localizeError(rawWhy) : t("无数据", "no data", "データなし", "Нет данных");
+    return empty(title, t("未能取到行情：", "Could not fetch quotes: ", "価格を取得できません：", "Не удалось получить котировки: ") + why, [
+      t("需要网络才能取币安行情", "Needs the network for Binance quotes", "Binance の価格取得にはネット接続が必要です", "Для котировок Binance требуется сеть"),
     ]);
   }
   const ticker = sources.ticker && !sources.ticker.error ? sources.ticker : null;
@@ -211,23 +208,23 @@ export function render(ctx) {
     const hi = num(ticker.highPrice);
     const lo = num(ticker.lowPrice);
     if (hi > 0 && lo > 0) {
-      lines.push(t("24h ", "24h ") + fmtPrice(lo) + " – " + fmtPrice(hi));
+      lines.push(t("24h ", "24h ", "24時間 ", "24 ч ") + fmtPrice(lo) + " – " + fmtPrice(hi));
     }
   } else if (lastBar) {
     // Ticker failed: the headline is the last daily candle close, not a live quote.
-    lines.push(t("实时行情不可用，显示日线收盘价", "Live ticker unavailable; showing last daily close"));
+    lines.push(t("实时行情不可用，显示日线收盘价", "Live ticker unavailable; showing last daily close", "リアルタイム価格が取得できないため前日終値を表示", "Текущая цена недоступна. Показано последнее закрытие."));
   }
   if (!live && !lastBar && sources.klines && sources.klines.error) {
-    lines.push(t("日 K 线暂不可用：", "Daily candles unavailable: ") + String(sources.klines.error));
+    lines.push(t("日 K 线暂不可用：", "Daily candles unavailable: ", "日足を表示できません：", "Дневные свечи недоступны: ") + String(sources.klines.error));
   }
   const fund = sources.funding && !sources.funding.error ? sources.funding : null;
   if (fund && fund.lastFundingRate != null) {
-    lines.push(t("资金费 ", "Funding ") + signed(num(fund.lastFundingRate) * 100, 4) + "%");
+    lines.push(t("资金费 ", "Funding ", "資金調達率 ", "Финансирование ") + signed(num(fund.lastFundingRate) * 100, 4) + "%");
   }
   let chart = null;
   if (live) {
     chart = liveChart(ctx, coin);
-    if (!chart) lines.push(t("实时线：正在记录，几秒后出现", "Live line: recording, it appears in a few seconds"));
+    if (!chart) lines.push(t("实时线：正在记录，几秒后出现", "Live line: recording, it appears in a few seconds", "価格を記録しています。数秒でグラフが表示されます。", "Данные записываются. График появится через несколько секунд."));
   }
   // The live series needs two observations. Use daily candles while the
   // first points arrive, and label the temporary timeframe explicitly.
@@ -242,7 +239,7 @@ export function render(ctx) {
     };
   }
   return {
-    title: warmingUp ? title + t(" · 日线预览", " · Daily preview") : title,
+    title: warmingUp ? title + t(" · 日线预览", " · Daily preview", " · 日足プレビュー", " · Дневной график") : title,
     icon: "circle-dollar-sign",
     menubar: {
       title: coin + " " + fmtPrice(px), mono: true, icon: pct >= 0 ? "up" : "down",
@@ -252,11 +249,11 @@ export function render(ctx) {
       { label: title, sub: fmtPrice(px), badge: signed(pct, 2) + "%", action: "open" },
       ...lines.map(label => ({ label, disabled: true })),
       { separator: true },
-      { label: t("复制价格", "Copy price"), copy: String(px) },
-      { label: t("刷新行情", "Refresh quote"), action: "refresh" },
+      { label: t("复制价格", "Copy price", "価格をコピー", "Скопировать цену"), copy: String(px) },
+      { label: t("刷新行情", "Refresh quote", "価格を更新", "Обновить котировку"), action: "refresh" },
     ],
     big: fmtPrice(px),
-    sub: (fromTicker ? t("24h ", "24h ") : t("较前一根 ", "vs previous ")) + signed(pct, 2) + "%",
+    sub: (fromTicker ? t("24h ", "24h ", "24時間 ", "24 ч ") : t("较前一根 ", "vs previous ", "前の足と比べて ", "к пред. свече ")) + signed(pct, 2) + "%",
     lines: lines,
     chart: chart,
     layout: { title: "show" },

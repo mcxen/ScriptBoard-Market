@@ -45,6 +45,7 @@ const barCases = [
   ["v2ex-reader", {}, ["公開リーダー", "Публичный ридер", "公开阅读", "Public reader"]],
   ["anime-airing", {}, ["配信カレンダー", "Расписание аниме", "放送日历", "Airing Calendar"]],
   ["anime-trending", {}, ["今期の人気作", "Популярное в сезоне", "本季热度榜", "Trending This Season"]],
+  ["douban-daily-poster", {}, ["Douban 日替わりポスター", "Постер дня Douban", "豆瓣每日海报", "Douban Daily Poster"]],
   ["edge-health-glass", {}, ["サンプルデータ", "Пример данных", "示例数据", "Sample data"]],
   ["weather-pastel-cards", { demo: true }, ["7日間予報", "Прогноз на 7 дней", "未来 7 日预报", "7-day forecast"]],
   ["world-clock-map", {}, ["世界時計", "Мировые часы", "世界时钟", "World Clock"]],
@@ -98,3 +99,20 @@ test("V2EX leaves titles and author names from the feed intact", async () => {
     assert.ok(view.includes(author), lang);
   }
 });
+
+const localizedDataCases = [
+  ["gold-kv", ["金価格を取得できません", "Не удалось получить цены", "未能取到金价", "Could not fetch gold"], ["店頭金価格", "Золото в магазинах", "门市金价", "Store gold"]],
+  ["fx-rates", ["為替レートを取得できません", "Не удалось получить курс", "未能取到实时汇率", "Could not fetch live rate"], ["為替レート", "Курсы валют", "实时汇率", "Live FX"]],
+  ["crypto-spot", ["価格を取得できません", "Не удалось получить котировки", "未能取到行情", "Could not fetch quotes"], ["暗号資産", "Криптовалюты", "加密货币", "Crypto"]],
+  ["aqi-neon", ["大気質を取得できません", "Не удалось получить данные о воздухе", "未能取到空气质量", "Could not fetch air quality"], ["大気質", "Качество воздуха", "空气质量", "Air quality"]],
+];
+for (const [id, errors, names] of localizedDataCases) {
+  test(id + " localizes both metadata and empty-state rendering", async () => {
+    const widget = await js(id);
+    const base = { sources: {}, vars: {}, view: {}, now: Date.UTC(2026, 11, 31, 12) };
+    for (const [i, lang] of ["ja-JP", "ru-RU", "zh-CN", "en-US", "fr"].entries()) {
+      assert.equal(widget.meta({ lang }).name, names[Math.min(i, 3)]);
+      assert.ok(widget.render({ ...base, lang }).sub.includes(errors[Math.min(i, 3)]));
+    }
+  });
+}

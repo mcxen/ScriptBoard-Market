@@ -1,8 +1,188 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798682280000,
+  "updated_at": 1798682610000,
   "widgets": [
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "aqi-neon",
+      "kind": "js",
+      "name": "空气质量霓虹条",
+      "version": "1.3.1",
+      "author": "ScriptBoard 官方",
+      "category": "life",
+      "icon": "wind",
+      "description": "用分级霓虹/分段进度条直观展示所选城市的 US AQI、PM2.5 与 PM10 等级。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "8fbee3a75e3d144f25bedaaee500a9b8796fdc1ba73b05be16b3d827337d5d90",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "detail"
+        ],
+        "primaryWindow": "home",
+        "detailLayout": "centered"
+      },
+      "created_at": 1796293455747,
+      "updated_at": 1798682610000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "crypto-spot",
+      "kind": "js",
+      "name": "加密货币行情",
+      "version": "1.3.1",
+      "author": "ScriptBoard 官方",
+      "category": "finance",
+      "icon": "circle-dollar-sign",
+      "description": "BTC、ETH、SOL 等主流币种实时价格线、24h 涨跌、日 K 线与资金费率。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "f20af79e6a23492d8f3c1129474fc7e2dfb1eca3e2af3cf8b6163c2e0b692c47",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "detail"
+        ],
+        "primaryWindow": "home",
+        "detailLayout": "full"
+      },
+      "created_at": 1796293449611,
+      "updated_at": 1798682610000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "douban-daily-poster",
+      "kind": "bar",
+      "name": "豆瓣每日海报",
+      "version": "1.1.1",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "film",
+      "description": "豆瓣每日电影海报：菜单栏常驻电影海报与评分，支持豆瓣高分 Top250、冷门有趣佳片、近期热门三套片单随机推荐，可上一张/下一张/换一张，并钻取查看剧情简介与完整详情。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "7641bb954319cd0546c39adfa7f7e953cbdfbf349e3a82535a443edfd6d0b809",
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "detail"
+        ],
+        "primaryWindow": "panel",
+        "detailLayout": "split"
+      },
+      "created_at": 1796717575220,
+      "updated_at": 1798682610000
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "fx-rates",
+      "kind": "js",
+      "name": "实时汇率看板",
+      "version": "2.1.1",
+      "author": "ScriptBoard 官方",
+      "category": "finance",
+      "icon": "dollar-sign",
+      "description": "10 种常见货币与人民币双向实时汇率，支持分时/7天/30天/90天面积曲线与菜单栏速览。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "a4446a6b7cdc3ddd25b9fc912c36b97c1b9fa44d999cb79c6524e2dc9b859997",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "detail"
+        ],
+        "primaryWindow": "home",
+        "detailLayout": "full"
+      },
+      "created_at": 1796293445350,
+      "updated_at": 1798682610000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "gold-kv",
+      "kind": "js",
+      "name": "黄金实时看板",
+      "version": "2.2.1",
+      "author": "ScriptBoard 官方",
+      "category": "finance",
+      "icon": "coins",
+      "description": "京东金融积存金与六大品牌足金实时行情，支持首页卡片与菜单栏双面视图。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "b63813c90137707161daa254f4f3489ae93dbfb5b2d8a1ee9ab355d8e9c7dea3",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "detail"
+        ],
+        "primaryWindow": "home",
+        "detailLayout": "full"
+      },
+      "created_at": 1796293440900,
+      "updated_at": 1798682610000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
     {
       "format": "scriptboard.package",
       "formatVersion": 1,
@@ -554,150 +734,6 @@
       "hostApi": {
         "min": 1
       },
-      "id": "gold-kv",
-      "kind": "js",
-      "name": "黄金实时看板",
-      "version": "2.2.0",
-      "author": "ScriptBoard 官方",
-      "category": "finance",
-      "icon": "coins",
-      "description": "京东金融积存金与六大品牌足金实时行情，支持首页卡片与菜单栏双面视图。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "9d3361ddeeba2ac173df9df2ed14f95a77519b4280d11089057e7cdcef236659",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "detail"
-        ],
-        "primaryWindow": "home",
-        "detailLayout": "full"
-      },
-      "created_at": 1796293440900,
-      "updated_at": 1798634073550,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "fx-rates",
-      "kind": "js",
-      "name": "实时汇率看板",
-      "version": "2.1.0",
-      "author": "ScriptBoard 官方",
-      "category": "finance",
-      "icon": "dollar-sign",
-      "description": "10 种常见货币与人民币双向实时汇率，支持分时/7天/30天/90天面积曲线与菜单栏速览。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "0d23ae140c24de6733f054ddbcfa6a4d17f891235710d05823732cae98bbc4a0",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "detail"
-        ],
-        "primaryWindow": "home",
-        "detailLayout": "full"
-      },
-      "created_at": 1796293445350,
-      "updated_at": 1798634073541,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "douban-daily-poster",
-      "kind": "bar",
-      "name": "豆瓣每日海报",
-      "version": "1.1.0",
-      "author": "mcxen",
-      "category": "life",
-      "icon": "film",
-      "description": "豆瓣每日电影海报：菜单栏常驻电影海报与评分，支持豆瓣高分 Top250、冷门有趣佳片、近期热门三套片单随机推荐，可上一张/下一张/换一张，并钻取查看剧情简介与完整详情。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.bar",
-      "sha256": "aae6067d31f82c5a449b273f0c61f9697327da75f88cd8c8fbb8fedab2db1d3f",
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "detail"
-        ],
-        "primaryWindow": "panel",
-        "detailLayout": "split"
-      },
-      "created_at": 1796717575220,
-      "updated_at": 1798634073527
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "crypto-spot",
-      "kind": "js",
-      "name": "加密货币行情",
-      "version": "1.3.0",
-      "author": "ScriptBoard 官方",
-      "category": "finance",
-      "icon": "circle-dollar-sign",
-      "description": "BTC、ETH、SOL 等主流币种实时价格线、24h 涨跌、日 K 线与资金费率。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "c362c99dc549936b8762835fe55eec543975f424357fc9334d01a16401c2e271",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "detail"
-        ],
-        "primaryWindow": "home",
-        "detailLayout": "full"
-      },
-      "created_at": 1796293449611,
-      "updated_at": 1798634073520,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
       "id": "coolapk-reader",
       "kind": "bar",
       "name": "酷安阅读器",
@@ -728,42 +764,6 @@
       },
       "created_at": 1798112521946,
       "updated_at": 1798634073514
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "aqi-neon",
-      "kind": "js",
-      "name": "空气质量霓虹条",
-      "version": "1.3.0",
-      "author": "ScriptBoard 官方",
-      "category": "life",
-      "icon": "wind",
-      "description": "用分级霓虹/分段进度条直观展示所选城市的 US AQI、PM2.5 与 PM10 等级。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "f79ccaa66ab40e857fef1abd1bb6dc890d336eb0721a177b5354d7f520e318b7",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "detail"
-        ],
-        "primaryWindow": "home",
-        "detailLayout": "centered"
-      },
-      "created_at": 1796293455747,
-      "updated_at": 1798634073507,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
     },
     {
       "format": "scriptboard.package",

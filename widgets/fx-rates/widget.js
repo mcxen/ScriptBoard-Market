@@ -1,30 +1,23 @@
 // 实时汇率看板：支持 10 种常见货币与人民币（CNY）双向实时汇率、分时/7天/30天/90天面积曲线、
 // 参考基线、统计指标、卡片快捷切币按钮及菜单栏（Menubar）多币种速览。
 // 数据源：Yahoo Finance 实时分时与日线（免 key，30s 轮询）+ open.er-api / Frankfurter 多级容灾回退。
-// Language: meta(ctx) and render(ctx) both receive ctx.lang and ctx.t(zh, en)
-// from the host. Resolve t per invocation so no module-level language state
-// is shared across realms / concurrent renders.
+// Resolve the UI language for each invocation.
 function tOf(ctx) {
-  if (ctx && typeof ctx.t === "function") return ctx.t;
-  const lang = ctx && ctx.lang;
-  return function fallbackT(zh, en) {
-    const z = zh == null ? "" : String(zh);
-    const e = en == null ? "" : String(en);
-    return /^zh/i.test(String(lang || "zh")) ? z : e || z;
-  };
+  const lang = String((ctx && ctx.lang) || "zh").toLowerCase().split(/[-_]/)[0];
+  return (zh, en, ja, ru) => lang === "zh" ? zh : lang === "ja" ? (ja || en || zh) : lang === "ru" ? (ru || en || zh) : (en || zh);
 }
 
 const CURRENCIES = [
-  { code: "USD", zh: "美元", en: "US Dollar", unit: 1 },
-  { code: "EUR", zh: "欧元", en: "Euro", unit: 1 },
-  { code: "JPY", zh: "日元", en: "Japanese Yen", unit: 100 },
-  { code: "HKD", zh: "港币", en: "HK Dollar", unit: 1 },
-  { code: "GBP", zh: "英镑", en: "British Pound", unit: 1 },
-  { code: "KRW", zh: "韩元", en: "Korean Won", unit: 1000 },
-  { code: "AUD", zh: "澳元", en: "Australian Dollar", unit: 1 },
-  { code: "SGD", zh: "新加坡元", en: "Singapore Dollar", unit: 1 },
-  { code: "CAD", zh: "加元", en: "Canadian Dollar", unit: 1 },
-  { code: "CHF", zh: "瑞郎", en: "Swiss Franc", unit: 1 },
+  { code: "USD", zh: "美元", en: "US Dollar", ja: "米ドル", ru: "Доллар США", unit: 1 },
+  { code: "EUR", zh: "欧元", en: "Euro", ja: "ユーロ", ru: "Евро", unit: 1 },
+  { code: "JPY", zh: "日元", en: "Japanese Yen", ja: "日本円", ru: "Японская иена", unit: 100 },
+  { code: "HKD", zh: "港币", en: "HK Dollar", ja: "香港ドル", ru: "Гонконгский доллар", unit: 1 },
+  { code: "GBP", zh: "英镑", en: "British Pound", ja: "英ポンド", ru: "Фунт стерлингов", unit: 1 },
+  { code: "KRW", zh: "韩元", en: "Korean Won", ja: "韓国ウォン", ru: "Южнокорейская вона", unit: 1000 },
+  { code: "AUD", zh: "澳元", en: "Australian Dollar", ja: "豪ドル", ru: "Австралийский доллар", unit: 1 },
+  { code: "SGD", zh: "新加坡元", en: "Singapore Dollar", ja: "シンガポールドル", ru: "Сингапурский доллар", unit: 1 },
+  { code: "CAD", zh: "加元", en: "Canadian Dollar", ja: "カナダドル", ru: "Канадский доллар", unit: 1 },
+  { code: "CHF", zh: "瑞郎", en: "Swiss Franc", ja: "スイスフラン", ru: "Швейцарский франк", unit: 1 },
 ];
 
 const BASES = CURRENCIES.map((c) => c.code);
@@ -41,12 +34,11 @@ function currencyMeta(code) {
 export function meta(a) {
   const t = tOf(a);
   return {
-    name: t("实时汇率", "Live FX"),
+    name: t("实时汇率", "Live FX", "為替レート", "Курсы валют"),
     description: t(
       "CNY 与常见货币实时汇率、分时/历史曲线与菜单栏多币种速览",
-      "Real-time CNY exchange rates, intraday & historical curves, and menu bar tracker"
-    ),
-    version: "2.1.0",
+      "Real-time CNY exchange rates, intraday & historical curves, and menu bar tracker", "人民元の為替レートと日中・過去の推移をカードやメニューバーで表示", "Текущие курсы юаня, графики за день и историю в карточке и строке меню"),
+    version: "2.1.1",
     platforms: ["desktop", "mobile"],
     defaultSize: "large",
     needs: ["network"],
@@ -55,31 +47,31 @@ export function meta(a) {
     dims: [
       {
         key: "range",
-        label: t("周期", "Range"),
+        label: t("周期", "Range", "期間", "Период"),
         options: [
-          { value: 1, label: t("分时", "1D Live") },
-          { value: 7, label: t("7 天", "7D") },
-          { value: 30, label: t("30 天", "30D") },
-          { value: 90, label: t("90 天", "90D") },
+          { value: 1, label: t("分时", "1D Live", "当日", "1Д") },
+          { value: 7, label: t("7 天", "7D", "7日", "7Д") },
+          { value: 30, label: t("30 天", "30D", "30日", "30Д") },
+          { value: 90, label: t("90 天", "90D", "90日", "90Д") },
         ],
       },
       {
         key: "dir",
-        label: t("方向", "Direction"),
+        label: t("方向", "Direction", "換算方向", "Направление"),
         options: [
-          { value: 0, label: t("外币 → CNY", "FX → CNY") },
-          { value: 1, label: t("CNY → 外币", "CNY → FX") },
+          { value: 0, label: t("外币 → CNY", "FX → CNY", "外貨 → CNY", "Валюта → CNY") },
+          { value: 1, label: t("CNY → 外币", "CNY → FX", "CNY → 外貨", "CNY → валюта") },
         ],
       },
     ],
     vars: [
       {
         key: "base",
-        label: t("货币", "Currency"),
+        label: t("货币", "Currency", "通貨", "Валюта"),
         default: "USD",
         options: CURRENCIES.map((c) => ({
           value: c.code,
-          label: c.code + " · " + t(c.zh, c.en),
+          label: c.code + " · " + t(c.zh, c.en, c.ja, c.ru),
         })),
       },
     ],
@@ -219,11 +211,11 @@ function signed(n, digits) {
 
 function localizeFxError(t, e) {
   const s = String((e && e.message) || e || "");
-  if (/timeout|deadline|timed out/i.test(s)) return t("请求超时，请稍后重试", "Request timed out; try again later");
-  if (/network|fetch|offline|connection|dial|dns|resolve/i.test(s)) return t("网络不可用，请检查连接", "Network unavailable; check the connection");
-  if (/^5\d\d|HTTP 5\d\d|status 5\d\d/i.test(s)) return t("汇率服务暂时不可用（5xx）", "FX service unavailable (5xx)");
-  if (/^4\d\d|HTTP 4\d\d|status 4\d\d/i.test(s)) return t("汇率服务拒绝了请求（4xx）", "FX service rejected the request (4xx)");
-  return s || t("未知错误", "Unknown error");
+  if (/timeout|deadline|timed out/i.test(s)) return t("请求超时，请稍后重试", "Request timed out; try again later", "タイムアウトしました。再度お試しください。", "Время ожидания истекло. Повторите позже.");
+  if (/network|fetch|offline|connection|dial|dns|resolve/i.test(s)) return t("网络不可用，请检查连接", "Network unavailable; check the connection", "ネットに接続できません。接続をご確認ください。", "Нет доступа к сети. Проверьте подключение.");
+  if (/^5\d\d|HTTP 5\d\d|status 5\d\d/i.test(s)) return t("汇率服务暂时不可用（5xx）", "FX service unavailable (5xx)", "為替サービスが利用できません（5xx）", "Сервис курсов недоступен (5xx)");
+  if (/^4\d\d|HTTP 4\d\d|status 4\d\d/i.test(s)) return t("汇率服务拒绝了请求（4xx）", "FX service rejected the request (4xx)", "為替サービスが要求を拒否しました（4xx）", "Сервис отклонил запрос (4xx)");
+  return s || t("未知错误", "Unknown error", "不明なエラー", "Неизвестная ошибка");
 }
 
 export function render(ctx) {
@@ -276,14 +268,14 @@ export function render(ctx) {
 
   let seriesLabels = [];
   let seriesValues = [];
-  let modeLabel = t("实时分时", "1D Live");
+  let modeLabel = t("实时分时", "1D Live", "当日", "1Д");
   let refValCNY = 0;
 
   if (range === 1 && intra && intra.values.length >= 2) {
     seriesLabels = intra.labels;
     seriesValues = intra.values;
     refValCNY = intra.prevClose > 0 ? intra.prevClose : intra.values[0];
-    modeLabel = t("实时分时", "1D Live");
+    modeLabel = t("实时分时", "1D Live", "当日", "1Д");
   } else if (daily && daily.values.length >= 2) {
     // Frankfurter's {start}..{end} window is fixed to the last 30 days by the
     // host, so a 90D request can only show ~30 points: label the real span.
@@ -303,13 +295,13 @@ export function render(ctx) {
     // Label the span actually returned (Yahoo/Frankfurter may give fewer
     // points than the requested 90 days), never the requested window.
     modeLabel = range === 1
-      ? t("近 7 天", "7D")
-      : t("近 " + seriesValues.length + " 天", seriesValues.length + "D");
+      ? t("近 7 天", "7D", "7日", "7Д")
+      : t("近 " + seriesValues.length + " 天", seriesValues.length + "D", seriesValues.length + "日", seriesValues.length + "Д");
   } else if (intra && intra.values.length >= 2) {
     seriesLabels = intra.labels;
     seriesValues = intra.values;
     refValCNY = intra.prevClose > 0 ? intra.prevClose : intra.values[0];
-    modeLabel = t("实时分时", "1D Live");
+    modeLabel = t("实时分时", "1D Live", "当日", "1Д");
   }
 
   // Quick currency switch buttons are needed in both success and error states.
@@ -328,9 +320,9 @@ export function render(ctx) {
   // the real reason and keep the menubar + switcher usable.
   if (spotCNY <= 0) {
     const errSrc = (ctx.sources && (ctx.sources.intraday || ctx.sources.daily || ctx.sources.basket)) || {};
-    const why = errSrc.error ? localizeFxError(t, errSrc.error) : t("无数据", "no data");
+    const why = errSrc.error ? localizeFxError(t, errSrc.error) : t("无数据", "no data", "データなし", "Нет данных");
     const pairTitle = dir === 0 ? base + " / CNY" : "CNY / " + base;
-    const errMsg = t("未能取到实时汇率：", "Could not fetch live rate: ") + why;
+    const errMsg = t("未能取到实时汇率：", "Could not fetch live rate: ", "為替レートを取得できません：", "Не удалось получить курс: ") + why;
     return {
       title: pairTitle,
       icon: "dollar-sign",
@@ -345,7 +337,7 @@ export function render(ctx) {
         icon: "dot",
         refreshSec: 30,
       },
-      menu: [{ label: t("立即刷新", "Refresh now"), action: "refresh" }],
+      menu: [{ label: t("立即刷新", "Refresh now", "今すぐ更新", "Обновить"), action: "refresh" }],
       actions: switchActions,
       chart: null,
       layout: { title: "show" },
@@ -356,7 +348,7 @@ export function render(ctx) {
   // and do not fabricate a 0.00% change or high/low range.
   const referenceOnly = seriesValues.length === 0;
   if (referenceOnly) {
-    modeLabel = t("参考汇率", "Reference rate");
+    modeLabel = t("参考汇率", "Reference rate", "参考レート", "Справочный курс");
   }
 
   // Apply direction (0: base -> CNY, 1: CNY -> base).
@@ -409,25 +401,25 @@ export function render(ctx) {
       : "";
   const changeText = signed(pct, 2) + "% (" + signed(delta, decimalsFor(spot)) + ")";
   const sub = referenceOnly
-    ? t(cm.zh, cm.en) + " · " + modeLabel + timeTag
-    : t(cm.zh, cm.en) + " · " + changeText + timeTag;
+    ? t(cm.zh, cm.en, cm.ja, cm.ru) + " · " + modeLabel + timeTag
+    : t(cm.zh, cm.en, cm.ja, cm.ru) + " · " + changeText + timeTag;
 
   const stats = referenceOnly
     ? [
-        { label: range === 1 ? t("日内最高", "Day high") : t("区间最高", "High"), value: "--" },
-        { label: range === 1 ? t("日内最低", "Day low") : t("区间最低", "Low"), value: "--" },
-        { label: range === 1 ? t("今日涨跌", "Today") : t("区间涨跌", "Change"), value: "--" },
-        { label: t("快捷换算", "Convert"), value: convHint },
+        { label: range === 1 ? t("日内最高", "Day high", "本日の高値", "Макс. за день") : t("区间最高", "High", "高値", "Максимум"), value: "--" },
+        { label: range === 1 ? t("日内最低", "Day low", "本日の安値", "Мин. за день") : t("区间最低", "Low", "安値", "Минимум"), value: "--" },
+        { label: range === 1 ? t("今日涨跌", "Today", "本日", "Сегодня") : t("区间涨跌", "Change", "変動", "Изменение"), value: "--" },
+        { label: t("快捷换算", "Convert", "換算", "Конвертация"), value: convHint },
       ]
     : [
-        { label: range === 1 ? t("日内最高", "Day high") : t("区间最高", "High"), value: fmtRate(hi) },
-        { label: range === 1 ? t("日内最低", "Day low") : t("区间最低", "Low"), value: fmtRate(lo) },
+        { label: range === 1 ? t("日内最高", "Day high", "本日の高値", "Макс. за день") : t("区间最高", "High", "高値", "Максимум"), value: fmtRate(hi) },
+        { label: range === 1 ? t("日内最低", "Day low", "本日の安値", "Мин. за день") : t("区间最低", "Low", "安値", "Минимум"), value: fmtRate(lo) },
         {
-          label: range === 1 ? t("今日涨跌", "Today") : t("区间涨跌", "Change"),
+          label: range === 1 ? t("今日涨跌", "Today", "本日", "Сегодня") : t("区间涨跌", "Change", "変動", "Изменение"),
           value: signed(pct, 2) + "%",
           tone: up ? "up" : "down",
         },
-        { label: t("快捷换算", "Convert"), value: convHint },
+        { label: t("快捷换算", "Convert", "換算", "Конвертация"), value: convHint },
       ];
 
   // Build chart with the main curve (cards shade line charts as an area) plus
@@ -440,7 +432,7 @@ export function render(ctx) {
       const refPts = [];
       for (let i = 0; i < pts.length; i++) refPts.push(refVal);
       series.push({
-        name: range === 1 ? t("昨收", "Prev") : t("均线", "Avg"),
+        name: range === 1 ? t("昨收", "Prev", "前日終値", "Пред. закр.") : t("均线", "Avg", "平均", "Среднее"),
         color: "#9CA3AF",
         points: refPts,
         dashed: true,
@@ -479,15 +471,15 @@ export function render(ctx) {
   }
   menu.push(
     { separator: true },
-    { label: t("复制汇率", "Copy rate"), action: "copy_headline" },
-    { label: t("立即刷新", "Refresh now"), action: "refresh" }
+    { label: t("复制汇率", "Copy rate", "レートをコピー", "Скопировать курс"), action: "copy_headline" },
+    { label: t("立即刷新", "Refresh now", "今すぐ更新", "Обновить"), action: "refresh" }
   );
 
   // Copy button joins the shared quick-switch row.
   const actions = switchActions.slice();
   actions.push({
     id: "fx-copy",
-    label: t("复制", "Copy"),
+    label: t("复制", "Copy", "コピー", "Копировать"),
     icon: "copy",
     action: "copy:" + pair + " " + bigStr,
   });
@@ -509,7 +501,7 @@ export function render(ctx) {
       icon: "dot",
       refreshSec: 30,
     },
-    menu: [{ label: t("查看汇率走势", "Open exchange rates"), action: "open" }, ...menu],
+    menu: [{ label: t("查看汇率走势", "Open exchange rates", "為替レートの詳細を開く", "Открыть курсы валют"), action: "open" }, ...menu],
     actions: actions,
     chart: chart,
     layout: { title: "show", stats: "hide" },

@@ -1,32 +1,26 @@
 // 空气质量霓虹条：复制自空气质量，改用独立霓虹/分段进度条直出 US AQI、PM2.5、PM10，
 // 并按空气质量等级自动切换绿 / 黄 / 橙 / 红霓虹色，无多余图表与详情控件。
-// Language: meta(ctx) and render(ctx) receive ctx.lang and ctx.t(zh, en).
-// Resolve t per invocation; no module-level language state.
+// Resolve the UI language for each invocation.
 function tOf(ctx) {
-  if (ctx && typeof ctx.t === "function") return ctx.t;
-  const lang = ctx && ctx.lang;
-  return function fallbackT(zh, en) {
-    const z = zh == null ? "" : String(zh);
-    const e = en == null ? "" : String(en);
-    return /^zh/i.test(String(lang || "zh")) ? z : e || z;
-  };
+  const lang = String((ctx && ctx.lang) || "zh").toLowerCase().split(/[-_]/)[0];
+  return (zh, en, ja, ru) => lang === "zh" ? zh : lang === "ja" ? (ja || en || zh) : lang === "ru" ? (ru || en || zh) : (en || zh);
 }
 
 const CITIES = [
-  { value: "latitude=31.23&longitude=121.47", zh: "上海", en: "Shanghai" },
-  { value: "latitude=39.90&longitude=116.41", zh: "北京", en: "Beijing" },
-  { value: "latitude=23.13&longitude=113.26", zh: "广州", en: "Guangzhou" },
-  { value: "latitude=22.54&longitude=114.06", zh: "深圳", en: "Shenzhen" },
-  { value: "latitude=30.27&longitude=120.15", zh: "杭州", en: "Hangzhou" },
-  { value: "latitude=30.57&longitude=104.07", zh: "成都", en: "Chengdu" },
+  { value: "latitude=31.23&longitude=121.47", zh: "上海", en: "Shanghai", ja: "上海", ru: "Шанхай" },
+  { value: "latitude=39.90&longitude=116.41", zh: "北京", en: "Beijing", ja: "北京", ru: "Пекин" },
+  { value: "latitude=23.13&longitude=113.26", zh: "广州", en: "Guangzhou", ja: "広州", ru: "Гуанчжоу" },
+  { value: "latitude=22.54&longitude=114.06", zh: "深圳", en: "Shenzhen", ja: "深圳", ru: "Шэньчжэнь" },
+  { value: "latitude=30.27&longitude=120.15", zh: "杭州", en: "Hangzhou", ja: "杭州", ru: "Ханчжоу" },
+  { value: "latitude=30.57&longitude=104.07", zh: "成都", en: "Chengdu", ja: "成都", ru: "Чэнду" },
 ];
 
 export function meta(a) {
   const t = tOf(a);
   return {
-    name: t("空气质量", "Air quality"),
-    description: t("用进度条展示所选城市的 US AQI、PM2.5 与 PM10 等级", "Progress bars for US AQI, PM2.5 and PM10"),
-    version: "1.3.0",
+    name: t("空气质量", "Air quality", "大気質", "Качество воздуха"),
+    description: t("用进度条展示所选城市的 US AQI、PM2.5 与 PM10 等级", "Progress bars for US AQI, PM2.5 and PM10", "US AQI、PM2.5、PM10 をバーで表示", "Шкалы US AQI, PM2.5 и PM10"),
+    version: "1.3.1",
     platforms: ["desktop", "mobile"],
     defaultSize: "large",
     menubar: true,
@@ -38,19 +32,19 @@ export function meta(a) {
     dims: [
       {
         key: "style",
-        label: t("进度条样式", "Bar style"),
+        label: t("进度条样式", "Bar style", "バーの種類", "Стиль шкалы"),
         options: [
-          { value: 0, label: t("分段（默认）", "Segmented (default)") },
-          { value: 1, label: t("霓虹（高饱和）", "Neon (vivid)") },
+          { value: 0, label: t("分段（默认）", "Segmented (default)", "分割（既定）", "Сегменты (по умолчанию)") },
+          { value: 1, label: t("霓虹（高饱和）", "Neon (vivid)", "ネオン（鮮やか）", "Неоновая") },
         ],
       },
     ],
     vars: [
       {
         key: "city",
-        label: t("城市", "City"),
+        label: t("城市", "City", "都市", "Город"),
         default: CITIES[0].value,
-        options: CITIES.map((c) => ({ value: c.value, label: t(c.zh, c.en) })),
+        options: CITIES.map((c) => ({ value: c.value, label: t(c.zh, c.en, c.ja, c.ru) })),
       },
     ],
     sources: {
@@ -67,25 +61,25 @@ function num(x) {
 // Restrained Paper & Ink semantics (archival data palette + one muted ochre
 // for the moderate band). Vivid gradient pairs are reserved for opt-in neon.
 const LEVELS_RESTRAINED = [
-  { max: 50, label: ["优", "Good"], color: "#2A7B62" },
-  { max: 100, label: ["良", "Moderate"], color: "#B08A2E" },
-  { max: 150, label: ["轻度污染", "Sensitive"], color: "#C26D2D" },
-  { max: 200, label: ["中度污染", "Unhealthy"], color: "#B84A4A" },
-  { max: Infinity, label: ["重度污染", "Hazardous"], color: "#5B5F97" },
+  { max: 50, label: ["优", "Good", "良好", "Хорошее"], color: "#2A7B62" },
+  { max: 100, label: ["良", "Moderate", "普通", "Умеренное"], color: "#B08A2E" },
+  { max: 150, label: ["轻度污染", "Sensitive", "敏感な方は注意", "Вредно для чувствительных"], color: "#C26D2D" },
+  { max: 200, label: ["中度污染", "Unhealthy", "不健康", "Вредное"], color: "#B84A4A" },
+  { max: Infinity, label: ["重度污染", "Hazardous", "危険", "Опасное"], color: "#5B5F97" },
 ];
 
 function levelInfo(aqi, t, neon) {
   if (neon) {
-    if (aqi <= 50) return { label: t("优", "Good"), color: "#00F5D4", to: "#22C55E" };
-    if (aqi <= 100) return { label: t("良", "Moderate"), color: "#38BDF8", to: "#00F5D4" };
-    if (aqi <= 150) return { label: t("轻度污染", "Sensitive"), color: "#F59E0B", to: "#FB923C" };
-    if (aqi <= 200) return { label: t("中度污染", "Unhealthy"), color: "#FB923C", to: "#FF2A85" };
-    return { label: t("重度污染", "Hazardous"), color: "#FF2A85", to: "#A855F7" };
+    if (aqi <= 50) return { label: t("优", "Good", "良好", "Хорошее"), color: "#00F5D4", to: "#22C55E" };
+    if (aqi <= 100) return { label: t("良", "Moderate", "普通", "Умеренное"), color: "#38BDF8", to: "#00F5D4" };
+    if (aqi <= 150) return { label: t("轻度污染", "Sensitive", "敏感な方は注意", "Вредно для чувствительных"), color: "#F59E0B", to: "#FB923C" };
+    if (aqi <= 200) return { label: t("中度污染", "Unhealthy", "不健康", "Вредное"), color: "#FB923C", to: "#FF2A85" };
+    return { label: t("重度污染", "Hazardous", "危険", "Опасное"), color: "#FF2A85", to: "#A855F7" };
   }
   for (const lv of LEVELS_RESTRAINED) {
-    if (aqi <= lv.max) return { label: t(lv.label[0], lv.label[1]), color: lv.color, to: lv.color };
+    if (aqi <= lv.max) return { label: t(lv.label[0], lv.label[1], lv.label[2], lv.label[3]), color: lv.color, to: lv.color };
   }
-  return { label: t("重度污染", "Hazardous"), color: "#5B5F97", to: "#5B5F97" };
+  return { label: t("重度污染", "Hazardous", "危険", "Опасное"), color: "#5B5F97", to: "#5B5F97" };
 }
 
 function pmColor(v, good, warn, neon) {
@@ -103,28 +97,28 @@ export function render(ctx) {
   const t = tOf(ctx);
   const fmt = (ctx && ctx.format) || {};
   const city = CITIES.find((c) => c.value === (ctx.vars && ctx.vars.city)) || CITIES[0];
-  const place = t(city.zh, city.en);
+  const place = t(city.zh, city.en, city.ja, city.ru);
   // Numeric dim value: 1 = opt-in neon, anything else (incl. unset) = restrained segmented.
   const neon = !!(ctx.view && Number(ctx.view.style) === 1);
   const style = neon ? "neon" : "segmented";
   const title = neon
-    ? t(place + "空气（霓虹）", place + " air (neon)")
-    : t(place + "空气质量", place + " air quality");
+    ? t(place + "空气（霓虹）", place + " air (neon)", place + "の大気質（ネオン）", "Воздух · " + place + " (неон)")
+    : t(place + "空气质量", place + " air quality", place + "の大気質", "Качество воздуха · " + place);
   const sep = /^zh/i.test(String(ctx.lang || "zh")) ? "，" : ", ";
   const src = ctx.sources && ctx.sources.air;
   const unavailable = {
     menubar: { title: "AQI —", tooltip: title, click: "menu", icon: "dot", refreshSec: 1800 },
-    menu: [{ label: title, action: "open" }, { label: t("重试", "Retry"), action: "refresh" }],
+    menu: [{ label: title, action: "open" }, { label: t("重试", "Retry", "再試行", "Повторить"), action: "refresh" }],
   };
   if (!src || src.error) {
-    const why = src && src.error ? String(src.error) : t("无数据", "no data");
+    const why = src && src.error ? String(src.error) : t("无数据", "no data", "データなし", "Нет данных");
     return {
       title: title,
       icon: "wind",
       ...unavailable,
       big: "--",
-      sub: t("未能取到空气质量：", "Could not fetch air quality: ") + why,
-      lines: [t("需要网络才能取实时空气质量", "Needs the network for live air quality")],
+      sub: t("未能取到空气质量：", "Could not fetch air quality: ", "大気質を取得できません：", "Не удалось получить данные о воздухе: ") + why,
+      lines: [t("需要网络才能取实时空气质量", "Needs the network for live air quality", "最新の大気質の取得にはネット接続が必要です", "Для текущих данных требуется сеть")],
       chart: null,
       layout: { title: "show" },
     };
@@ -139,7 +133,7 @@ export function render(ctx) {
       icon: "wind",
       ...unavailable,
       big: "--",
-      sub: t("接口没有返回空气质量", "The feed returned no air quality"),
+      sub: t("接口没有返回空气质量", "The feed returned no air quality", "大気質データがありません", "В ответе нет данных о качестве воздуха"),
       lines: [],
       chart: null,
       layout: { title: "show" },
@@ -160,7 +154,7 @@ export function render(ctx) {
       : "PM10 " + pm10.toFixed(1);
   const subText = hasAqi
     ? place + sep + lv.label
-    : place + sep + t("仅颗粒物数据", "Particulate data only");
+    : place + sep + t("仅颗粒物数据", "Particulate data only", "粒子状物質データのみ", "Только данные о частицах");
   const items = [];
   if (aqi > 0) {
     items.push({ name: "US AQI", value: Math.round(aqi), max: 300, unit: "", color: lv.color, to: lv.to });
@@ -184,12 +178,12 @@ export function render(ctx) {
       ...items.map(item => ({ label: item.name, badge: String(item.value) + item.unit,
         copy: item.name + " " + item.value + item.unit })),
       { separator: true },
-      { label: t("刷新空气质量", "Refresh air quality"), action: "refresh" },
+      { label: t("刷新空气质量", "Refresh air quality", "大気質を更新", "Обновить данные"), action: "refresh" },
     ],
     big: bigText,
     sub: subText,
     lines: cur.time
-      ? [t("当地时间 ", "Local ") + String(cur.time).replace("T", " ")]
+      ? [t("当地时间 ", "Local ", "現地 ", "Местное время ") + String(cur.time).replace("T", " ")]
       : [],
     progressBar: {
       style: style,

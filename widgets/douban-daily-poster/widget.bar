@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.1.0"
+     version="1.1.1"
      id="douban-daily-poster"
      title="豆瓣每日海报"
      category="life"
@@ -166,8 +166,12 @@
     let lastLang = "zh";
     let lastOffline = false;
 
-    function isEN() { return lastLang === "en" || lastLang === "ja" || lastLang === "ru"; }
-    function tr(zh, en) { return isEN() ? en : zh; }
+    function locale() { return String(lastLang || "zh").toLowerCase().split(/[-_]/)[0]; }
+    function isEN() { return locale() !== "zh"; }
+    function tr(zh, en, ja, ru) {
+      const lang = locale();
+      return lang === "zh" ? zh : lang === "ja" ? (ja || en) : lang === "ru" ? (ru || en) : en;
+    }
 
     function todayKey() {
       const d = new Date();
@@ -198,6 +202,11 @@
     function formatRatingCount(n) {
       const num = Number(n || 0);
       if (!num || num <= 0) return "";
+      if (locale() === "ja") return num >= 10000 ? (num / 10000).toFixed(1) + "万件" : num + "件";
+      if (locale() === "ru") {
+        const count = num >= 1000000 ? (num / 1000000).toFixed(1) + " млн" : num >= 1000 ? Math.round(num / 1000) + " тыс." : String(num);
+        return count + " оц.";
+      }
       if (isEN()) {
         if (num >= 1000000) return (num / 1000000).toFixed(1) + "M votes";
         if (num >= 1000) return Math.round(num / 1000) + "K votes";
@@ -208,10 +217,10 @@
     }
 
     function poolLabel(p) {
-      if (p === "top") return tr("高分", "Top 250");
-      if (p === "fun") return tr("有趣", "Hidden Gems");
-      if (p === "hot") return tr("热门", "Trending");
-      return tr("全部", "All");
+      if (p === "top") return tr("高分", "Top 250", "Top 250", "Топ-250");
+      if (p === "fun") return tr("有趣", "Hidden Gems", "隠れた名作", "Скрытые жемчужины");
+      if (p === "hot") return tr("热门", "Trending", "話題作", "Популярное");
+      return tr("全部", "All", "すべて", "Все");
     }
 
     // Honor strings come from Douban (Chinese); localize the known catalog
@@ -271,9 +280,9 @@
         }
       }
       if (!honor) {
-        if (pool === "top") honor = tr("豆瓣高分", "Douban Top");
-        else if (pool === "fun") honor = tr("冷门有趣", "Hidden Gem");
-        else if (pool === "hot") honor = tr("近期热门", "Trending");
+        if (pool === "top") honor = tr("豆瓣高分", "Douban Top", "Douban 高評価", "Топ Douban");
+        else if (pool === "fun") honor = tr("冷门有趣", "Hidden Gem", "隠れた名作", "Редкая находка");
+        else if (pool === "hot") honor = tr("近期热门", "Trending", "話題作", "Популярное");
       }
       const cover = normalizeCoverURL(item);
       if (!cover) return null;
@@ -330,7 +339,7 @@
         currentIndex = hashString(todayKey() + ":" + activePool) % movies.length;
       } else if (!usingSample) {
         // Cached real posters are shown offline; say so instead of pretending live.
-        lastError = tr("当前离线，显示本地缓存", "Offline — showing cached posters");
+        lastError = tr("当前离线，显示本地缓存", "Offline — showing cached posters", "オフライン · 保存済みポスターを表示", "Офлайн · сохранённые постеры");
       }
     }
 
@@ -498,13 +507,13 @@
             await ensureMovieDetail(cur);
           }
         } else if (movies.length === 0) {
-          lastError = tr("未能从豆瓣获取片单，请检查网络后重试", "Could not fetch movies from Douban");
+          lastError = tr("未能从豆瓣获取片单，请检查网络后重试", "Could not fetch movies from Douban", "Douban から映画を取得できませんでした", "Не удалось загрузить фильмы с Douban");
         } else {
           // Refresh failed or returned nothing while a local cache exists:
           // keep the cached posters but always surface the stale state.
           lastError = reachable
-            ? tr("片单暂无可展示的新内容，当前显示本地缓存", "No fresh catalog items; showing cached posters")
-            : tr("网络请求失败，当前显示本地缓存", "Network request failed; showing cached posters");
+            ? tr("片单暂无可展示的新内容，当前显示本地缓存", "No fresh catalog items; showing cached posters", "新着がないため保存済みポスターを表示", "Новинок нет. Показаны сохранённые постеры.")
+            : tr("网络请求失败，当前显示本地缓存", "Network request failed; showing cached posters", "接続できないため保存済みポスターを表示", "Не удалось подключиться. Показаны сохранённые постеры.");
         }
       } catch (e) {
         lastError = String(e && e.message ? e.message : e);
@@ -572,22 +581,22 @@
       const list = visibleList();
       const m = currentMovie();
       const countTag = list.length > 0 ? ((currentIndex + 1) + "/" + list.length) : "";
-      const sub = usingSample ? tr("离线示例", "Offline sample") : (poolLabel(activePool) + (countTag ? " · " + countTag : ""));
+      const sub = usingSample ? tr("离线示例", "Offline sample", "オフラインサンプル", "Офлайн-пример") : (poolLabel(activePool) + (countTag ? " · " + countTag : ""));
 
       const children = [
         $ui.topBar({
           icon: "film",
-          title: tr("豆瓣每日海报", "Douban Poster"),
+          title: tr("豆瓣每日海报", "Douban Poster", "Douban ポスター", "Постер Douban"),
           subtitle: sub,
           actions: [
             $ui.iconButton({
               icon: "shuffle",
-              tooltip: tr("随机换一部", "Random pick"),
+              tooltip: tr("随机换一部", "Random pick", "ランダムに選ぶ", "Случайный фильм"),
               onClick: function () { pickRandomPoster(); }
             }),
             $ui.iconButton({
               icon: "refresh-cw",
-              tooltip: tr("刷新豆瓣片单", "Refresh catalog"),
+              tooltip: tr("刷新豆瓣片单", "Refresh catalog", "リストを更新", "Обновить подборку"),
               spin: loading,
               onClick: function () { fetchCatalog(true); }
             })
@@ -596,10 +605,10 @@
         h("Segmented", {
           value: activePool,
           options: [
-            { value: "all", label: tr("全部", "All") },
-            { value: "top", label: tr("高分", "Top") },
-            { value: "fun", label: tr("有趣", "Gems") },
-            { value: "hot", label: tr("热门", "Hot") }
+            { value: "all", label: tr("全部", "All", "すべて", "Все") },
+            { value: "top", label: tr("高分", "Top", "高評価", "Топ") },
+            { value: "fun", label: tr("有趣", "Gems", "名作", "Находки") },
+            { value: "hot", label: tr("热门", "Hot", "人気", "Популярное") }
           ],
           onChange: function (v) { switchPool(String(v)); }
         }),
@@ -612,9 +621,9 @@
         children.push(h("Column", { grow: 1, fillWidth: true, justifyContent: "center" },
           $ui.empty({
             icon: "film",
-            title: tr("该片单暂时没有影片", "No movies in this pool yet"),
-            subtitle: lastError || tr("可切换上方片单，或重试刷新豆瓣片单。", "Switch pools above, or retry the Douban catalog."),
-            actionLabel: tr("重试", "Retry"),
+            title: tr("该片单暂时没有影片", "No movies in this pool yet", "このリストに映画はまだありません", "В подборке пока нет фильмов"),
+            subtitle: lastError || tr("可切换上方片单，或重试刷新豆瓣片单。", "Switch pools above, or retry the Douban catalog.", "上のリストを切り替えるか、Douban を更新してください。", "Выберите другую подборку или обновите список Douban."),
+            actionLabel: tr("重试", "Retry", "再試行", "Повторить"),
             onAction: function () { fetchCatalog(false); }
           })
         ));
@@ -625,9 +634,9 @@
         children.push(h("Column", { grow: 1, fillWidth: true, justifyContent: "center" },
           $ui.empty({
             icon: "film",
-            title: tr("暂无法加载豆瓣片单", "Unable to load Douban catalog"),
+            title: tr("暂无法加载豆瓣片单", "Unable to load Douban catalog", "Douban のリストを読み込めません", "Не удалось загрузить подборку Douban"),
             subtitle: lastError,
-            actionLabel: tr("重试", "Retry"),
+            actionLabel: tr("重试", "Retry", "再試行", "Повторить"),
             onAction: function () { fetchCatalog(false); }
           })
         ));
@@ -638,8 +647,8 @@
         children.push(h("Column", { grow: 1, fillWidth: true, justifyContent: "center" },
           $ui.empty({
             icon: "film",
-            title: loading ? tr("正在获取今日电影海报…", "Fetching today's poster…") : tr("暂无电影数据", "No movies yet"),
-            subtitle: tr("来源：豆瓣电影 Top250 / 冷门佳片 / 近期热门", "Source: Douban Top 250 / Gems / Trending")
+            title: loading ? tr("正在获取今日电影海报…", "Fetching today's poster…", "今日のポスターを取得中…", "Загрузка постера дня…") : tr("暂无电影数据", "No movies yet", "映画はまだありません", "Фильмов пока нет"),
+            subtitle: tr("来源：豆瓣电影 Top250 / 冷门佳片 / 近期热门", "Source: Douban Top 250 / Gems / Trending", "出典：Douban Top 250・名作・話題作", "Источник: Douban · Топ-250, находки и популярное")
           })
         ));
         return h("Column", { fillWidth: true, gap: 12 }, ...children);
@@ -652,7 +661,7 @@
       const scoreText = m.rating > 0 ? m.rating.toFixed(1) : "--";
       const votesText = formatRatingCount(m.ratingCount);
       const metaLine = compactMetaLine(m);
-      const synopsis = m.intro || m.quote || m.subtitle || tr("点击查看豆瓣影片详情。", "Tap to inspect full movie details.");
+      const synopsis = m.intro || m.quote || m.subtitle || tr("点击查看豆瓣影片详情。", "Tap to inspect full movie details.", "選択して映画の詳細を表示。", "Нажмите, чтобы открыть сведения о фильме.");
       const loadingDetail = !!detailLoading[m.id] && !m.intro;
 
       children.push(
@@ -722,9 +731,9 @@
       children.push(
         h("Column", { fillWidth: true, gap: 4 },
           h("Row", { fillWidth: true, alignItems: "center" },
-            h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, tr("剧情简介", "Synopsis")),
+            h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, tr("剧情简介", "Synopsis", "あらすじ", "Описание")),
             h("Spacer"),
-            loadingDetail ? h("Text", { fontSize: 10.5, textColor: "textFaint" }, tr("加载完整简介…", "Loading…")) : null
+            loadingDetail ? h("Text", { fontSize: 10.5, textColor: "textFaint" }, tr("加载完整简介…", "Loading…", "読み込み中…", "Загрузка…")) : null
           ),
           h("Text", {
             fontSize: 12,
@@ -744,7 +753,7 @@
         h("Row", { fillWidth: true, alignItems: "center", gap: 4 },
           $ui.iconButton({
             icon: "chevron-left",
-            tooltip: tr("上一张海报", "Previous poster"),
+            tooltip: tr("上一张海报", "Previous poster", "前のポスター", "Предыдущий постер"),
             onClick: function () { stepPoster(-1); }
           }),
           h("Text", {
@@ -755,7 +764,7 @@
           }, countTag),
           $ui.iconButton({
             icon: "chevron-right",
-            tooltip: tr("下一张海报", "Next poster"),
+            tooltip: tr("下一张海报", "Next poster", "次のポスター", "Следующий постер"),
             onClick: function () { stepPoster(1); }
           }),
           h("Spacer"),
@@ -764,7 +773,7 @@
             fontSize: 11.5,
             padding: [4, 8],
             onClick: function () { pickRandomPoster(); }
-          }, tr("换一张", "Shuffle")),
+          }, tr("换一张", "Shuffle", "ランダム", "Перемешать")),
           h("Button", {
             variant: "soft",
             fontSize: 11.5,
@@ -773,7 +782,7 @@
               ensureMovieDetail(m);
               nav.push("detail", { id: m.id });
             }
-          }, tr("详情", "Details"))
+          }, tr("详情", "Details", "詳細", "Подробнее"))
         )
       );
 
@@ -784,9 +793,9 @@
       const m = currentMovie();
       if (!m) {
         return {
-          title: tr("影片详情", "Details"),
-          backLabel: tr("返回", "Back"),
-          body: $ui.empty({ icon: "film", title: tr("未找到影片", "Movie not found") })
+          title: tr("影片详情", "Details", "詳細", "Подробнее"),
+          backLabel: tr("返回", "Back", "戻る", "Назад"),
+          body: $ui.empty({ icon: "film", title: tr("未找到影片", "Movie not found", "映画が見つかりません", "Фильм не найден") })
         };
       }
 
@@ -797,20 +806,20 @@
       const duration = Array.isArray(m.durations) && m.durations.length > 0 ? m.durations[0] : "";
       const genres = Array.isArray(m.genres) && m.genres.length > 0 ? m.genres.join(" / ") : "";
       const countries = Array.isArray(m.countries) && m.countries.length > 0 ? m.countries.join(" / ") : "";
-      const fullIntro = m.intro || m.quote || m.subtitle || tr("暂无详细剧情简介。", "No synopsis available.");
+      const fullIntro = m.intro || m.quote || m.subtitle || tr("暂无详细剧情简介。", "No synopsis available.", "あらすじはありません。", "Описания нет.");
 
       const rows = [];
-      if (directors) rows.push({ label: tr("导演", "Director"), value: directors });
-      if (actors) rows.push({ label: tr("主演", "Cast"), value: actors });
+      if (directors) rows.push({ label: tr("导演", "Director", "監督", "Режиссёр"), value: directors });
+      if (actors) rows.push({ label: tr("主演", "Cast", "出演", "В ролях"), value: actors });
       if (countries || duration) {
         rows.push({
-          label: tr("地区 / 片长", "Region / Runtime"),
+          label: tr("地区 / 片长", "Region / Runtime", "製作国・上映時間", "Страна и длительность"),
           value: [countries, duration].filter(Boolean).join(" · ")
         });
       }
-      if (genres) rows.push({ label: tr("类型", "Genres"), value: genres });
+      if (genres) rows.push({ label: tr("类型", "Genres", "ジャンル", "Жанры"), value: genres });
       if (rows.length === 0 && m.subtitle) {
-        rows.push({ label: tr("信息", "Info"), value: m.subtitle });
+        rows.push({ label: tr("信息", "Info", "基本情報", "Сведения"), value: m.subtitle });
       }
 
       const bodyItems = [
@@ -859,7 +868,7 @@
 
       bodyItems.push(
         h("Column", { fillWidth: true, gap: 5 },
-          h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, tr("完整简介", "Full Synopsis")),
+          h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, tr("完整简介", "Full Synopsis", "あらすじ全文", "Полное описание")),
           h("Scroll", { fillWidth: true, maxHeight: 150 },
             h("Text", { fontSize: 12, lineHeight: 19, textColor: "textMuted" }, fullIntro)
           )
@@ -879,25 +888,25 @@
               const next = currentMovie();
               if (next) nav.replace("detail", { id: next.id });
             }
-          }, tr("随机下一部", "Next Random")),
+          }, tr("随机下一部", "Next Random", "次の映画をランダムに", "Случайный фильм")),
           h("Spacer"),
           h("Button", {
             variant: "ghost",
             fontSize: 11.5,
             padding: [5, 10],
             onClick: function () { $metrix.openURL(m.url); }
-          }, tr("在豆瓣打开 ↗", "Open Douban ↗"))
+          }, tr("在豆瓣打开 ↗", "Open Douban ↗", "Douban で開く ↗", "Открыть Douban ↗"))
         )
       );
 
       return {
         title: m.title,
         subtitle: m.year || "",
-        backLabel: tr("返回", "Back"),
+        backLabel: tr("返回", "Back", "戻る", "Назад"),
         actions: [
           $ui.iconButton({
             icon: "external-link",
-            tooltip: tr("在豆瓣打开", "Open on Douban"),
+            tooltip: tr("在豆瓣打开", "Open on Douban", "Douban で開く", "Открыть на Douban"),
             onClick: function () { $metrix.openURL(m.url); }
           })
         ],
@@ -911,22 +920,22 @@
       const list = visibleList();
       const m = currentMovie();
       const countTag = list.length > 0 ? ((currentIndex + 1) + "/" + list.length) : "";
-      const sub = usingSample ? tr("离线示例", "Offline sample") : (poolLabel(activePool) + (countTag ? " · " + countTag : ""));
+      const sub = usingSample ? tr("离线示例", "Offline sample", "オフラインサンプル", "Офлайн-пример") : (poolLabel(activePool) + (countTag ? " · " + countTag : ""));
 
       const sidebarControls = [
         $ui.topBar({
           icon: "film",
-          title: tr("豆瓣每日海报", "Douban Poster"),
+          title: tr("豆瓣每日海报", "Douban Poster", "Douban ポスター", "Постер Douban"),
           subtitle: sub,
           actions: [
             $ui.iconButton({
               icon: "shuffle",
-              tooltip: tr("随机换一部", "Random pick"),
+              tooltip: tr("随机换一部", "Random pick", "ランダムに選ぶ", "Случайный фильм"),
               onClick: function () { pickRandomPoster(); }
             }),
             $ui.iconButton({
               icon: "refresh-cw",
-              tooltip: tr("刷新豆瓣片单", "Refresh catalog"),
+              tooltip: tr("刷新豆瓣片单", "Refresh catalog", "リストを更新", "Обновить подборку"),
               spin: loading,
               onClick: function () { fetchCatalog(true); }
             })
@@ -935,10 +944,10 @@
         h("Segmented", {
           value: activePool,
           options: [
-            { value: "all", label: tr("全部", "All") },
-            { value: "top", label: tr("高分", "Top") },
-            { value: "fun", label: tr("有趣", "Gems") },
-            { value: "hot", label: tr("热门", "Hot") }
+            { value: "all", label: tr("全部", "All", "すべて", "Все") },
+            { value: "top", label: tr("高分", "Top", "高評価", "Топ") },
+            { value: "fun", label: tr("有趣", "Gems", "名作", "Находки") },
+            { value: "hot", label: tr("热门", "Hot", "人気", "Популярное") }
           ],
           onChange: function (v) { switchPool(String(v)); }
         }),
@@ -954,15 +963,15 @@
           lastError
             ? $ui.empty({
                 icon: "film",
-                title: movies.length > 0 ? tr("该片单暂时没有影片", "No movies in this pool yet") : tr("暂无法加载豆瓣片单", "Unable to load Douban catalog"),
+                title: movies.length > 0 ? tr("该片单暂时没有影片", "No movies in this pool yet", "このリストに映画はまだありません", "В подборке пока нет фильмов") : tr("暂无法加载豆瓣片单", "Unable to load Douban catalog", "Douban のリストを読み込めません", "Не удалось загрузить подборку Douban"),
                 subtitle: lastError,
-                actionLabel: tr("重试", "Retry"),
+                actionLabel: tr("重试", "Retry", "再試行", "Повторить"),
                 onAction: function () { fetchCatalog(false); }
               })
             : $ui.empty({
                 icon: "film",
-                title: loading ? tr("正在获取今日电影海报…", "Fetching today's poster…") : tr("暂无电影数据", "No movies yet"),
-                subtitle: tr("来源：豆瓣电影 Top250 / 冷门佳片 / 近期热门", "Source: Douban Top 250 / Gems / Trending")
+                title: loading ? tr("正在获取今日电影海报…", "Fetching today's poster…", "今日のポスターを取得中…", "Загрузка постера дня…") : tr("暂无电影数据", "No movies yet", "映画はまだありません", "Фильмов пока нет"),
+                subtitle: tr("来源：豆瓣电影 Top250 / 冷门佳片 / 近期热门", "Source: Douban Top 250 / Gems / Trending", "出典：Douban Top 250・名作・話題作", "Источник: Douban · Топ-250, находки и популярное")
               })
         );
       } else {
@@ -1020,8 +1029,8 @@
             ? $ui.skeleton({ variant: "article" })
             : $ui.emptyState({
                 icon: "film",
-                title: tr("选择一部电影", "Select a movie"),
-                description: tr("从左侧片单中任选一部影片查看高清海报、豆瓣评分、演职员表与完整剧情简介。", "Choose a film on the left to inspect its poster, Douban score, credits, and full synopsis.")
+                title: tr("选择一部电影", "Select a movie", "映画を選択", "Выберите фильм"),
+                description: tr("从左侧片单中任选一部影片查看高清海报、豆瓣评分、演职员表与完整剧情简介。", "Choose a film on the left to inspect its poster, Douban score, credits, and full synopsis.", "左のリストから映画を選ぶと、ポスター・評価・出演者・あらすじを表示します。", "Выберите фильм слева, чтобы увидеть постер, оценку Douban, участников и описание.")
               })
         );
       } else {
@@ -1033,22 +1042,22 @@
         const duration = Array.isArray(m.durations) && m.durations.length > 0 ? m.durations[0] : "";
         const genres = Array.isArray(m.genres) && m.genres.length > 0 ? m.genres.join(" / ") : "";
         const countries = Array.isArray(m.countries) && m.countries.length > 0 ? m.countries.join(" / ") : "";
-        const fullIntro = m.intro || m.quote || m.subtitle || tr("暂无详细剧情简介。", "No synopsis available.");
+        const fullIntro = m.intro || m.quote || m.subtitle || tr("暂无详细剧情简介。", "No synopsis available.", "あらすじはありません。", "Описания нет.");
         const loadingDetail = !!detailLoading[m.id] && !m.intro;
 
         const kvItems = [];
-        if (directors) kvItems.push({ icon: "clapperboard", label: tr("导演", "Director"), value: directors });
-        if (actors) kvItems.push({ icon: "users", label: tr("主演", "Cast"), value: actors });
+        if (directors) kvItems.push({ icon: "clapperboard", label: tr("导演", "Director", "監督", "Режиссёр"), value: directors });
+        if (actors) kvItems.push({ icon: "users", label: tr("主演", "Cast", "出演", "В ролях"), value: actors });
         if (countries || duration) {
           kvItems.push({
             icon: "globe",
-            label: tr("地区 / 片长", "Region / Runtime"),
+            label: tr("地区 / 片长", "Region / Runtime", "製作国・上映時間", "Страна и длительность"),
             value: [countries, duration].filter(Boolean).join(" · ")
           });
         }
-        if (genres) kvItems.push({ icon: "tag", label: tr("类型", "Genres"), value: genres });
+        if (genres) kvItems.push({ icon: "tag", label: tr("类型", "Genres", "ジャンル", "Жанры"), value: genres });
         if (kvItems.length === 0 && m.subtitle) {
-          kvItems.push({ icon: "info", label: tr("信息", "Info"), value: m.subtitle });
+          kvItems.push({ icon: "info", label: tr("信息", "Info", "基本情報", "Сведения"), value: m.subtitle });
         }
 
         rightPane = h("Scroll", { key: "douban-detail-" + m.id, fillWidth: true, fillHeight: true },
@@ -1074,13 +1083,13 @@
                   $ui.spacer(),
                   $ui.iconButton({
                     icon: "chevron-left",
-                    tooltip: tr("上一张海报", "Previous poster"),
+                    tooltip: tr("上一张海报", "Previous poster", "前のポスター", "Предыдущий постер"),
                     onClick: function () { stepPoster(-1); }
                   }),
                   countTag ? h("Text", { fontSize: 11.5, fontFeatures: "tnum", textColor: "textMuted" }, countTag) : null,
                   $ui.iconButton({
                     icon: "chevron-right",
-                    tooltip: tr("下一张海报", "Next poster"),
+                    tooltip: tr("下一张海报", "Next poster", "次のポスター", "Следующий постер"),
                     onClick: function () { stepPoster(1); }
                   })
                 ),
@@ -1100,14 +1109,14 @@
                     variant: "soft",
                     icon: "shuffle",
                     onClick: function () { pickRandomPoster(); }
-                  }, tr("随机换一部", "Random Movie")),
+                  }, tr("随机换一部", "Random Movie", "ランダムに選ぶ", "Случайный фильм")),
                   m.url
                     ? h("Button", {
                         key: "split-open-douban",
                         variant: "ghost",
                         icon: "external-link",
                         onClick: function () { $metrix.openURL(m.url); }
-                      }, tr("在豆瓣打开", "Open Douban"))
+                      }, tr("在豆瓣打开", "Open Douban", "Douban を開く", "Открыть Douban"))
                     : null
                 )
               )
@@ -1128,9 +1137,9 @@
               : null,
             $ui.card({ padding: [14, 16], gap: 8 },
               h("Row", { fillWidth: true, alignItems: "center" },
-                h("Text", { fontSize: 12, fontWeight: 600, textColor: "textMuted" }, tr("完整简介", "Full Synopsis")),
+                h("Text", { fontSize: 12, fontWeight: 600, textColor: "textMuted" }, tr("完整简介", "Full Synopsis", "あらすじ全文", "Полное описание")),
                 h("Spacer"),
-                loadingDetail ? h("Text", { fontSize: 11, textColor: "textFaint" }, tr("加载完整简介…", "Loading…")) : null
+                loadingDetail ? h("Text", { fontSize: 11, textColor: "textFaint" }, tr("加载完整简介…", "Loading…", "読み込み中…", "Загрузка…")) : null
               ),
               h("Text", { fontSize: 13, lineHeight: 1.65, textColor: "textMuted", wrap: true }, fullIntro)
             )
@@ -1148,8 +1157,8 @@
         collapseWidth: 680,
         activeDetail: detailNarrowOpen,
         detailKey: m ? String(m.id) : "",
-        detailTitle: m ? m.title : tr("豆瓣每日海报", "Douban Poster"),
-        backLabel: tr("返回", "Back"),
+        detailTitle: m ? m.title : tr("豆瓣每日海报", "Douban Poster", "Douban ポスター", "Постер Douban"),
+        backLabel: tr("返回", "Back", "戻る", "Назад"),
         onBack: function () {
           detailNarrowOpen = false;
           $metrix.invalidate();
@@ -1182,18 +1191,18 @@
 
         const m = currentMovie();
         const trayTitle = m && m.rating > 0
-          ? ("★ " + m.rating.toFixed(1) + (usingSample ? " 例" : ""))
-          : (usingSample ? tr("示例海报", "Sample") : tr("海报", "Film"));
-        const samplePrefix = usingSample ? tr("[离线示例] ", "[Offline sample] ") : "";
+          ? ("★ " + m.rating.toFixed(1) + (usingSample ? tr(" 例", " demo", " 例", " пример") : ""))
+          : (usingSample ? tr("示例海报", "Sample", "サンプル", "Пример") : tr("海报", "Film", "映画", "Фильм"));
+        const samplePrefix = usingSample ? tr("[离线示例] ", "[Offline sample] ", "[オフラインサンプル] ", "[Офлайн-пример] ") : "";
         const trayTip = m
-          ? (samplePrefix + m.title + (m.rating > 0 ? " · 豆瓣 " + m.rating.toFixed(1) : "") + (m.quote ? " — " + m.quote : ""))
-          : (samplePrefix + tr("豆瓣每日海报", "Douban Daily Poster"));
+          ? (samplePrefix + m.title + (m.rating > 0 ? tr(" · 豆瓣 ", " · Douban ", " · Douban ", " · Douban ") + m.rating.toFixed(1) : "") + (m.quote ? " — " + m.quote : ""))
+          : (samplePrefix + tr("豆瓣每日海报", "Douban Daily Poster", "Douban 日替わりポスター", "Постер дня Douban"));
 
         const poster = (large) => h("Row", { fillWidth: true, padding: 12, gap: 12, alignItems: "center" },
           m && m.cover ? h("Image", { key: "poster-" + m.id, src: m.cover, referer: POSTER_REFERER,
             width: large ? 74 : 48, height: large ? 106 : 70, radius: 6, fit: "cover", shrink: 0 }) : null,
           h("Column", { grow: 1, minWidth: 0, gap: 5 },
-            h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true }, samplePrefix + tr("每日电影", "Film of the day")),
+            h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true }, samplePrefix + tr("每日电影", "Film of the day", "今日の映画", "Фильм дня")),
             h("Text", { fontSize: large ? 18 : 15, fontWeight: 650, singleLine: true }, m ? m.title : "—"),
             m ? h("Text", { fontSize: 12, textColor: "accent", singleLine: true },
               [m.rating > 0 ? "★ " + m.rating.toFixed(1) : "", m.year, (m.genres || []).slice(0,2).join(" / ")].filter(Boolean).join(" · ")) : null,
@@ -1208,10 +1217,10 @@
             iconTemplate: true,
             tooltip: trayTip,
             menu: [
-              { label: tr("随机换一部", "Random Movie"), onClick: function () { pickRandomPoster(); } },
-              { label: tr("下一张海报", "Next Poster"), onClick: function () { stepPoster(1); } },
+              { label: tr("随机换一部", "Random Movie", "ランダムに選ぶ", "Случайный фильм"), onClick: function () { pickRandomPoster(); } },
+              { label: tr("下一张海报", "Next Poster", "次のポスター", "Следующий постер"), onClick: function () { stepPoster(1); } },
               { separator: true },
-              { label: tr("刷新豆瓣片单", "Refresh Catalog"), onClick: function () { fetchCatalog(true); } }
+              { label: tr("刷新豆瓣片单", "Refresh Catalog", "リストを更新", "Обновить подборку"), onClick: function () { fetchCatalog(true); } }
             ]
           },
           panel: $ui.navStack(nav, {
