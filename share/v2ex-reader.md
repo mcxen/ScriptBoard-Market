@@ -20,6 +20,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/v2ex-reader/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/v2ex-reader/preview-dark.png" width="310" alt="Preview">
 
-ScriptBoard 社区 · v1.1.0 · [查看组件源码](../widgets/v2ex-reader/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/v2ex-reader/en.html)
+ScriptBoard 社区 · v1.1.1 · [查看组件源码](../widgets/v2ex-reader/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/v2ex-reader/en.html)
 
 </details>

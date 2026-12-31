@@ -20,6 +20,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/world-clock-map/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/world-clock-map/preview-dark.png" width="310" alt="Preview">
 
-ScriptBoard 官方 · v1.5.0 · [查看组件源码](../widgets/world-clock-map/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/world-clock-map/en.html)
+ScriptBoard 官方 · v1.5.1 · [查看组件源码](../widgets/world-clock-map/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/world-clock-map/en.html)
 
 </details>

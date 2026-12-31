@@ -18,6 +18,6 @@ AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/anime-trending/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/anime-trending/preview-dark.png" width="310" alt="Preview">
 
-mcxen · v1.2.0 · [查看组件源码](../widgets/anime-trending/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/anime-trending/en.html)
+mcxen · v1.2.1 · [查看组件源码](../widgets/anime-trending/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/anime-trending/en.html)
 
 </details>

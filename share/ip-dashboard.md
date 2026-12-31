@@ -18,6 +18,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/ip-dashboard/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/ip-dashboard/preview-dark.png" width="310" alt="Preview">
 
-ScriptBoard 官方 · v1.2.0 · [查看组件源码](../widgets/ip-dashboard/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/ip-dashboard/en.html)
+ScriptBoard 官方 · v1.2.1 · [查看组件源码](../widgets/ip-dashboard/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/ip-dashboard/en.html)
 
 </details>
