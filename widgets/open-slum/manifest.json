@@ -11,7 +11,7 @@
   "version": "1.4.1",
   "author": "mcxen",
   "category": "network",
-  "icon": "activity",
+  "icon": "server",
   "description": "查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。",
   "permissions": [
     "network",

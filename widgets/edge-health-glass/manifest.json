@@ -11,7 +11,7 @@
   "version": "1.1.1",
   "author": "ScriptBoard 官方",
   "category": "system",
-  "icon": "gauge",
+  "icon": "zap",
   "description": "Apple 原生玻璃风格视觉布局模板（内置示例数据，非实时网络监控）/ Apple-native glass visual layout template with built-in sample data; not live network monitoring.",
   "permissions": [],
   "file": "widget.bar",

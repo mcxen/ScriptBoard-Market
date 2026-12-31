@@ -7,7 +7,7 @@
   "version": "1.1.1",
   "author": "ScriptBoard 社区",
   "category": "life",
-  "icon": "bookmark",
+  "icon": "panel-left",
   "description": "从热门、最新和五个公开频道挑选话题；宽屏三栏阅读正文与楼层回复，窄屏逐级返回。匿名只读，保留最近的阅读缓存。",
   "permissions": [
     "network",

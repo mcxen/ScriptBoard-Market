@@ -11,7 +11,7 @@
   "version": "1.1.2",
   "author": "ScriptBoard 社区",
   "category": "other",
-  "icon": "rotate-ccw",
+  "icon": "refresh-cw",
   "description": "跨端（桌面 + 移动端）追踪 Google Antigravity 中 Gemini 配额重置公告：支持 26 周热力图与可搜索公告时间线视图切换、三栏间隔统计与菜单栏托盘。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
   "permissions": [
     "network"

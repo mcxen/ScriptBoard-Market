@@ -11,7 +11,7 @@
   "version": "1.2.0",
   "author": "ScriptBoard 官方",
   "category": "life",
-  "icon": "cloud-sun",
+  "icon": "thermometer",
   "description": "基于 Open-Meteo 的极简玻璃态菜单栏天气组件，含 12 小时趋势曲线与 6 日温度分布条。",
   "permissions": [
     "network"

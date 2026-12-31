@@ -11,7 +11,7 @@
   "version": "1.3.0",
   "author": "ScriptBoard 官方",
   "category": "life",
-  "icon": "calendar-days",
+  "icon": "sun",
   "description": "多时区世界时钟、模拟指针表盘与数字大表，纯离线可用并支持放进菜单栏。",
   "permissions": [],
   "file": "widget.js",

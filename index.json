@@ -16,7 +16,7 @@
       "version": "1.1.2",
       "author": "ScriptBoard 社区",
       "category": "other",
-      "icon": "rotate-ccw",
+      "icon": "refresh-cw",
       "description": "跨端（桌面 + 移动端）追踪 Google Antigravity 中 Gemini 配额重置公告：支持 26 周热力图与可搜索公告时间线视图切换、三栏间隔统计与菜单栏托盘。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
       "permissions": [
         "network"
@@ -52,7 +52,7 @@
       "version": "1.2.2",
       "author": "ScriptBoard 官方",
       "category": "network",
-      "icon": "globe",
+      "icon": "layout-grid",
       "description": "聚合出口 IPv4、地理位置属性与 6 站点 12 轮点阵连通性检测，支持一键隐私遮罩。",
       "permissions": [
         "network"
@@ -88,7 +88,7 @@
       "version": "1.1.2",
       "author": "mcxen",
       "category": "dev",
-      "icon": "gauge",
+      "icon": "chart-bar-big",
       "description": "ScriptBoard 首页卡片 & 菜单栏版 Magpie 监控组件：支持额度进度条、可搜索账号明细表与网关状态三视图，支持配置任意本机或远程 Magpie 地址及 Bearer 密钥。",
       "permissions": [
         "network"
@@ -161,7 +161,7 @@
       "version": "1.2.1",
       "author": "mcxen",
       "category": "life",
-      "icon": "newspaper",
+      "icon": "sparkles",
       "description": "酷安 MenuBar 阅读器：面板看热门/快讯/数码帖子并刷新，面板内直接读文章，点开进 Detail 大页读完整正文、图片网格与回复。支持 WebView 登录获取 Cookie 带登录态，也可手动填 Cookie；游客可读公开内容。",
       "permissions": [
         "network",
@@ -235,7 +235,7 @@
       "version": "1.4.1",
       "author": "mcxen",
       "category": "network",
-      "icon": "activity",
+      "icon": "server",
       "description": "查看 Open SLUM 公开探测结果，区分已验证、受保护与异常域名。点击分组查看近 4 小时状态，支持关注分组和故障恢复提醒。第三方组件，数据来自 open-slum.org。",
       "permissions": [
         "network",
@@ -562,7 +562,7 @@
       "version": "1.1.1",
       "author": "ScriptBoard 官方",
       "category": "system",
-      "icon": "gauge",
+      "icon": "zap",
       "description": "Apple 原生玻璃风格视觉布局模板（内置示例数据，非实时网络监控）/ Apple-native glass visual layout template with built-in sample data; not live network monitoring.",
       "permissions": [],
       "file": "widget.bar",
@@ -592,7 +592,7 @@
       "version": "1.1.1",
       "author": "ScriptBoard 社区",
       "category": "life",
-      "icon": "bookmark",
+      "icon": "panel-left",
       "description": "从热门、最新和五个公开频道挑选话题；宽屏三栏阅读正文与楼层回复，窄屏逐级返回。匿名只读，保留最近的阅读缓存。",
       "permissions": [
         "network",
@@ -743,7 +743,7 @@
       "version": "1.3.0",
       "author": "ScriptBoard 官方",
       "category": "life",
-      "icon": "calendar-days",
+      "icon": "sun",
       "description": "多时区世界时钟、模拟指针表盘与数字大表，纯离线可用并支持放进菜单栏。",
       "permissions": [],
       "file": "widget.js",
@@ -777,7 +777,7 @@
       "version": "1.2.0",
       "author": "ScriptBoard 官方",
       "category": "life",
-      "icon": "cloud-sun",
+      "icon": "thermometer",
       "description": "基于 Open-Meteo 的极简玻璃态菜单栏天气组件，含 12 小时趋势曲线与 6 日温度分布条。",
       "permissions": [
         "network"

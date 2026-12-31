@@ -11,7 +11,7 @@
   "version": "1.2.1",
   "author": "mcxen",
   "category": "life",
-  "icon": "newspaper",
+  "icon": "sparkles",
   "description": "酷安 MenuBar 阅读器：面板看热门/快讯/数码帖子并刷新，面板内直接读文章，点开进 Detail 大页读完整正文、图片网格与回复。支持 WebView 登录获取 Cookie 带登录态，也可手动填 Cookie；游客可读公开内容。",
   "permissions": [
     "network",
