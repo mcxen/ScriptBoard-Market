@@ -18,6 +18,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/agy-resets-card/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/agy-resets-card/preview-dark.png" width="310" alt="Preview">
 
-ScriptBoard 社区 · v1.1.1 · [查看组件源码](../widgets/agy-resets-card/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/agy-resets-card/en.html)
+ScriptBoard 社区 · v1.1.2 · [查看组件源码](../widgets/agy-resets-card/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/agy-resets-card/en.html)
 
 </details>
