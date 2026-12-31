@@ -4,7 +4,7 @@
   "id": "v2ex-reader",
   "kind": "bar",
   "name": "V2EX 阅读器",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "ScriptBoard 社区",
   "category": "life",
   "icon": "bookmark",
@@ -19,7 +19,7 @@
     "min": 1
   },
   "created_at": 1798614663000,
-  "updated_at": 1798634073602,
+  "updated_at": 1798682280000,
   "preview": "preview.png",
   "preview_dark": "preview-dark.png",
   "presentation": {
@@ -34,5 +34,5 @@
     ],
     "detailLayout": "split"
   },
-  "sha256": "410b0a901788891999357f6cec992af3f5e4edf4ccc5488a433c28b912701733"
+  "sha256": "ddba68505d76f191bd0b748685c47d8e95abec36a674df51aa5c3806b1914ce8"
 }

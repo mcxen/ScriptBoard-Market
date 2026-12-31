@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.1.0"
+     version="1.1.1"
      id="edge-health-glass"
      title="Edge Health"
      category="system"
@@ -24,11 +24,11 @@
     // Built-in sample topology. Every value is illustrative only; this widget
     // never performs network requests and must not be read as live monitoring.
     const REGIONS = [
-      { id: "NRT", label: "Tokyo", zh: "东京", icon: "zap", color: "accent", lo: 12, hi: 26, base: 24, p50: 14, p99: 42, loss: "0.0%", jitter: "2 ms", dns: "9 ms", tls: "18 ms" },
-      { id: "SGP", label: "Singapore", zh: "新加坡", icon: "signal", color: "accent", lo: 18, hi: 34, base: 20, p50: 18, p99: 38, loss: "0.1%", jitter: "3 ms", dns: "12 ms", tls: "22 ms" },
-      { id: "FRA", label: "Frankfurt", zh: "法兰克福", icon: "activity", color: "accent", lo: 24, hi: 48, base: 36, p50: 28, p99: 61, loss: "1.0%", jitter: "6 ms", dns: "18 ms", tls: "31 ms" },
-      { id: "IAD", label: "Virginia", zh: "弗吉尼亚", icon: "globe", color: "accent", lo: 28, hi: 52, base: 40, p50: 31, p99: 66, loss: "0.2%", jitter: "5 ms", dns: "15 ms", tls: "28 ms" },
-      { id: "SJC", label: "San Jose", zh: "圣何塞", icon: "gauge", color: "accent", lo: 19, hi: 38, base: 27, p50: 20, p99: 44, loss: "0.0%", jitter: "2 ms", dns: "10 ms", tls: "19 ms" }
+      { id: "NRT", label: "Tokyo", zh: "东京", ja: "東京", ru: "Токио", icon: "zap", color: "accent", lo: 12, hi: 26, base: 24, p50: 14, p99: 42, loss: "0.0%", jitter: "2 ms", dns: "9 ms", tls: "18 ms" },
+      { id: "SGP", label: "Singapore", zh: "新加坡", ja: "シンガポール", ru: "Сингапур", icon: "signal", color: "accent", lo: 18, hi: 34, base: 20, p50: 18, p99: 38, loss: "0.1%", jitter: "3 ms", dns: "12 ms", tls: "22 ms" },
+      { id: "FRA", label: "Frankfurt", zh: "法兰克福", ja: "フランクフルト", ru: "Франкфурт", icon: "activity", color: "accent", lo: 24, hi: 48, base: 36, p50: 28, p99: 61, loss: "1.0%", jitter: "6 ms", dns: "18 ms", tls: "31 ms" },
+      { id: "IAD", label: "Virginia", zh: "弗吉尼亚", ja: "バージニア", ru: "Вирджиния", icon: "globe", color: "accent", lo: 28, hi: 52, base: 40, p50: 31, p99: 66, loss: "0.2%", jitter: "5 ms", dns: "15 ms", tls: "28 ms" },
+      { id: "SJC", label: "San Jose", zh: "圣何塞", ja: "サンノゼ", ru: "Сан-Хосе", icon: "gauge", color: "accent", lo: 19, hi: 38, base: 27, p50: 20, p99: 44, loss: "0.0%", jitter: "2 ms", dns: "10 ms", tls: "19 ms" }
     ];
 
     // Offsets from each region's base latency, one per hourly slot.
@@ -51,21 +51,18 @@
         $metrix.invalidate();
       },
       render(env) {
-        // Shipped copy is zh + English; ja/ru (and any other non-zh locale)
-        // fall back to English instead of rendering Chinese.
-        const lang = String((env && env.lang) || "zh").toLowerCase();
-        const EN = lang.indexOf("zh") !== 0;
-        const t = (zh, en) => (EN ? en : zh);
+        const lang = String((env && env.lang) || "zh").toLowerCase().split(/[-_]/)[0];
+        const t = (zh, en, ja, ru) => lang === "zh" ? zh : lang === "ja" ? (ja || en) : lang === "ru" ? (ru || en) : en;
         const region = pickRegion(env && env.inputs);
-        const regionName = EN ? region.label : region.zh;
+        const regionName = t(region.zh, region.label, region.ja, region.ru);
         const delta = sample % 3 === 0 ? 0 : (sample % 3 === 1 ? -2 : 3);
         const curMs = region.base + delta;
         // Latency status is conveyed by both tone and a text word so it is
         // not color-only.
         const latTone = curMs <= 30 ? "success" : (curMs <= 45 ? "warning" : "danger");
         const statusWord = curMs <= 30
-          ? t("良好", "Good")
-          : (curMs <= 45 ? t("偏高", "Elevated") : t("较高", "High"));
+          ? t("良好", "Good", "良好", "Хорошая")
+          : (curMs <= 45 ? t("偏高", "Elevated", "やや高い", "Повышенная") : t("较高", "High", "高い", "Высокая"));
         const refresh = () => { sample++; lastError = ""; $metrix.invalidate(); };
         const summary = regionName + " (" + region.id + ") P50 " + region.p50 +
           "ms / P99 " + region.p99 + "ms / cur " + curMs + "ms";
@@ -75,8 +72,8 @@
           icon: "lucide:gauge",
           tooltip: regionName + " · " + statusWord + " (" + curMs + "ms)",
           menu: [
-            { label: t("刷新", "Refresh"), onClick: refresh },
-            { label: t("复制摘要", "Copy Summary"), onClick: () => $metrix.copy(summary) }
+            { label: t("刷新", "Refresh", "更新", "Обновить"), onClick: refresh },
+            { label: t("复制摘要", "Copy Summary", "概要をコピー", "Скопировать сводку"), onClick: () => $metrix.copy(summary) }
           ]
         };
 
@@ -90,7 +87,7 @@
             $ui.topBar({
               icon: "map-pin",
               title: regionName,
-              subtitle: region.id + " · " + t("示例数据", "Sample data"),
+              subtitle: region.id + " · " + t("示例数据", "Sample data", "サンプルデータ", "Пример данных"),
               loading: false,
               onRefresh: refresh
             }),
@@ -98,21 +95,21 @@
             h("Row", { fillWidth: true, gap: 6, alignItems: "center" },
               h("Icon", { name: "info", fontSize: 12, width: 12, height: 12, shrink: 0, textColor: "textFaint" }),
               h("Text", { fontSize: 10.5, textColor: "textFaint", wrap: true },
-                t("内置示例数据，非实时网络监控", "Built-in sample data, not live monitoring"))
+                t("内置示例数据，非实时网络监控", "Built-in sample data, not live monitoring", "内蔵サンプルです。リアルタイム監視ではありません。", "Встроенный пример, не мониторинг в реальном времени"))
             ),
             $ui.hero({
               value: String(curMs),
               unit: "ms",
               tone: latTone,
-              label: t("当前延迟", "Current latency") + " · " + statusWord,
+              label: t("当前延迟", "Current latency", "現在の遅延", "Задержка") + " · " + statusWord,
               secondary: "P50 " + region.p50 + "ms / P99 " + region.p99 + "ms",
               icon: "activity",
               iconColor: "accent",
               metrics: [
-                { icon: "shield-check", value: region.loss, tooltip: t("丢包率", "Packet loss") },
-                { icon: "radio", value: region.jitter, tooltip: t("抖动", "Jitter") },
-                { icon: "globe", value: region.dns, tooltip: t("DNS 查询", "DNS lookup") },
-                { icon: "lock", value: region.tls, tooltip: t("TLS 握手", "TLS handshake") }
+                { icon: "shield-check", value: region.loss, tooltip: t("丢包率", "Packet loss", "パケット損失", "Потеря пакетов") },
+                { icon: "radio", value: region.jitter, tooltip: t("抖动", "Jitter", "ジッター", "Джиттер") },
+                { icon: "globe", value: region.dns, tooltip: t("DNS 查询", "DNS lookup", "DNS 検索", "Запрос DNS") },
+                { icon: "lock", value: region.tls, tooltip: t("TLS 握手", "TLS handshake", "TLS ハンドシェイク", "Рукопожатие TLS") }
               ]
             }),
             $ui.divider(),
@@ -121,7 +118,7 @@
                 HOURLY_LABEL.map((slot, idx) =>
                   h("Column", { grow: 1, basis: 0, alignItems: "center", gap: 5 },
                     h("Text", { fontSize: 11, textColor: "textMuted", fontFeatures: "tnum", singleLine: true },
-                      idx === 0 ? t("现在", "Now") : slot),
+                      idx === 0 ? t("现在", "Now", "現在", "Сейчас") : slot),
                     h("Icon", { name: HOURLY_ICON[idx], fontSize: 16, width: 16, height: 16, shrink: 0, textColor: "accent" }),
                     h("Text", { fontSize: 13, fontWeight: 600, fontFeatures: "tnum", singleLine: true }, String(region.base + HOURLY_OFFSET[idx] + delta))
                   )
@@ -135,7 +132,7 @@
                 strokeWidth: 2,
                 xDomain: [-0.5, 6.5],
                 series: [{
-                  name: t("延迟", "Latency"),
+                  name: t("延迟", "Latency", "遅延", "Задержка"),
                   color: "accent",
                   fill: { from: 0.16, to: 0 },
                   points: HOURLY_OFFSET.map((off, idx) => ({ x: idx, y: region.base + off + delta }))
@@ -169,19 +166,19 @@
         const sampleView = (expanded) => h("Column", { fillWidth: true, padding: 12, gap: 7 },
           h("Row", { fillWidth: true, alignItems: "center" },
             h("Text", { grow: 1, fontSize: 13, fontWeight: 600, singleLine: true }, regionName + " · " + region.id),
-            $ui.badge(t("示例", "Sample"), "neutral")),
+            $ui.badge(t("示例", "Sample", "サンプル", "Пример"), "neutral")),
           h("Text", { fontSize: 24, fontWeight: 650, fontFeatures: "tnum" }, curMs + " ms"),
           h("Text", { fontSize: 12, textColor: latTone, singleLine: true }, statusWord + " · P99 " + region.p99 + " ms"),
           expanded ? h("Chart", { type: "area", fillWidth: true, height: 32, axes: false, grid: false,
             series: [{ name: "ms", color: "accent", points: HOURLY_OFFSET.map((off, x) => ({ x, y: region.base + off + delta })) }] }) : null
         );
         const report = h("Column", { fillWidth: true, padding: 18, gap: 12 },
-          $ui.topBar({ title: regionName, subtitle: t("演示数据 · 区域对比", "Sample data · Regions"), onRefresh: refresh }),
+          $ui.topBar({ title: regionName, subtitle: t("演示数据 · 区域对比", "Sample data · Regions", "サンプル · リージョン比較", "Пример · Регионы"), onRefresh: refresh }),
           sampleView(true),
           $ui.divider(),
           REGIONS.map(r => h("Row", { key: r.id, fillWidth: true, gap: 12, alignItems: "center" },
             h("Text", { grow: 1, minWidth: 0, singleLine: true, fontWeight: r.id === region.id ? 700 : 450,
-              textColor: r.id === region.id ? "accent" : "text" }, EN ? r.label : r.zh),
+              textColor: r.id === region.id ? "accent" : "text" }, t(r.zh, r.label, r.ja, r.ru)),
             h("Text", { fontSize: 12, textColor: "textMuted", fontFeatures: "tnum" }, "P50  " + r.p50 + " ms"),
             h("Text", { fontSize: 12, fontFeatures: "tnum" }, "P99  " + r.p99 + " ms")))
         );

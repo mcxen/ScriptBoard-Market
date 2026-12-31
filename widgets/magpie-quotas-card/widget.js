@@ -2,6 +2,7 @@
 // 通过本地 Magpie 网关（默认 http://127.0.0.1:3425）监控各订阅窗口剩余额度、余额、重置时间、实时并发与 30 日用量。
 // API 协议来自开源项目 yetone/magpie（GET /v1/magpie/quotas?kept=1, /api/hello, /v1/magpie/usage, /v1/magpie/concurrency）。
 let EN = false;
+const isChinese = lang => !lang || /^zh/i.test(String(lang));
 const t = (zh, en) => (EN ? en : zh);
 
 // Parse a user-pasted gateway without relying on the URL global (the card JS
@@ -99,14 +100,14 @@ const CONCURRENCY_CANDIDATES = v1SourceCandidates("v1/magpie/concurrency");
 const HELLO_CANDIDATES = apiSourceCandidates("api/hello");
 
 export function meta(a) {
-  EN = !!a && a.lang === "en";
+  EN = !isChinese(a && a.lang);
   return {
     name: t("Magpie 额度", "Magpie Quotas"),
     description: t(
       "监控本地 Magpie AI 网关的各供应商订阅窗口、余额、重置时间与 30 日调用统计",
       "Monitor local Magpie AI gateway provider quota windows, balances, reset times, and 30d usage"
     ),
-    version: "1.1.0",
+    version: "1.1.1",
     platforms: ["desktop", "mobile"],
     defaultSize: "large",
     needs: ["network"],
@@ -332,7 +333,7 @@ function shortTag(provider, name) {
 }
 
 export function render(ctx) {
-  EN = ctx && ctx.lang === "en";
+  EN = !isChinese(ctx && ctx.lang);
   const nowMs = (ctx && ctx.now) || Date.now();
   const tzOff = (ctx && ctx.tzOffset) || 0;
   const qSrc = ctx && ctx.sources && ctx.sources.quotas;

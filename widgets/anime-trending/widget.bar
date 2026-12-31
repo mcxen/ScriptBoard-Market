@@ -1,4 +1,4 @@
-<bar protocol-version="0" version="1.2.0" id="anime-trending" title="热度榜 Anime Trending"
+<bar protocol-version="0" version="1.2.1" id="anime-trending" title="热度榜 Anime Trending"
      category="life" icon="trending-up" material="glass"
      surfaces="card,panel,desktop,dock,detail" detail-layout="split"
      description="AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending 排行列出热门番剧（封面、名次、评分、热度、下一集），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。"
@@ -27,15 +27,11 @@
     let lastError = null;
     let detailShowId = 0;
 
-    // Read $metrix.lang live on every render so SetLang takes effect without
-    // recreating the persistent realm. Unknown locales (ja/ru in sandbox)
-    // fall back to English; old hosts without $metrix.t default to Chinese.
+    // Refresh the locale on render without recreating the component realm.
     let activeLang = "zh";
-    function tr(zh, en){
-      const l = String(activeLang || "zh").toLowerCase();
-      if (l.indexOf("zh") !== 0 && l !== "en") return en;
-      if ($metrix && typeof $metrix.t === "function") return $metrix.t(zh, en);
-      return l === "en" ? en : zh;
+    function tr(zh, en, ja, ru) {
+      const l = String(activeLang || "zh").toLowerCase().split(/[-_]/)[0];
+      return l === "zh" ? zh : l === "ja" ? (ja || en) : l === "ru" ? (ru || en) : en;
     }
     function pad2(n){
       if ($metrix.format && typeof $metrix.format.pad2 === "function") return $metrix.format.pad2(n);
@@ -47,14 +43,14 @@
     }
     function countdown(ms){
       const diff = ms - Date.now();
-      if (diff <= 0) return { done:true, text:tr("已更新", "Aired") };
+      if (diff <= 0) return { done:true, text:tr("已更新", "Aired", "配信済み", "Вышло") };
       const d = Math.floor(diff / 86400000);
       const h = Math.floor((diff % 86400000) / 3600000);
       const m = Math.floor((diff % 3600000) / 60000);
-      if (d > 0) return { done:false, text:tr(d + "天" + h + "时", d + "d " + h + "h") };
-      if (h > 0) return { done:false, text:tr(h + "时" + m + "分", h + "h " + m + "m") };
-      if (m > 0) return { done:false, text:tr(m + "分", m + "m") };
-      return { done:false, text:tr("即将更新", "soon") };
+      if (d > 0) return { done:false, text:tr(d + "天" + h + "时", d + "d " + h + "h", d + "日" + h + "時間", d + " д. " + h + " ч.") };
+      if (h > 0) return { done:false, text:tr(h + "时" + m + "分", h + "h " + m + "m", h + "時間" + m + "分", h + " ч. " + m + " мин.") };
+      if (m > 0) return { done:false, text:tr(m + "分", m + "m", m + "分", m + " мин.") };
+      return { done:false, text:tr("即将更新", "soon", "まもなく", "Скоро") };
     }
     function fmtCompact(n){
       n = Number(n) || 0;
@@ -205,7 +201,7 @@
           h("Text", { fontSize: 13, fontWeight: 600, singleLine: true }, s.title),
           h("Row", { gap: 8, alignItems: "center" },
             s.score ? metaText("★ " + s.score) : null,
-            metaText(tr("热度", "Trending") + " " + s.trending)
+            metaText(tr("热度", "Trending", "人気順", "Популярное") + " " + s.trending)
           ),
           // Omit the third meta line entirely when no next episode is known;
           // repeating "no info" on every row adds noise without signal.
@@ -228,24 +224,24 @@
       const rows = [];
       rows.push($ui.topBar({
         icon: "trending-up",
-        title: tr("本季热度榜", "Trending This Season"),
+        title: tr("本季热度榜", "Trending This Season", "今期の人気作", "Популярное в сезоне"),
         // Keep the header subtitle short: the No.1 row directly below already
         // shows the full title, and a long subtitle would ellipsize the title.
         subtitle: top
-          ? tr("榜首", "No.1")
-          : (loading ? tr("正在加载…", "Loading…") : tr("暂无数据", "No data")),
+          ? tr("榜首", "No.1", "1位", "№ 1")
+          : (loading ? tr("正在加载…", "Loading…", "読み込み中…", "Загрузка…") : tr("暂无数据", "No data", "データなし", "Нет данных")),
         loading: loading,
         onRefresh: function(){ refreshData(); }
       }));
       rows.push($ui.divider());
       if (lastError && shows.length) {
-        rows.push($ui.staleError(tr("刷新失败，显示缓存数据：", "Refresh failed, showing cached data: ") + lastError));
+        rows.push($ui.staleError(tr("刷新失败，显示缓存数据：", "Refresh failed, showing cached data: ", "更新できないため保存済みのデータを表示：", "Не удалось обновить. Показаны сохранённые данные: ") + lastError));
       } else if (lastError) {
         rows.push($ui.empty({
           icon: "alert-circle",
-          title: tr("热度榜获取失败", "Failed to load trending list"),
+          title: tr("热度榜获取失败", "Failed to load trending list", "人気ランキングを取得できませんでした", "Не удалось загрузить рейтинг"),
           subtitle: lastError,
-          actionLabel: tr("重试", "Retry"),
+          actionLabel: tr("重试", "Retry", "再試行", "Повторить"),
           onAction: function(){ refreshData(); }
         }));
       } else if (loading && !shows.length) {
@@ -253,8 +249,8 @@
       } else if (!shows.length) {
         rows.push($ui.empty({
           icon: "trending-up",
-          title: tr("暂无热度数据", "No trending data yet"),
-          subtitle: tr("榜单来自 AniList，刷新后自动同步", "Ranking from AniList, synced on refresh")
+          title: tr("暂无热度数据", "No trending data yet", "ランキングはまだありません", "Рейтинг пока пуст"),
+          subtitle: tr("榜单来自 AniList，刷新后自动同步", "Ranking from AniList, synced on refresh", "ランキング：AniList（更新時に同期）", "Рейтинг AniList обновляется по запросу")
         }));
       }
       shows.forEach(function(s){ rows.push(showRow(s)); });
@@ -264,8 +260,8 @@
     function renderDetail(params){
       let s = null;
       for (let i=0;i<shows.length;i++){ if (shows[i].id == params.id){ s = shows[i]; break; } }
-      if (!s) return { title: tr("详情", "Details"), backLabel: tr("返回", "Back"), body: h("Text", { fontSize: 12, textColor: "textMuted" }, tr("未找到", "Not found")) };
-      const cd = s.nextEp ? countdown(s.nextAt * 1000) : { done:true, text:tr("完结/未知", "Finished/unknown") };
+      if (!s) return { title: tr("详情", "Details", "詳細", "Подробнее"), backLabel: tr("返回", "Back", "戻る", "Назад"), body: h("Text", { fontSize: 12, textColor: "textMuted" }, tr("未找到", "Not found", "見つかりません", "Не найдено")) };
+      const cd = s.nextEp ? countdown(s.nextAt * 1000) : { done:true, text:tr("完结/未知", "Finished/unknown", "完結・不明", "Завершено или неизвестно") };
       const actions = [];
       if (s.siteUrl) {
         actions.push($ui.iconButton({
@@ -277,7 +273,7 @@
       return {
         title: s.title,
         subtitle: "#" + s.rank,
-        backLabel: tr("返回", "Back"),
+        backLabel: tr("返回", "Back", "戻る", "Назад"),
         actions: actions,
         body: h("Column", { fillWidth: true, gap: 12 },
           h("Row", { gap: 12, fillWidth: true },
@@ -287,21 +283,21 @@
                 fontSize: 30, fontWeight: 300, letterSpacing: -0.5,
                 textColor: "text", fontFeatures: ["tnum"]
               }, s.score ? (s.score + "") : "—"),
-              h("Text", { fontSize: 12, textColor: "textMuted" }, tr("综合评分", "Average score")),
+              h("Text", { fontSize: 12, textColor: "textMuted" }, tr("综合评分", "Average score", "平均評価", "Средняя оценка")),
               s.nextEp
                 ? h("Row", { gap: 8, alignItems: "center" },
                     h("Text", { fontSize: 12, textColor: "textMuted", fontFeatures: ["tnum"] }, "EP" + s.nextEp),
                     h("Text", { fontSize: 12, textColor: "textMuted", fontFeatures: ["tnum"] },
-                      cd.text + tr("后更新", " left"))
+                      cd.text + tr("后更新", " left", "後", " до выхода"))
                   )
-                : h("Text", { fontSize: 12, textColor: "textMuted" }, tr("暂无更新信息", "No upcoming episode"))
+                : h("Text", { fontSize: 12, textColor: "textMuted" }, tr("暂无更新信息", "No upcoming episode", "次の配信予定なし", "Нет сведений о следующей серии"))
             )
           ),
           $ui.divider(),
           h("Column", { fillWidth: true, gap: 2 },
-            $ui.kv(tr("热度", "Trending"), String(s.trending)),
-            $ui.kv(tr("关注", "Popularity"), fmtCompact(s.pop)),
-            $ui.kv(tr("集数", "Episodes"), s.eps ? String(s.eps) : "—")
+            $ui.kv(tr("热度", "Trending", "人気順", "Популярное"), String(s.trending)),
+            $ui.kv(tr("关注", "Popularity", "人気", "Популярность"), fmtCompact(s.pop)),
+            $ui.kv(tr("集数", "Episodes", "話数", "Серии"), s.eps ? String(s.eps) : "—")
           )
         )
       };
@@ -329,13 +325,13 @@
 
       const listBody = [];
       if (lastError && shows.length) {
-        listBody.push($ui.staleError(tr("刷新失败，显示缓存数据：", "Refresh failed, showing cached data: ") + lastError));
+        listBody.push($ui.staleError(tr("刷新失败，显示缓存数据：", "Refresh failed, showing cached data: ", "更新できないため保存済みのデータを表示：", "Не удалось обновить. Показаны сохранённые данные: ") + lastError));
       } else if (lastError) {
         listBody.push($ui.empty({
           icon: "alert-circle",
-          title: tr("热度榜获取失败", "Failed to load trending list"),
+          title: tr("热度榜获取失败", "Failed to load trending list", "人気ランキングを取得できませんでした", "Не удалось загрузить рейтинг"),
           subtitle: lastError,
-          actionLabel: tr("重试", "Retry"),
+          actionLabel: tr("重试", "Retry", "再試行", "Повторить"),
           onAction: function(){ refreshData(); }
         }));
       } else if (loading && !shows.length) {
@@ -343,8 +339,8 @@
       } else if (!shows.length) {
         listBody.push($ui.empty({
           icon: "trending-up",
-          title: tr("暂无热度数据", "No trending data yet"),
-          subtitle: tr("榜单来自 AniList，刷新后自动同步", "Ranking from AniList, synced on refresh")
+          title: tr("暂无热度数据", "No trending data yet", "ランキングはまだありません", "Рейтинг пока пуст"),
+          subtitle: tr("榜单来自 AniList，刷新后自动同步", "Ranking from AniList, synced on refresh", "ランキング：AniList（更新時に同期）", "Рейтинг AniList обновляется по запросу")
         }));
       }
       shows.forEach(function(s){
@@ -352,7 +348,7 @@
         const selected = activeShow && s.id === activeShow.id;
         const subParts = [];
         if (s.score) subParts.push("★ " + s.score);
-        subParts.push(tr("热度 ", "Trending ") + s.trending);
+        subParts.push(tr("热度 ", "Trending ", "人気順位 ", "Место ") + s.trending);
         if (cd && !cd.done) subParts.push("EP" + s.nextEp + " " + cd.text);
         listBody.push(h("Row", {
           key: "split-trend-" + s.id,
@@ -384,10 +380,10 @@
         h("Column", { fillWidth: true, padding: [14, 14, 20, 14], gap: 10 },
           $ui.topBar({
             icon: "trending-up",
-            title: tr("本季热度榜", "Trending This Season"),
+            title: tr("本季热度榜", "Trending This Season", "今期の人気作", "Популярное в сезоне"),
             subtitle: top
               ? tr("榜首 #" + top.rank, "No.1")
-              : (loading ? tr("正在加载…", "Loading…") : tr("暂无数据", "No data")),
+              : (loading ? tr("正在加载…", "Loading…", "読み込み中…", "Загрузка…") : tr("暂无数据", "No data", "データなし", "Нет данных")),
             loading: loading,
             onRefresh: function(){ refreshData(); }
           }),
@@ -403,20 +399,20 @@
             ? $ui.skeleton({ variant: "article" })
             : $ui.emptyState({
                 icon: "trending-up",
-                title: tr("选择一部番剧", "Select an anime"),
-                description: tr("在左侧热度榜中选择任意番剧查看评分、热度与下集放送倒计时。", "Pick any ranked anime on the left to inspect its score, popularity, and next episode countdown.")
+                title: tr("选择一部番剧", "Select an anime", "アニメを選択", "Выберите аниме"),
+                description: tr("在左侧热度榜中选择任意番剧查看评分、热度与下集放送倒计时。", "Pick any ranked anime on the left to inspect its score, popularity, and next episode countdown.", "左のランキングから作品を選ぶと、評価・人気・次回配信までの時間を表示します。", "Выберите аниме слева, чтобы увидеть оценку, популярность и время до следующей серии.")
               })
         );
       } else {
-        const cd = activeShow.nextEp ? countdown(activeShow.nextAt * 1000) : { done: true, text: tr("完结/未知", "Finished/unknown") };
+        const cd = activeShow.nextEp ? countdown(activeShow.nextAt * 1000) : { done: true, text: tr("完结/未知", "Finished/unknown", "完結・不明", "Завершено или неизвестно") };
         const kvItems = [
-          { icon: "flame", label: tr("热度", "Trending"), value: String(activeShow.trending) },
-          { icon: "users", label: tr("关注", "Popularity"), value: fmtCompact(activeShow.pop) },
-          { icon: "film", label: tr("集数", "Episodes"), value: activeShow.eps ? String(activeShow.eps) : "—" },
+          { icon: "flame", label: tr("热度", "Trending", "人気順", "Популярное"), value: String(activeShow.trending) },
+          { icon: "users", label: tr("关注", "Popularity", "人気", "Популярность"), value: fmtCompact(activeShow.pop) },
+          { icon: "film", label: tr("集数", "Episodes", "話数", "Серии"), value: activeShow.eps ? String(activeShow.eps) : "—" },
           {
             icon: "clock",
-            label: tr("下一集", "Next episode"),
-            value: activeShow.nextEp ? ("EP" + activeShow.nextEp + " · " + cd.text + tr("后更新", " left")) : tr("暂无更新信息", "No upcoming episode")
+            label: tr("下一集", "Next episode", "次のエピソード", "Следующая серия"),
+            value: activeShow.nextEp ? ("EP" + activeShow.nextEp + " · " + cd.text + tr("后更新", " left", "後", " до выхода")) : tr("暂无更新信息", "No upcoming episode", "次の配信予定なし", "Нет сведений о следующей серии")
           }
         ];
         rightPane = h("Scroll", { key: "trend-detail-" + activeShow.id, fillWidth: true, fillHeight: true },
@@ -425,8 +421,8 @@
               coverBox(activeShow, 128, 180),
               h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 10 },
                 h("Row", { fillWidth: true, alignItems: "center", gap: 8, wrap: true },
-                  $ui.badge("#" + activeShow.rank + " " + tr("热度榜", "Trending"), "accent"),
-                  activeShow.eps ? $ui.badge(activeShow.eps + (tr(" 集", " eps")), "neutral") : null,
+                  $ui.badge("#" + activeShow.rank + " " + tr("热度榜", "Trending", "人気順", "Популярное"), "accent"),
+                  activeShow.eps ? $ui.badge(activeShow.eps + (tr(" 集", " eps", " 話", " сер.")), "neutral") : null,
                   $ui.spacer(),
                   activeShow.siteUrl
                     ? h("Button", {
@@ -443,7 +439,7 @@
                     fontSize: 36, fontWeight: 300, letterSpacing: -1.0,
                     textColor: "text", fontFeatures: ["tnum"]
                   }, activeShow.score ? (activeShow.score + "") : "—"),
-                  h("Text", { fontSize: 13, textColor: "textMuted" }, tr("综合评分 / 100", "Average score / 100"))
+                  h("Text", { fontSize: 13, textColor: "textMuted" }, tr("综合评分 / 100", "Average score / 100", "平均評価 / 100", "Средняя оценка / 100"))
                 )
               )
             ),
@@ -469,8 +465,8 @@
         collapseWidth: 680,
         activeDetail: Boolean(detailShowId),
         detailKey: activeShow ? String(activeShow.id) : "",
-        detailTitle: activeShow ? activeShow.title : tr("本季热度榜", "Trending This Season"),
-        backLabel: tr("返回", "Back"),
+        detailTitle: activeShow ? activeShow.title : tr("本季热度榜", "Trending This Season", "今期の人気作", "Популярное в сезоне"),
+        backLabel: tr("返回", "Back", "戻る", "Назад"),
         onBack: function(){
           detailShowId = 0;
           $metrix.invalidate();
@@ -485,20 +481,20 @@
       render(env){
         if (env && env.lang) activeLang = String(env.lang);
         const top = shows[0];
-        let trayTitle = tr("热度榜", "Trending");
-        let trayTip = tr("本季热度榜", "Trending This Season");
+        let trayTitle = tr("热度榜", "Trending", "人気順", "Популярное");
+        let trayTip = tr("本季热度榜", "Trending This Season", "今期の人気作", "Популярное в сезоне");
         if (top){
           trayTitle = trayTitleFor(top.rank, top.title);
-          trayTip = tr("热度第一：", "No.1: ") + top.title + " ★" + top.score;
+          trayTip = tr("热度第一：", "No.1: ", "1位：", "№ 1: ") + top.title + " ★" + top.score;
         } else if (lastError){
           trayTitle = "!";
-          trayTip = tr("抓取失败", "Fetch failed");
+          trayTip = tr("抓取失败", "Fetch failed", "取得できませんでした", "Не удалось загрузить");
         }
         const ranking = (limit) => h("Column", { fillWidth: true, padding: 12, gap: 9 },
           h("Row", { fillWidth: true, alignItems: "center" },
-            h("Text", { grow: 1, fontSize: 12, textColor: "textMuted" }, tr("本季热度榜", "Season ranking")),
-            lastError ? $ui.badge(top ? tr("缓存", "Cached") : tr("暂不可用", "Unavailable"), "warning") : null),
-          !top ? h("Text", { fontSize: 14 }, loading ? tr("更新中…", "Updating…") : tr("暂无排行", "No ranking yet")) : null,
+            h("Text", { grow: 1, fontSize: 12, textColor: "textMuted" }, tr("本季热度榜", "Season ranking", "今期ランキング", "Рейтинг сезона")),
+            lastError ? $ui.badge(top ? tr("缓存", "Cached", "キャッシュ", "Из кеша") : tr("暂不可用", "Unavailable", "利用できません", "Недоступно"), "warning") : null),
+          !top ? h("Text", { fontSize: 14 }, loading ? tr("更新中…", "Updating…", "更新中…", "Обновление…") : tr("暂无排行", "No ranking yet", "ランキングはまだありません", "Рейтинг пока пуст")) : null,
           shows.slice(0,limit).map((item, i) =>
             h("Row", { key: "rank-" + item.id, fillWidth: true, alignItems: "center", gap: 8 },
               h("Text", { fontSize: 13, fontWeight: 700, textColor: i ? "textMuted" : "accent", width: 20 }, String(item.rank).padStart(2, "0")),

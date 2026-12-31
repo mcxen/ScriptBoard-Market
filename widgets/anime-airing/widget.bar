@@ -1,4 +1,4 @@
-<bar protocol-version="0" version="1.2.0" id="anime-airing" title="放送日历 Anime Airing"
+<bar protocol-version="0" version="1.2.1" id="anime-airing" title="放送日历 Anime Airing"
      category="life" icon="calendar-days" material="glass"
      surfaces="card,panel,desktop,dock,detail" detail-layout="split"
      description="AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（含封面、标题、集数、评分、更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。"
@@ -40,15 +40,11 @@
     let queuedSort = null;
     let detailShowId = 0;
 
-    // Read $metrix.lang live on every render so SetLang takes effect without
-    // recreating the persistent realm. Unknown locales (ja/ru in sandbox)
-    // fall back to English, matching $metrix.t semantics.
+    // Refresh the locale on render without recreating the component realm.
     let activeLang = "zh";
-    function tr(zh, en){
-      const l = String(activeLang || "zh").toLowerCase();
-      if (l.indexOf("zh") !== 0 && l !== "en") return en;
-      if ($metrix && typeof $metrix.t === "function") return $metrix.t(zh, en);
-      return l === "en" ? en : zh;
+    function tr(zh, en, ja, ru) {
+      const l = String(activeLang || "zh").toLowerCase().split(/[-_]/)[0];
+      return l === "zh" ? zh : l === "ja" ? (ja || en) : l === "ru" ? (ru || en) : en;
     }
     function pad2(n){
       if ($metrix.format && typeof $metrix.format.pad2 === "function") return $metrix.format.pad2(n);
@@ -60,14 +56,14 @@
     }
     function countdown(ms){
       const diff = ms - Date.now();
-      if (diff <= 0) return { done:true, text:tr("已更新", "Aired") };
+      if (diff <= 0) return { done:true, text:tr("已更新", "Aired", "配信済み", "Вышло") };
       const d = Math.floor(diff / 86400000);
       const h = Math.floor((diff % 86400000) / 3600000);
       const m = Math.floor((diff % 3600000) / 60000);
-      if (d > 0) return { done:false, text:tr(d + "天" + h + "时", d + "d " + h + "h") };
-      if (h > 0) return { done:false, text:tr(h + "时" + m + "分", h + "h " + m + "m") };
-      if (m > 0) return { done:false, text:tr(m + "分", m + "m") };
-      return { done:false, text:tr("即将更新", "soon") };
+      if (d > 0) return { done:false, text:tr(d + "天" + h + "时", d + "d " + h + "h", d + "日" + h + "時間", d + " д. " + h + " ч.") };
+      if (h > 0) return { done:false, text:tr(h + "时" + m + "分", h + "h " + m + "m", h + "時間" + m + "分", h + " ч. " + m + " мин.") };
+      if (m > 0) return { done:false, text:tr(m + "分", m + "m", m + "分", m + " мин.") };
+      return { done:false, text:tr("即将更新", "soon", "まもなく", "Скоро") };
     }
     function countdownTone(ms, done){
       if (done) return "success";
@@ -275,12 +271,12 @@
       const rows = [];
       rows.push($ui.topBar({
         icon: "calendar-days",
-        title: tr("今日放送", "Airing Today"),
+        title: tr("今日放送", "Airing Today", "本日の配信", "Сегодня"),
         subtitle: shows.length
-          ? tr(shows.length + " 部即将更新", shows.length + " upcoming")
+          ? tr(shows.length + " 部即将更新", shows.length + " upcoming", "配信予定 " + shows.length + " 件", "Скоро: " + shows.length)
           : (lastError
-              ? tr("刷新失败", "Refresh failed")
-              : (loading ? tr("正在加载…", "Loading…") : tr("暂无数据", "No data"))),
+              ? tr("刷新失败", "Refresh failed", "更新できませんでした", "Не удалось обновить")
+              : (loading ? tr("正在加载…", "Loading…", "読み込み中…", "Загрузка…") : tr("暂无数据", "No data", "データなし", "Нет данных"))),
         loading: loading,
         onRefresh: retryRefresh
       }));
@@ -288,13 +284,13 @@
       // With cached rows, use the persistent stale banner so the old data is
       // clearly marked as stale rather than silently presented as live.
       if (lastError && shows.length) {
-        rows.push($ui.staleError(tr("刷新失败，显示缓存数据：", "Refresh failed, showing cached data: ") + lastError));
+        rows.push($ui.staleError(tr("刷新失败，显示缓存数据：", "Refresh failed, showing cached data: ", "更新できないため保存済みのデータを表示：", "Не удалось обновить. Показаны сохранённые данные: ") + lastError));
       } else if (lastError) {
         rows.push($ui.empty({
           icon: "alert-circle",
-          title: tr("放送数据获取失败", "Failed to load airing schedule"),
+          title: tr("放送数据获取失败", "Failed to load airing schedule", "配信予定を取得できませんでした", "Не удалось загрузить расписание"),
           subtitle: lastError,
-          actionLabel: tr("重试", "Retry"),
+          actionLabel: tr("重试", "Retry", "再試行", "Повторить"),
           onAction: retryRefresh
         }));
       } else if (loading && !shows.length) {
@@ -302,8 +298,8 @@
       } else if (!shows.length) {
         rows.push($ui.empty({
           icon: "calendar-days",
-          title: tr("未来 24 小时暂无更新", "No episodes in the next 24 hours"),
-          subtitle: tr("排期来自 AniList，刷新后自动同步", "Schedule from AniList, synced on refresh")
+          title: tr("未来 24 小时暂无更新", "No episodes in the next 24 hours", "今後24時間の配信予定はありません", "В ближайшие 24 часа серий нет"),
+          subtitle: tr("排期来自 AniList，刷新后自动同步", "Schedule from AniList, synced on refresh", "配信予定：AniList（更新時に同期）", "Расписание AniList обновляется по запросу")
         }));
       }
       shows.forEach(function(s){ rows.push(showRow(s)); });
@@ -313,7 +309,7 @@
     function renderDetail(params){
       let s = null;
       for (let i=0;i<shows.length;i++){ if (shows[i].id == params.id){ s = shows[i]; break; } }
-      if (!s) return { title: tr("详情", "Details"), backLabel: tr("返回", "Back"), body: h("Text", { fontSize: 12, textColor: "textMuted" }, tr("未找到", "Not found")) };
+      if (!s) return { title: tr("详情", "Details", "詳細", "Подробнее"), backLabel: tr("返回", "Back", "戻る", "Назад"), body: h("Text", { fontSize: 12, textColor: "textMuted" }, tr("未找到", "Not found", "見つかりません", "Не найдено")) };
       const cd = countdown(s.airingAt * 1000);
       const actions = [];
       if (s.siteUrl) {
@@ -328,7 +324,7 @@
         // EP and full schedule live in the body; keep the nav subtitle short
         // so long titles do not squeeze the back button.
         subtitle: cd.text,
-        backLabel: tr("返回", "Back"),
+        backLabel: tr("返回", "Back", "戻る", "Назад"),
         actions: actions,
         body: h("Column", { fillWidth: true, gap: 12 },
           h("Row", { gap: 12, fillWidth: true },
@@ -337,9 +333,9 @@
               h("Text", {
                 fontSize: 30, fontWeight: 300, letterSpacing: -0.5,
                 textColor: cd.done ? "success" : "accent", fontFeatures: ["tnum"]
-              }, cd.done ? tr("已更新", "Aired") : cd.text),
+              }, cd.done ? tr("已更新", "Aired", "配信済み", "Вышло") : cd.text),
               h("Text", { fontSize: 12, textColor: "textMuted", fontFeatures: ["tnum"] },
-                timeLabel(s.airingAt) + " " + tr("更新", "airing")),
+                timeLabel(s.airingAt) + " " + tr("更新", "airing", "配信", "выход")),
               h("Row", { gap: 10, alignItems: "center" },
                 h("Text", { fontSize: 12, textColor: "textMuted", fontFeatures: ["tnum"] }, "EP" + s.ep),
                 s.score ? h("Text", { fontSize: 12, textColor: "textMuted", fontFeatures: ["tnum"] }, "★ " + s.score) : null
@@ -348,9 +344,9 @@
           ),
           $ui.divider(),
           h("Column", { fillWidth: true, gap: 2 },
-            $ui.kv(tr("评分", "Score"), s.score ? (s.score + " / 100") : "—"),
-            $ui.kv(tr("热度", "Popularity"), fmtCompact(s.pop)),
-            $ui.kv(tr("集数", "Episodes"), "EP" + s.ep)
+            $ui.kv(tr("评分", "Score", "評価", "Оценка"), s.score ? (s.score + " / 100") : "—"),
+            $ui.kv(tr("热度", "Popularity", "人気", "Популярность"), fmtCompact(s.pop)),
+            $ui.kv(tr("集数", "Episodes", "話数", "Серии"), "EP" + s.ep)
           )
         )
       };
@@ -367,13 +363,13 @@
 
       const listBody = [];
       if (lastError && shows.length) {
-        listBody.push($ui.staleError(tr("刷新失败，显示缓存数据：", "Refresh failed, showing cached data: ") + lastError));
+        listBody.push($ui.staleError(tr("刷新失败，显示缓存数据：", "Refresh failed, showing cached data: ", "更新できないため保存済みのデータを表示：", "Не удалось обновить. Показаны сохранённые данные: ") + lastError));
       } else if (lastError) {
         listBody.push($ui.empty({
           icon: "alert-circle",
-          title: tr("放送数据获取失败", "Failed to load airing schedule"),
+          title: tr("放送数据获取失败", "Failed to load airing schedule", "配信予定を取得できませんでした", "Не удалось загрузить расписание"),
           subtitle: lastError,
-          actionLabel: tr("重试", "Retry"),
+          actionLabel: tr("重试", "Retry", "再試行", "Повторить"),
           onAction: retryRefresh
         }));
       } else if (loading && !shows.length) {
@@ -381,8 +377,8 @@
       } else if (!shows.length) {
         listBody.push($ui.empty({
           icon: "calendar-days",
-          title: tr("未来 24 小时暂无更新", "No episodes in the next 24 hours"),
-          subtitle: tr("排期来自 AniList，刷新后自动同步", "Schedule from AniList, synced on refresh")
+          title: tr("未来 24 小时暂无更新", "No episodes in the next 24 hours", "今後24時間の配信予定はありません", "В ближайшие 24 часа серий нет"),
+          subtitle: tr("排期来自 AniList，刷新后自动同步", "Schedule from AniList, synced on refresh", "配信予定：AniList（更新時に同期）", "Расписание AniList обновляется по запросу")
         }));
       }
       shows.forEach(function(s){
@@ -423,10 +419,10 @@
         h("Column", { fillWidth: true, padding: [14, 14, 20, 14], gap: 10 },
           $ui.topBar({
             icon: "calendar-days",
-            title: tr("今日放送", "Airing Today"),
+            title: tr("今日放送", "Airing Today", "本日の配信", "Сегодня"),
             subtitle: shows.length
-              ? tr(shows.length + " 部即将更新", shows.length + " upcoming")
-              : (lastError ? tr("刷新失败", "Refresh failed") : (loading ? tr("正在加载…", "Loading…") : tr("暂无数据", "No data"))),
+              ? tr(shows.length + " 部即将更新", shows.length + " upcoming", "配信予定 " + shows.length + " 件", "Скоро: " + shows.length)
+              : (lastError ? tr("刷新失败", "Refresh failed", "更新できませんでした", "Не удалось обновить") : (loading ? tr("正在加载…", "Loading…", "読み込み中…", "Загрузка…") : tr("暂无数据", "No data", "データなし", "Нет данных"))),
             loading: loading,
             onRefresh: retryRefresh
           }),
@@ -442,17 +438,17 @@
             ? $ui.skeleton({ variant: "article" })
             : $ui.emptyState({
                 icon: "calendar-days",
-                title: tr("选择一部番剧", "Select an anime"),
-                description: tr("在左侧放送排期中选择任意番剧查看开播倒计时、评分与 AniList 详情。", "Pick any show on the left to inspect its airing countdown, score, and AniList details.")
+                title: tr("选择一部番剧", "Select an anime", "アニメを選択", "Выберите аниме"),
+                description: tr("在左侧放送排期中选择任意番剧查看开播倒计时、评分与 AniList 详情。", "Pick any show on the left to inspect its airing countdown, score, and AniList details.", "左のリストから作品を選ぶと、配信までの時間や評価、AniList の詳細を表示します。", "Выберите аниме слева, чтобы увидеть время до выхода, оценку и сведения AniList.")
               })
         );
       } else {
         const cd = countdown(activeShow.airingAt * 1000);
         const kvItems = [
-          { icon: "film", label: tr("集数", "Episode"), value: "EP" + activeShow.ep },
-          { icon: "star", label: tr("评分", "Score"), value: activeShow.score ? (activeShow.score + " / 100") : "—" },
-          { icon: "users", label: tr("热度", "Popularity"), value: fmtCompact(activeShow.pop) },
-          { icon: "clock", label: tr("更新时间", "Airing time"), value: timeLabel(activeShow.airingAt) }
+          { icon: "film", label: tr("集数", "Episode", "話", "Серия"), value: "EP" + activeShow.ep },
+          { icon: "star", label: tr("评分", "Score", "評価", "Оценка"), value: activeShow.score ? (activeShow.score + " / 100") : "—" },
+          { icon: "users", label: tr("热度", "Popularity", "人気", "Популярность"), value: fmtCompact(activeShow.pop) },
+          { icon: "clock", label: tr("更新时间", "Airing time", "配信日時", "Время выхода"), value: timeLabel(activeShow.airingAt) }
         ];
         rightPane = h("Scroll", { key: "air-detail-" + activeShow.id, fillWidth: true, fillHeight: true },
           h("Column", { fillWidth: true, padding: [20, 24, 24, 24], gap: 16 },
@@ -460,7 +456,7 @@
               coverBox(activeShow, 128, 180),
               h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 10 },
                 h("Row", { fillWidth: true, alignItems: "center", gap: 8, wrap: true },
-                  $ui.badge(cd.done ? tr("已更新", "Aired") : tr("即将放送", "Upcoming"), cd.done ? "success" : "accent"),
+                  $ui.badge(cd.done ? tr("已更新", "Aired", "配信済み", "Вышло") : tr("即将放送", "Upcoming", "配信予定", "Скоро"), cd.done ? "success" : "accent"),
                   $ui.badge("EP" + activeShow.ep, "neutral"),
                   $ui.spacer(),
                   activeShow.siteUrl
@@ -476,9 +472,9 @@
                 h("Text", {
                   fontSize: 36, fontWeight: 300, letterSpacing: -1.0,
                   textColor: cd.done ? "success" : "accent", fontFeatures: ["tnum"]
-                }, cd.done ? tr("已更新", "Aired") : cd.text),
+                }, cd.done ? tr("已更新", "Aired", "配信済み", "Вышло") : cd.text),
                 h("Text", { fontSize: 13, textColor: "textMuted", fontFeatures: ["tnum"] },
-                  timeLabel(activeShow.airingAt) + " " + tr("更新", "airing")
+                  timeLabel(activeShow.airingAt) + " " + tr("更新", "airing", "配信", "выход")
                 )
               )
             ),
@@ -504,8 +500,8 @@
         collapseWidth: 680,
         activeDetail: Boolean(detailShowId),
         detailKey: activeShow ? String(activeShow.id) : "",
-        detailTitle: activeShow ? activeShow.title : tr("今日放送", "Airing Today"),
-        backLabel: tr("返回", "Back"),
+        detailTitle: activeShow ? activeShow.title : tr("今日放送", "Airing Today", "本日の配信", "Сегодня"),
+        backLabel: tr("返回", "Back", "戻る", "Назад"),
         onBack: function(){
           detailShowId = 0;
           $metrix.invalidate();
@@ -522,21 +518,21 @@
         if (env && env.inputs) sortValue = resolveSort(env.inputs);
         const n = nextShow();
         let trayTitle = "Anime";
-        let trayTip = tr("放送日历", "Airing Calendar");
+        let trayTip = tr("放送日历", "Airing Calendar", "配信カレンダー", "Расписание аниме");
         if (n){
           const cd = countdown(n.airingAt * 1000);
           trayTitle = "▶ " + cd.text;
           trayTip = n.title + ", EP" + n.ep + " " + timeLabel(n.airingAt);
         } else if (lastError){
-          trayTitle = "▶ !"; trayTip = tr("抓取失败", "Fetch failed");
+          trayTitle = "▶ !"; trayTip = tr("抓取失败", "Fetch failed", "取得できませんでした", "Не удалось загрузить");
         }
         // The list may be sorted by popularity. The glance always follows airtime.
         const upcoming = shows.filter(s => s.airingAt * 1000 > Date.now()).sort((a,b) => a.airingAt - b.airingAt);
         const schedule = (limit) => h("Column", { fillWidth: true, padding: 12, gap: 8 },
           h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
-            h("Text", { grow: 1, fontSize: 12, textColor: "textMuted" }, tr("即将放送", "Up next")),
-            lastError ? $ui.badge(upcoming.length ? tr("缓存", "Cached") : tr("暂不可用", "Unavailable"), "warning") : null),
-          !upcoming.length ? h("Text", { fontSize: 15 }, loading ? tr("更新中…", "Updating…") : tr("暂无排期", "Nothing scheduled")) : null,
+            h("Text", { grow: 1, fontSize: 12, textColor: "textMuted" }, tr("即将放送", "Up next", "次の配信", "Далее")),
+            lastError ? $ui.badge(upcoming.length ? tr("缓存", "Cached", "キャッシュ", "Из кеша") : tr("暂不可用", "Unavailable", "利用できません", "Недоступно"), "warning") : null),
+          !upcoming.length ? h("Text", { fontSize: 15 }, loading ? tr("更新中…", "Updating…", "更新中…", "Обновление…") : tr("暂无排期", "Nothing scheduled", "配信予定なし", "Нет запланированных серий")) : null,
           upcoming.slice(0,limit).map((item, i) =>
             h("Column", { key: "air-" + item.id, gap: 3, fillWidth: true },
               h("Row", { gap: 6, fillWidth: true, alignItems: "center" },

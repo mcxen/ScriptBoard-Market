@@ -1,5 +1,5 @@
 <bar protocol-version="0"
-     version="1.5.0"
+     version="1.5.1"
      id="world-clock-map"
      title="世界时钟 · 地图"
      category="life"
@@ -16,20 +16,22 @@
     // iana is the real IANA zone used by $metrix.zonedTime (DST-aware);
     // tz/offsetMin are the legacy fixed-offset fallback for old hosts.
     const CITIES = [
-      { id: "beijing",      code: "BJ",  name: "北京",   en: "Beijing",     region: "中国",     regionEn: "China",        iana: "Asia/Shanghai",     tz: "UTC+8",  offsetMin: 480,  lat: 39.90,  lon: 116.41 },
-      { id: "tokyo",        code: "TYO", name: "东京",   en: "Tokyo",       region: "日本",     regionEn: "Japan",        iana: "Asia/Tokyo",        tz: "UTC+9",  offsetMin: 540,  lat: 35.68,  lon: 139.69 },
-      { id: "singapore",    code: "SGP", name: "新加坡", en: "Singapore",   region: "新加坡",   regionEn: "Singapore",    iana: "Asia/Singapore",    tz: "UTC+8",  offsetMin: 480,  lat: 1.35,   lon: 103.82 },
-      { id: "dubai",        code: "DXB", name: "迪拜",   en: "Dubai",       region: "阿联酋",   regionEn: "UAE",          iana: "Asia/Dubai",        tz: "UTC+4",  offsetMin: 240,  lat: 25.20,  lon: 55.27 },
-      { id: "kolkata",      code: "CCU", name: "加尔各答", en: "Kolkata",    region: "印度",     regionEn: "India",        iana: "Asia/Kolkata",      tz: "UTC+5:30", offsetMin: 330, lat: 22.57,  lon: 88.36 },
-      { id: "london",       code: "LDN", name: "伦敦",   en: "London",      region: "英国",     regionEn: "UK",           iana: "Europe/London",     tz: "UTC+0",  offsetMin: 0,    lat: 51.51,  lon: -0.13 },
-      { id: "paris",        code: "PAR", name: "巴黎",   en: "Paris",       region: "法国",     regionEn: "France",       iana: "Europe/Paris",      tz: "UTC+1",  offsetMin: 60,   lat: 48.86,  lon: 2.35 },
-      { id: "newyork",      code: "NYC", name: "纽约",   en: "New York",    region: "美国",     regionEn: "USA",          iana: "America/New_York",  tz: "UTC-5",  offsetMin: -300, lat: 40.71,  lon: -74.01 },
-      { id: "sanfrancisco", code: "SFO", name: "旧金山", en: "San Francisco", region: "美国",   regionEn: "USA",          iana: "America/Los_Angeles", tz: "UTC-8", offsetMin: -480, lat: 37.77,  lon: -122.42 },
-      { id: "sydney",       code: "SYD", name: "悉尼",   en: "Sydney",      region: "澳大利亚", regionEn: "Australia",    iana: "Australia/Sydney",  tz: "UTC+11", offsetMin: 660,  lat: -33.87, lon: 151.21 }
+      { id: "beijing",      code: "BJ",  name: "北京",   en: "Beijing",     region: "中国",     regionEn: "China", ja: "北京", ru: "Пекин", regionJa: "中国", regionRu: "Китай",        iana: "Asia/Shanghai",     tz: "UTC+8",  offsetMin: 480,  lat: 39.90,  lon: 116.41 },
+      { id: "tokyo",        code: "TYO", name: "东京",   en: "Tokyo",       region: "日本",     regionEn: "Japan", ja: "東京", ru: "Токио", regionJa: "日本", regionRu: "Япония",        iana: "Asia/Tokyo",        tz: "UTC+9",  offsetMin: 540,  lat: 35.68,  lon: 139.69 },
+      { id: "singapore",    code: "SGP", name: "新加坡", en: "Singapore",   region: "新加坡",   regionEn: "Singapore", ja: "シンガポール", ru: "Сингапур", regionJa: "シンガポール", regionRu: "Сингапур",    iana: "Asia/Singapore",    tz: "UTC+8",  offsetMin: 480,  lat: 1.35,   lon: 103.82 },
+      { id: "dubai",        code: "DXB", name: "迪拜",   en: "Dubai",       region: "阿联酋",   regionEn: "UAE", ja: "ドバイ", ru: "Дубай", regionJa: "アラブ首長国連邦", regionRu: "ОАЭ",          iana: "Asia/Dubai",        tz: "UTC+4",  offsetMin: 240,  lat: 25.20,  lon: 55.27 },
+      { id: "kolkata",      code: "CCU", name: "加尔各答", en: "Kolkata",    region: "印度",     regionEn: "India", ja: "コルカタ", ru: "Калькутта", regionJa: "インド", regionRu: "Индия",        iana: "Asia/Kolkata",      tz: "UTC+5:30", offsetMin: 330, lat: 22.57,  lon: 88.36 },
+      { id: "london",       code: "LDN", name: "伦敦",   en: "London",      region: "英国",     regionEn: "UK", ja: "ロンドン", ru: "Лондон", regionJa: "英国", regionRu: "Великобритания",           iana: "Europe/London",     tz: "UTC+0",  offsetMin: 0,    lat: 51.51,  lon: -0.13 },
+      { id: "paris",        code: "PAR", name: "巴黎",   en: "Paris",       region: "法国",     regionEn: "France", ja: "パリ", ru: "Париж", regionJa: "フランス", regionRu: "Франция",       iana: "Europe/Paris",      tz: "UTC+1",  offsetMin: 60,   lat: 48.86,  lon: 2.35 },
+      { id: "newyork",      code: "NYC", name: "纽约",   en: "New York",    region: "美国",     regionEn: "USA", ja: "ニューヨーク", ru: "Нью-Йорк", regionJa: "米国", regionRu: "США",          iana: "America/New_York",  tz: "UTC-5",  offsetMin: -300, lat: 40.71,  lon: -74.01 },
+      { id: "sanfrancisco", code: "SFO", name: "旧金山", en: "San Francisco", region: "美国",   regionEn: "USA", ja: "サンフランシスコ", ru: "Сан-Франциско", regionJa: "米国", regionRu: "США",          iana: "America/Los_Angeles", tz: "UTC-8", offsetMin: -480, lat: 37.77,  lon: -122.42 },
+      { id: "sydney",       code: "SYD", name: "悉尼",   en: "Sydney",      region: "澳大利亚", regionEn: "Australia", ja: "シドニー", ru: "Сидней", regionJa: "オーストラリア", regionRu: "Австралия",    iana: "Australia/Sydney",  tz: "UTC+11", offsetMin: 660,  lat: -33.87, lon: 151.21 }
     ];
 
     const WEEKDAYS_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
     const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const WEEKDAYS_JA = ["日", "月", "火", "水", "木", "金", "土"];
+    const WEEKDAYS_RU = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
 
     // ---- Compatibility shims for older hosts (missing $ui.nav / $metrix.t / storage) ----
     const ui = (typeof $ui !== "undefined" && $ui) ? $ui : null;
@@ -86,7 +88,7 @@
     function uiWorldMap(o) {
       if (ui && typeof ui.worldMap === "function") return ui.worldMap(o);
       return h("Box", { fillWidth: true, height: o.height || 152, radius: 10, background: "surfaceSubtle" },
-        h("Text", { fontSize: 11, textColor: "textMuted", align: "center" }, "World map unavailable on this host"));
+        h("Text", { fontSize: 11, textColor: "textMuted", align: "center" }, tr("此版本无法显示世界地图", "World map unavailable on this host", "このホストでは世界地図を表示できません", "Карта мира недоступна в этой версии")));
     }
 
     let pinnedId = "beijing";
@@ -95,21 +97,18 @@
     let copied = false;
     let detailCityId = "";
 
-    // Live language helper: $metrix.t reads the current lang on every call when
-    // available; old hosts fall back to env.lang / built-in zh-en dictionaries.
-    function isEn() {
-      let l = envLang || "zh";
-      try { if (typeof $metrix !== "undefined" && $metrix && $metrix.lang) l = $metrix.lang; } catch (_) {}
-      return !/^zh/i.test(String(l));
+    // Read the host locale live, with env.lang for older hosts.
+    function locale() {
+      const value = (typeof $metrix !== "undefined" && $metrix && $metrix.lang) || envLang || "zh";
+      const lang = String(value).toLowerCase().split(/[-_]/)[0];
+      return lang === "zh" || lang === "ja" || lang === "ru" ? lang : "en";
     }
-    function tr(zh, en) {
-      try {
-        if (typeof $metrix !== "undefined" && $metrix && typeof $metrix.t === "function") return $metrix.t(zh, en);
-      } catch (_) { /* fall through */ }
-      return isEn() ? en : zh;
+    function tr(zh, en, ja, ru) {
+      const lang = locale();
+      return lang === "zh" ? zh : lang === "ja" ? (ja || en) : lang === "ru" ? (ru || en) : en;
     }
-    function cityName(c) { return tr(c.name, c.en || c.name); }
-    function regionName(c) { return tr(c.region, c.regionEn || c.region); }
+    function cityName(c) { return tr(c.name, c.en || c.name, c.ja, c.ru); }
+    function regionName(c) { return tr(c.region, c.regionEn || c.region, c.regionJa, c.regionRu); }
 
     function pad2(n) {
       try {
@@ -215,10 +214,10 @@
     }
 
     function formatDayPhase(hour) {
-      if (hour >= 6 && hour < 9)   return { label: tr("清晨", "Dawn"), icon: "sun",  color: "warning" };
-      if (hour >= 9 && hour < 17)  return { label: tr("白天", "Day"), icon: "sun",  color: "warning" };
-      if (hour >= 17 && hour < 20) return { label: tr("黄昏", "Dusk"), icon: "sun",  color: "warning" };
-      return { label: tr("夜晚", "Night"), icon: "moon", color: "accent" };
+      if (hour >= 6 && hour < 9)   return { label: tr("清晨", "Dawn", "早朝", "Рассвет"), icon: "sun",  color: "warning" };
+      if (hour >= 9 && hour < 17)  return { label: tr("白天", "Day", "昼", "День"), icon: "sun",  color: "warning" };
+      if (hour >= 17 && hour < 20) return { label: tr("黄昏", "Dusk", "夕暮れ", "Сумерки"), icon: "sun",  color: "warning" };
+      return { label: tr("夜晚", "Night", "夜", "Ночь"), icon: "moon", color: "accent" };
     }
 
     function formatDiffHours(city, nowMs, cityOffsetMin) {
@@ -226,7 +225,7 @@
       try { localOffsetMin = -new Date(nowMs).getTimezoneOffset(); } catch (_) { localOffsetMin = 0; }
       const cityMin = typeof cityOffsetMin === "number" ? cityOffsetMin : city.offsetMin;
       const diffMin = cityMin - localOffsetMin;
-      if (diffMin === 0) return tr("本地", "Local");
+      if (diffMin === 0) return tr("本地", "Local", "現地時刻", "Местное время");
       const sign = diffMin > 0 ? "+" : "-";
       const absH = Math.abs(diffMin) / 60;
       const hStr = Math.floor(absH) === absH ? String(absH) : absH.toFixed(1);
@@ -234,10 +233,10 @@
     }
 
     function formatDateLabel(p) {
-      const wd = (isEn() ? WEEKDAYS_EN : WEEKDAYS_ZH)[p.weekday];
-      return isEn()
-        ? wd + ", " + p.month + " " + p.day
-        : p.month + "月" + p.day + "日 " + wd;
+      return tr(p.month + "月" + p.day + "日 " + WEEKDAYS_ZH[p.weekday],
+        WEEKDAYS_EN[p.weekday] + ", " + p.month + " " + p.day,
+        p.month + "月" + p.day + "日 (" + WEEKDAYS_JA[p.weekday] + ")",
+        WEEKDAYS_RU[p.weekday] + ", " + pad2(p.day) + "." + pad2(p.month));
     }
 
     function formatLat(city) {
@@ -299,8 +298,8 @@
             icon: "lucide:globe",
             tooltip: cityName(pinned) + " " + formatClock(pinnedP, false) + " (" + formatOffsetLabel(pinnedP.offsetMinutes) + abbrSuffix(pinnedP) + ")",
             menu: [
-              { label: use12h ? tr("切换为 24 小时制", "Switch to 24-hour") : tr("切换为 12 小时制", "Switch to 12-hour"), onClick: toggle12h },
-              { label: mapStyle === "dots" ? tr("切换为矢量轮廓地图", "Switch to vector map") : tr("切换为点阵世界地图", "Switch to dot map"), onClick: toggleMapStyle },
+              { label: use12h ? tr("切换为 24 小时制", "Switch to 24-hour", "24時間表示に切り替え", "24-часовой формат") : tr("切换为 12 小时制", "Switch to 12-hour", "12時間表示に切り替え", "12-часовой формат"), onClick: toggle12h },
+              { label: mapStyle === "dots" ? tr("切换为矢量轮廓地图", "Switch to vector map", "輪郭地図に切り替え", "Векторная карта") : tr("切换为点阵世界地图", "Switch to dot map", "ドット地図に切り替え", "Точечная карта"), onClick: toggleMapStyle },
               { separator: true },
               ...CITIES.slice(0, 5).map(c => {
                 const cp = zoneParts(c, nowMs);
@@ -315,7 +314,7 @@
             list: () => h("Column", { fillWidth: true, gap: 10 },
               h("Row", { fillWidth: true, alignItems: "center", gap: 6, height: 26 },
                 h("Icon", { name: "globe", fontSize: 13, textColor: "textMuted" }),
-                h("Text", { fontSize: 13, fontWeight: 600, textColor: "text", singleLine: true }, tr("世界时钟", "World Clock")),
+                h("Text", { fontSize: 13, fontWeight: 600, textColor: "text", singleLine: true }, tr("世界时钟", "World Clock", "世界時計", "Мировые часы")),
                 h("Text", { fontSize: 12, fontFeatures: "tnum", textColor: "textMuted", singleLine: true }, "UTC " + pad2(utcD.getUTCHours()) + ":" + pad2(utcD.getUTCMinutes())),
                 h("Spacer"),
                 h("Row", {
@@ -326,7 +325,7 @@
                   radius: 6,
                   hover: { background: "surfaceHover" },
                   pressed: { background: "surfacePressed" },
-                  tooltip: tr("切换 12/24 小时制", "Switch 12/24-hour"),
+                  tooltip: tr("切换 12/24 小时制", "Switch 12/24-hour", "12/24時間表示を切り替え", "Переключить формат 12/24 ч"),
                   onClick: toggle12h
                 }, h("Text", { fontSize: 11.5, fontWeight: 500, fontFeatures: "tnum", textColor: "textMuted" }, use12h ? "12h" : "24h"))
               ),
@@ -390,7 +389,7 @@
                   key: "toggleMapStyle",
                   icon: "layers",
                   color: mapStyle === "vector" ? "accent" : "textMuted",
-                  tooltip: mapStyle === "dots" ? tr("切换为矢量轮廓地图", "Switch to vector map") : tr("切换为点阵世界地图", "Switch to dot map"),
+                  tooltip: mapStyle === "dots" ? tr("切换为矢量轮廓地图", "Switch to vector map", "輪郭地図に切り替え", "Векторная карта") : tr("切换为点阵世界地图", "Switch to dot map", "ドット地図に切り替え", "Точечная карта"),
                   onClick: toggleMapStyle
                 }),
                 uiIconButton({
@@ -398,14 +397,14 @@
                   icon: "pin",
                   color: isPinned ? "accent" : "textMuted",
                   background: isPinned ? "accentSurface" : "",
-                  tooltip: isPinned ? tr("当前菜单栏主时钟", "Current menu bar clock") : tr("设为菜单栏主时钟", "Set as menu bar clock"),
+                  tooltip: isPinned ? tr("当前菜单栏主时钟", "Current menu bar clock", "メニューバーに表示中", "Сейчас в строке меню") : tr("设为菜单栏主时钟", "Set as menu bar clock", "メニューバーに表示", "Показать в строке меню"),
                   onClick: () => setPinned(city.id)
                 }),
                 uiIconButton({
                   key: "copyTime",
                   icon: "copy",
                   status: copied ? "ok" : "",
-                  tooltip: tr("复制当地时间", "Copy local time"),
+                  tooltip: tr("复制当地时间", "Copy local time", "現地時刻をコピー", "Скопировать местное время"),
                   onClick: copyTime
                 })
               ];
@@ -421,7 +420,7 @@
                       radius: 6,
                       hover: { background: "surfaceHover" },
                       pressed: { background: "surfacePressed" },
-                      tooltip: tr("返回", "Back"),
+                      tooltip: tr("返回", "Back", "戻る", "Назад"),
                       onClick: navPop
                     }, h("Icon", { name: "chevron-left", fontSize: 15, textColor: "textMuted" })),
                     h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 0 },
@@ -444,9 +443,9 @@
                     iconColor: phase.color,
                     iconSize: 40,
                     metrics: [
-                      { icon: "clock", value: diff, tooltip: tr("相对本地时差", "Offset from local") },
-                      { icon: "compass", value: formatLat(city), tooltip: tr("纬度", "Latitude") },
-                      { icon: "map-pin", value: formatLon(city), tooltip: tr("经度", "Longitude") }
+                      { icon: "clock", value: diff, tooltip: tr("相对本地时差", "Offset from local", "現地時刻との差", "Разница с местным временем") },
+                      { icon: "compass", value: formatLat(city), tooltip: tr("纬度", "Latitude", "緯度", "Широта") },
+                      { icon: "map-pin", value: formatLon(city), tooltip: tr("经度", "Longitude", "経度", "Долгота") }
                     ]
                   }),
                   uiDivider(),
@@ -468,7 +467,7 @@
                     })),
                     onSelect: (id) => { copied = false; navReplace("map", { id }); }
                   }),
-                  h("Text", { fontSize: 11, textColor: "textFaint", singleLine: true }, tr("点击地图城市切换 · Esc 返回", "Tap a city on the map · Esc to go back"))
+                  h("Text", { fontSize: 11, textColor: "textFaint", singleLine: true }, tr("点击地图城市切换 · Esc 返回", "Tap a city on the map · Esc to go back", "地図で都市を選択 · Esc で戻る", "Выберите город на карте · Esc — назад"))
                 ]
               };
             }
@@ -496,7 +495,7 @@
             const sidebar = h("Column", { fillWidth: true, fillHeight: true, padding: [14, 14, 16, 14], gap: 10 },
               h("Row", { fillWidth: true, alignItems: "center", gap: 6, height: 26 },
                 h("Icon", { name: "globe", fontSize: 14, textColor: "textMuted" }),
-                h("Text", { fontSize: 13.5, fontWeight: 600, textColor: "text", singleLine: true }, tr("世界时钟", "World Clock")),
+                h("Text", { fontSize: 13.5, fontWeight: 600, textColor: "text", singleLine: true }, tr("世界时钟", "World Clock", "世界時計", "Мировые часы")),
                 h("Text", { fontSize: 12, fontFeatures: "tnum", textColor: "textMuted", singleLine: true }, "UTC " + pad2(utcD.getUTCHours()) + ":" + pad2(utcD.getUTCMinutes())),
                 h("Spacer"),
                 h("Row", {
@@ -507,7 +506,7 @@
                   radius: 6,
                   hover: { background: "surfaceHover" },
                   pressed: { background: "surfacePressed" },
-                  tooltip: tr("切换 12/24 小时制", "Switch 12/24-hour"),
+                  tooltip: tr("切换 12/24 小时制", "Switch 12/24-hour", "12/24時間表示を切り替え", "Переключить формат 12/24 ч"),
                   onClick: toggle12h
                 }, h("Text", { fontSize: 11.5, fontWeight: 500, fontFeatures: "tnum", textColor: "textMuted" }, use12h ? "12h" : "24h"))
               ),
@@ -560,14 +559,14 @@
                     h("Row", { alignItems: "center", gap: 8 },
                       h("Text", { fontSize: 20, fontWeight: 650, textColor: "text" }, cityName(dCity)),
                       h("Text", { fontSize: 13, textColor: "textMuted" }, regionName(dCity)),
-                      dIsPinned && ui && typeof ui.badge === "function" ? ui.badge(tr("主时钟", "Menu Bar"), "accent") : null
+                      dIsPinned && ui && typeof ui.badge === "function" ? ui.badge(tr("主时钟", "Menu Bar", "メニューバー", "Строка меню"), "accent") : null
                     )
                   ),
                   uiIconButton({
                     key: "split-toggleMapStyle",
                     icon: "layers",
                     color: mapStyle === "vector" ? "accent" : "textMuted",
-                    tooltip: mapStyle === "dots" ? tr("切换为矢量轮廓地图", "Switch to vector map") : tr("切换为点阵世界地图", "Switch to dot map"),
+                    tooltip: mapStyle === "dots" ? tr("切换为矢量轮廓地图", "Switch to vector map", "輪郭地図に切り替え", "Векторная карта") : tr("切换为点阵世界地图", "Switch to dot map", "ドット地図に切り替え", "Точечная карта"),
                     onClick: toggleMapStyle
                   }),
                   uiIconButton({
@@ -575,14 +574,14 @@
                     icon: "pin",
                     color: dIsPinned ? "accent" : "textMuted",
                     background: dIsPinned ? "accentSurface" : "",
-                    tooltip: dIsPinned ? tr("当前菜单栏主时钟", "Current menu bar clock") : tr("设为菜单栏主时钟", "Set as menu bar clock"),
+                    tooltip: dIsPinned ? tr("当前菜单栏主时钟", "Current menu bar clock", "メニューバーに表示中", "Сейчас в строке меню") : tr("设为菜单栏主时钟", "Set as menu bar clock", "メニューバーに表示", "Показать в строке меню"),
                     onClick: () => setPinned(dCity.id)
                   }),
                   uiIconButton({
                     key: "split-copyTime",
                     icon: "copy",
                     status: copied ? "ok" : "",
-                    tooltip: tr("复制当地时间", "Copy local time"),
+                    tooltip: tr("复制当地时间", "Copy local time", "現地時刻をコピー", "Скопировать местное время"),
                     onClick: copyDetailTime
                   })
                 ),
@@ -598,9 +597,9 @@
                   iconColor: dPhase.color,
                   iconSize: 42,
                   metrics: [
-                    { icon: "clock", value: dDiff, tooltip: tr("相对本地时差", "Offset from local") },
-                    { icon: "compass", value: formatLat(dCity), tooltip: tr("纬度", "Latitude") },
-                    { icon: "map-pin", value: formatLon(dCity), tooltip: tr("经度", "Longitude") }
+                    { icon: "clock", value: dDiff, tooltip: tr("相对本地时差", "Offset from local", "現地時刻との差", "Разница с местным временем") },
+                    { icon: "compass", value: formatLat(dCity), tooltip: tr("纬度", "Latitude", "緯度", "Широта") },
+                    { icon: "map-pin", value: formatLon(dCity), tooltip: tr("经度", "Longitude", "経度", "Долгота") }
                   ]
                 }),
                 uiDivider(),
@@ -628,11 +627,11 @@
                 }),
                 h("Row", { fillWidth: true, alignItems: "center" },
                   h("Text", { fontSize: 11.5, textColor: "textFaint", singleLine: true },
-                    tr("点击地图任意城市或左侧列表切换 · 支持点阵/矢量双风格与实时昼夜晨昏线", "Select any city on the map or list · Dot/vector styles with live day-night terminator")
+                    tr("点击地图任意城市或左侧列表切换 · 支持点阵/矢量双风格与实时昼夜晨昏线", "Select any city on the map or list · Dot/vector styles with live day-night terminator", "地図またはリストで都市を選択 · 昼夜表示付きのドット／輪郭地図", "Выберите город · точечная или векторная карта с границей дня и ночи")
                   ),
                   h("Spacer"),
                   h("Text", { fontSize: 11.5, textColor: "textMuted", fontFeatures: "tnum" },
-                    mapStyle === "dots" ? tr("点阵视图", "Dot map") : tr("矢量轮廓", "Vector map")
+                    mapStyle === "dots" ? tr("点阵视图", "Dot map", "ドット地図", "Точечная карта") : tr("矢量轮廓", "Vector map", "輪郭地図", "Векторная карта")
                   )
                 )
               )
@@ -650,7 +649,7 @@
                 activeDetail: Boolean(detailCityId),
                 detailKey: dCity.id,
                 detailTitle: cityName(dCity),
-                backLabel: tr("返回", "Back"),
+                backLabel: tr("返回", "Back", "戻る", "Назад"),
                 onBack: () => {
                   detailCityId = "";
                   invalidate();

@@ -24,6 +24,10 @@ widgets/<id>/
     README.md, CHANGELOG.md and mock.json (optional)
 ```
 
+## Languages
+
+The Market website has Chinese and English pages. Built-in listing copy is localized in `scripts/share/widget-copy.js`; other packages keep their original names and descriptions. Listing translations do not change installed package metadata. Runtime interface languages are defined by each widget.
+
 ## Validation
 
 Run locally with Node 20+:

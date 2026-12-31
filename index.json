@@ -1,8 +1,337 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798634073695,
+  "updated_at": 1798682280000,
   "widgets": [
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "agy-resets-card",
+      "kind": "js",
+      "name": "AgyResets · 卡片版",
+      "version": "1.1.1",
+      "author": "ScriptBoard 社区",
+      "category": "other",
+      "icon": "rotate-ccw",
+      "description": "跨端（桌面 + 移动端）追踪 Google Antigravity 中 Gemini 配额重置公告：支持 26 周热力图与可搜索公告时间线视图切换、三栏间隔统计与菜单栏托盘。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "04b1acdc1dbe4a289bb58623f2c264b5e2c6c85051b6c72cb39ac3392f7e4f5f",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "detail"
+        ],
+        "primaryWindow": "home",
+        "detailLayout": "full"
+      },
+      "created_at": 1796572821093,
+      "updated_at": 1798682280000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "anime-airing",
+      "kind": "bar",
+      "name": "放送日历 Anime Airing",
+      "version": "1.2.1",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "calendar-days",
+      "description": "AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（含封面、标题、集数、评分、更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "e723eacaffe18bee5c9c38fdd5ea55208e4438eea4d39d852b330600ee0045dc",
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "dock",
+          "detail"
+        ],
+        "primaryWindow": "panel",
+        "detailLayout": "split"
+      },
+      "created_at": 1796711793472,
+      "updated_at": 1798682280000
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "anime-trending",
+      "kind": "bar",
+      "name": "热度榜 Anime Trending",
+      "version": "1.2.1",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "trending-up",
+      "description": "AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending 排行列出热门番剧（封面、名次、评分、热度、下一集），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.bar",
+      "sha256": "24f930de3dcd1b55d7d68b629bb3731e8993c5260d3bfed793c874446fcd0e7a",
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "dock",
+          "detail"
+        ],
+        "primaryWindow": "panel",
+        "detailLayout": "split"
+      },
+      "created_at": 1796712000753,
+      "updated_at": 1798682280000
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "edge-health-glass",
+      "kind": "bar",
+      "name": "节点健康监控",
+      "version": "1.1.1",
+      "author": "ScriptBoard 官方",
+      "category": "system",
+      "icon": "gauge",
+      "description": "Apple 原生玻璃风格视觉布局模板（内置示例数据，非实时网络监控）/ Apple-native glass visual layout template with built-in sample data; not live network monitoring.",
+      "permissions": [],
+      "file": "widget.bar",
+      "sha256": "b4288f8622a4e0b5207e95557a993c9f5e751f0a8dd947d4dd4971db997fc521",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "dock",
+          "detail"
+        ],
+        "primaryWindow": "panel"
+      },
+      "created_at": 1796293474251,
+      "updated_at": 1798682280000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "ip-dashboard",
+      "kind": "js",
+      "name": "IP 与网络看板",
+      "version": "1.2.1",
+      "author": "ScriptBoard 官方",
+      "category": "network",
+      "icon": "globe",
+      "description": "聚合出口 IPv4、地理位置属性与 6 站点 12 轮点阵连通性检测，支持一键隐私遮罩。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "50d8d552111f31bd7a8005201108aacf55d66240a8c49cb7c047a86cbaca4ef9",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "detail"
+        ],
+        "primaryWindow": "home",
+        "detailLayout": "full"
+      },
+      "created_at": 1796293452684,
+      "updated_at": 1798682280000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "magpie-quotas-card",
+      "kind": "js",
+      "name": "Magpie 额度卡片",
+      "version": "1.1.1",
+      "author": "mcxen",
+      "category": "dev",
+      "icon": "gauge",
+      "description": "ScriptBoard 首页卡片 & 菜单栏版 Magpie 监控组件：支持额度进度条、可搜索账号明细表与网关状态三视图，支持配置任意本机或远程 Magpie 地址及 Bearer 密钥。",
+      "permissions": [
+        "network"
+      ],
+      "file": "widget.js",
+      "sha256": "3572b45d7eebdf0d2a423a28834c6327281df45d4d694800b5be1a18f213936c",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "detail"
+        ],
+        "primaryWindow": "home",
+        "detailLayout": "full"
+      },
+      "created_at": 1797233803653,
+      "updated_at": 1798682280000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "id": "v2ex-reader",
+      "kind": "bar",
+      "name": "V2EX 阅读器",
+      "version": "1.1.1",
+      "author": "ScriptBoard 社区",
+      "category": "life",
+      "icon": "bookmark",
+      "description": "从热门、最新和五个公开频道挑选话题；宽屏三栏阅读正文与楼层回复，窄屏逐级返回。匿名只读，保留最近的阅读缓存。",
+      "permissions": [
+        "network",
+        "storage"
+      ],
+      "file": "widget.bar",
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "created_at": 1798614663000,
+      "updated_at": 1798682280000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
+      "presentation": {
+        "primaryWindow": "detail",
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "dock",
+          "detail"
+        ],
+        "detailLayout": "split"
+      },
+      "sha256": "ddba68505d76f191bd0b748685c47d8e95abec36a674df51aa5c3806b1914ce8"
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "weather-pastel-cards",
+      "kind": "bar",
+      "name": "晴彩天气",
+      "version": "1.3.1",
+      "author": "mcxen",
+      "category": "life",
+      "icon": "cloud-sun",
+      "description": "浅色圆角色块与底层水印图标风格的菜单栏天气组件：含紧凑面板（暖色主卡、2×2 柔彩指标块、晴空蓝/草木绿亮点卡、逐时/5日切换）与横向宽屏 Detail 仪表盘（24小时多指标趋势曲线、4列横向指标条与7日预报），基于 Open-Meteo 实时数据。",
+      "permissions": [
+        "network",
+        "storage"
+      ],
+      "file": "widget.bar",
+      "sha256": "72f441dad2c9816042a17d5c113c2ab3fcba04b97d0280c22cd6abdca10d3952",
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "dock",
+          "detail"
+        ],
+        "primaryWindow": "panel",
+        "detailLayout": "full"
+      },
+      "created_at": 1798195963768,
+      "updated_at": 1798682280000
+    },
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "world-clock-map",
+      "kind": "bar",
+      "name": "世界时钟 · 地图版",
+      "version": "1.5.1",
+      "author": "ScriptBoard 官方",
+      "category": "life",
+      "icon": "globe",
+      "description": "极简毛玻璃多级交互世界时钟：点击任意城市进入二级世界地图页（Natural Earth 1:110m 点阵/轮廓双风格、实时昼夜晨昏线与坐标定位），支持返回与 Esc 回退。",
+      "permissions": [
+        "storage"
+      ],
+      "file": "widget.bar",
+      "sha256": "885d0529b3d47d763f83338eba03c24c02aa08124e4828ae6114fd69b2b5278d",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "dock",
+          "detail"
+        ],
+        "primaryWindow": "panel",
+        "detailLayout": "split"
+      },
+      "created_at": 1796296180396,
+      "updated_at": 1798682280000,
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png"
+    },
     {
       "format": "scriptboard.package",
       "formatVersion": 1,
@@ -44,43 +373,6 @@
       "hostApi": {
         "min": 1
       },
-      "id": "world-clock-map",
-      "kind": "bar",
-      "name": "世界时钟 · 地图版",
-      "version": "1.5.0",
-      "author": "ScriptBoard 官方",
-      "category": "life",
-      "icon": "globe",
-      "description": "极简毛玻璃多级交互世界时钟：点击任意城市进入二级世界地图页（Natural Earth 1:110m 点阵/轮廓双风格、实时昼夜晨昏线与坐标定位），支持返回与 Esc 回退。",
-      "permissions": [
-        "storage"
-      ],
-      "file": "widget.bar",
-      "sha256": "f25ce8865493c7cd951e7cbc78446d8916de1ec09fd3422453a2969955b92581",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "dock",
-          "detail"
-        ],
-        "primaryWindow": "panel",
-        "detailLayout": "split"
-      },
-      "created_at": 1796296180396,
-      "updated_at": 1798634073684,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
       "id": "world-clock",
       "kind": "js",
       "name": "世界时钟",
@@ -107,82 +399,6 @@
       "updated_at": 1798634073672,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "weather-pastel-cards",
-      "kind": "bar",
-      "name": "晴彩天气",
-      "version": "1.3.0",
-      "author": "mcxen",
-      "category": "life",
-      "icon": "cloud-sun",
-      "description": "浅色圆角色块与底层水印图标风格的菜单栏天气组件：含紧凑面板（暖色主卡、2×2 柔彩指标块、晴空蓝/草木绿亮点卡、逐时/5日切换）与横向宽屏 Detail 仪表盘（24小时多指标趋势曲线、4列横向指标条与7日预报），基于 Open-Meteo 实时数据。",
-      "permissions": [
-        "network",
-        "storage"
-      ],
-      "file": "widget.bar",
-      "sha256": "e140df5136c7cb1194980b5d8d727f5ea2db991b6003a9e70613f79168e5545d",
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "dock",
-          "detail"
-        ],
-        "primaryWindow": "panel",
-        "detailLayout": "full"
-      },
-      "created_at": 1798195963768,
-      "updated_at": 1798634073655
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "id": "v2ex-reader",
-      "kind": "bar",
-      "name": "V2EX 阅读器",
-      "version": "1.1.0",
-      "author": "ScriptBoard 社区",
-      "category": "life",
-      "icon": "bookmark",
-      "description": "从热门、最新和五个公开频道挑选话题；宽屏三栏阅读正文与楼层回复，窄屏逐级返回。匿名只读，保留最近的阅读缓存。",
-      "permissions": [
-        "network",
-        "storage"
-      ],
-      "file": "widget.bar",
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "created_at": 1798614663000,
-      "updated_at": 1798634073602,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png",
-      "presentation": {
-        "primaryWindow": "detail",
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "dock",
-          "detail"
-        ],
-        "detailLayout": "split"
-      },
-      "sha256": "410b0a901788891999357f6cec992af3f5e4edf4ccc5488a433c28b912701733"
     },
     {
       "format": "scriptboard.package",
@@ -302,42 +518,6 @@
       "hostApi": {
         "min": 1
       },
-      "id": "magpie-quotas-card",
-      "kind": "js",
-      "name": "Magpie 额度卡片",
-      "version": "1.1.0",
-      "author": "mcxen",
-      "category": "dev",
-      "icon": "gauge",
-      "description": "ScriptBoard 首页卡片 & 菜单栏版 Magpie 监控组件：支持额度进度条、可搜索账号明细表与网关状态三视图，支持配置任意本机或远程 Magpie 地址及 Bearer 密钥。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "8d9e33f2de3afecae14314fccff1c0e77d831bc49d38da8bb7e5f4796e2a3a47",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "detail"
-        ],
-        "primaryWindow": "home",
-        "detailLayout": "full"
-      },
-      "created_at": 1797233803653,
-      "updated_at": 1798634073573,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
       "id": "magpie-quotas",
       "kind": "bar",
       "name": "Magpie 额度",
@@ -366,42 +546,6 @@
       },
       "created_at": 1797233796341,
       "updated_at": 1798634073565
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "ip-dashboard",
-      "kind": "js",
-      "name": "IP 与网络看板",
-      "version": "1.2.0",
-      "author": "ScriptBoard 官方",
-      "category": "network",
-      "icon": "globe",
-      "description": "聚合出口 IPv4、地理位置属性与 6 站点 12 轮点阵连通性检测，支持一键隐私遮罩。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "d1a80f06946b7e1041290f91f3bbe9750427baf932939fad9a404f78e4e3622d",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "detail"
-        ],
-        "primaryWindow": "home",
-        "detailLayout": "full"
-      },
-      "created_at": 1796293452684,
-      "updated_at": 1798634073557,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
     },
     {
       "format": "scriptboard.package",
@@ -472,40 +616,6 @@
       },
       "created_at": 1796293445350,
       "updated_at": 1798634073541,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "edge-health-glass",
-      "kind": "bar",
-      "name": "节点健康监控",
-      "version": "1.1.0",
-      "author": "ScriptBoard 官方",
-      "category": "system",
-      "icon": "gauge",
-      "description": "Apple 原生玻璃风格视觉布局模板（内置示例数据，非实时网络监控）/ Apple-native glass visual layout template with built-in sample data; not live network monitoring.",
-      "permissions": [],
-      "file": "widget.bar",
-      "sha256": "e5e4867e7240adb518b58083a30b888291db48441d2eb9590cbae9b901ddd102",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "dock",
-          "detail"
-        ],
-        "primaryWindow": "panel"
-      },
-      "created_at": 1796293474251,
-      "updated_at": 1798634073533,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },
@@ -652,116 +762,6 @@
       },
       "created_at": 1796293455747,
       "updated_at": 1798634073507,
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png"
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "anime-trending",
-      "kind": "bar",
-      "name": "热度榜 Anime Trending",
-      "version": "1.2.0",
-      "author": "mcxen",
-      "category": "life",
-      "icon": "trending-up",
-      "description": "AniList 本季热度榜：菜单栏显示热度第一番名，面板按 trending 排行列出热门番剧（封面、名次、评分、热度、下一集），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.bar",
-      "sha256": "6ba7c2c1489b5d13d89e0795fd545c59f386612540c3f5b7c0cc2fd4cbcff758",
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "dock",
-          "detail"
-        ],
-        "primaryWindow": "panel",
-        "detailLayout": "split"
-      },
-      "created_at": 1796712000753,
-      "updated_at": 1798634073500
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "anime-airing",
-      "kind": "bar",
-      "name": "放送日历 Anime Airing",
-      "version": "1.2.0",
-      "author": "mcxen",
-      "category": "life",
-      "icon": "calendar-days",
-      "description": "AniList 动漫放送日历：菜单栏常驻下一集倒计时，面板列出未来更新的番剧（含封面、标题、集数、评分、更新时间），点击看详情。数据来自 AniList 公开 GraphQL，免费无需登录。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.bar",
-      "sha256": "fdfe1a8b7f8d98059452f7abab68ee2ec3275f5e0a5a73d7bcc231a81804cd6d",
-      "preview": "preview.png",
-      "preview_dark": "preview-dark.png",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "dock",
-          "detail"
-        ],
-        "primaryWindow": "panel",
-        "detailLayout": "split"
-      },
-      "created_at": 1796711793472,
-      "updated_at": 1798634073487
-    },
-    {
-      "format": "scriptboard.package",
-      "formatVersion": 1,
-      "entry": "component.ir.json",
-      "hostApi": {
-        "min": 1
-      },
-      "id": "agy-resets-card",
-      "kind": "js",
-      "name": "AgyResets · 卡片版",
-      "version": "1.1.0",
-      "author": "ScriptBoard 社区",
-      "category": "other",
-      "icon": "rotate-ccw",
-      "description": "跨端（桌面 + 移动端）追踪 Google Antigravity 中 Gemini 配额重置公告：支持 26 周热力图与可搜索公告时间线视图切换、三栏间隔统计与菜单栏托盘。数据来自 agyresets.com 公开只读 API，与官方无隶属关系。",
-      "permissions": [
-        "network"
-      ],
-      "file": "widget.js",
-      "sha256": "0418f66084de4a7fe14022781a4c71ff00f9efe77d1cf88386b0c2ebd1c3ce46",
-      "presentation": {
-        "windows": [
-          "home",
-          "menuBar",
-          "panel",
-          "desktop",
-          "detail"
-        ],
-        "primaryWindow": "home",
-        "detailLayout": "full"
-      },
-      "created_at": 1796572821093,
-      "updated_at": 1798634073478,
       "preview": "preview.png",
       "preview_dark": "preview-dark.png"
     },

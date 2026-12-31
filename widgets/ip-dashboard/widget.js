@@ -1,6 +1,7 @@
 // IP 与网络看板：聚合出口 IPv4、地理位置与 IP 属性、6 站点 12 轮点阵连通性及网站分流出口汇总。
 // Language: meta({lang}) and render(ctx) both get lang ("zh" or "en").
 let EN = false;
+const isChinese = lang => !lang || /^zh/i.test(String(lang));
 const t = (zh, en) => (EN ? en : zh);
 
 function siteLabel(name) {
@@ -92,11 +93,11 @@ function buildIPDetails(ip, geo, isp, prop, risk, sites) {
 }
 
 export function meta(a) {
-  EN = !!a && a.lang === "en";
+  EN = !isChinese(a && a.lang);
   return {
     name: t("IP 与网络看板", "IP & Network"),
     description: t("当前 IP、地理位置、6 站点 12 轮网络连通性与网站分流出口汇总", "Local IP, geolocation, 12-round connectivity matrix, and split-routing exit summary"),
-    version: "1.2.0",
+    version: "1.2.1",
     platforms: ["desktop", "mobile"],
     needs: ["network"],
     icon: "globe",
@@ -121,7 +122,7 @@ export function meta(a) {
 }
 
 export function render(ctx) {
-  EN = ctx.lang === "en";
+  EN = !isChinese(ctx && ctx.lang);
   const np = ctx.netprobe;
   const title = t("IP 与网络看板", "IP & Network");
 

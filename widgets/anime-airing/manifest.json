@@ -8,7 +8,7 @@
   "id": "anime-airing",
   "kind": "bar",
   "name": "放送日历 Anime Airing",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": "mcxen",
   "category": "life",
   "icon": "calendar-days",
@@ -17,7 +17,7 @@
     "network"
   ],
   "file": "widget.bar",
-  "sha256": "fdfe1a8b7f8d98059452f7abab68ee2ec3275f5e0a5a73d7bcc231a81804cd6d",
+  "sha256": "e723eacaffe18bee5c9c38fdd5ea55208e4438eea4d39d852b330600ee0045dc",
   "preview": "preview.png",
   "preview_dark": "preview-dark.png",
   "presentation": {
@@ -33,5 +33,5 @@
     "detailLayout": "split"
   },
   "created_at": 1796711793472,
-  "updated_at": 1798634073487
+  "updated_at": 1798682280000
 }

@@ -8,7 +8,7 @@
   "id": "anime-trending",
   "kind": "bar",
   "name": "热度榜 Anime Trending",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": "mcxen",
   "category": "life",
   "icon": "trending-up",
@@ -17,7 +17,7 @@
     "network"
   ],
   "file": "widget.bar",
-  "sha256": "6ba7c2c1489b5d13d89e0795fd545c59f386612540c3f5b7c0cc2fd4cbcff758",
+  "sha256": "24f930de3dcd1b55d7d68b629bb3731e8993c5260d3bfed793c874446fcd0e7a",
   "preview": "preview.png",
   "preview_dark": "preview-dark.png",
   "presentation": {
@@ -33,5 +33,5 @@
     "detailLayout": "split"
   },
   "created_at": 1796712000753,
-  "updated_at": 1798634073500
+  "updated_at": 1798682280000
 }

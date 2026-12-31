@@ -8,7 +8,7 @@
   "id": "ip-dashboard",
   "kind": "js",
   "name": "IP 与网络看板",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": "ScriptBoard 官方",
   "category": "network",
   "icon": "globe",
@@ -17,7 +17,7 @@
     "network"
   ],
   "file": "widget.js",
-  "sha256": "d1a80f06946b7e1041290f91f3bbe9750427baf932939fad9a404f78e4e3622d",
+  "sha256": "50d8d552111f31bd7a8005201108aacf55d66240a8c49cb7c047a86cbaca4ef9",
   "presentation": {
     "windows": [
       "home",
@@ -30,7 +30,7 @@
     "detailLayout": "full"
   },
   "created_at": 1796293452684,
-  "updated_at": 1798634073557,
+  "updated_at": 1798682280000,
   "preview": "preview.png",
   "preview_dark": "preview-dark.png"
 }

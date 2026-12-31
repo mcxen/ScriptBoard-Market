@@ -1,6 +1,7 @@
 // AgyResets（社区版）：追踪 Google Antigravity 中 Gemini 配额重置公告。
 // 数据来自 agyresets.com 公开只读 API，无需登录或 API Key，与官方无隶属关系。
 let EN = false;
+const isChinese = lang => !lang || /^zh/i.test(String(lang));
 const t = (zh, en) => (EN ? en : zh);
 
 const DAY_MS = 86400000;
@@ -8,14 +9,14 @@ const HEATMAP_WEEKS = 26;
 const WEBSITE_URL = "https://agyresets.com";
 
 export function meta(a) {
-  EN = !!a && a.lang === "en";
+  EN = !isChinese(a && a.lang);
   return {
     name: "AgyResets",
     description: t(
       "追踪 Google Antigravity Gemini 配额重置公告、26 周热力图与间隔统计（agyresets.com）",
       "Track Google Antigravity Gemini quota reset announcements, 26-week heatmap, and intervals"
     ),
-    version: "1.1.0",
+    version: "1.1.1",
     platforms: ["desktop", "mobile"],
     defaultSize: "large",
     needs: ["network"],
@@ -184,7 +185,7 @@ function buildContribCells(records, nowMs) {
 }
 
 export function render(ctx) {
-  EN = ctx.lang === "en";
+  EN = !isChinese(ctx && ctx.lang);
   const nowMs = ctx.now || Date.now();
   const tzOff = ctx.tzOffset || 0;
   const statusSrc = ctx.sources && ctx.sources.status;

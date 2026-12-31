@@ -3,6 +3,7 @@ import { zipSync } from "fflate";
 import { initWasm } from "@resvg/resvg-wasm";
 import { artwork, escape, origin, previewData, previewFile, renderPNG, repo, validID } from "./art.js";
 import { page } from "./page.js";
+import { widgetCopy } from "./widget-copy.js";
 
 const out = "dist";
 const guides = "../../share";
@@ -109,7 +110,7 @@ for (const id of await readdir(widgets)) {
     await writeFile(`${dest}/${poster ? "poster" : "cover"}.png`, png);
   }
   await writeFile(`${dest}/index.html`, page(listing, false));
-  await writeFile(`${dest}/en.html`, page(listing, true));
+  await writeFile(`${dest}/en.html`, page(widgetCopy(listing, "en"), true));
   await writeFile(`${guides}/${id}.md`, markdown(listing, video));
   catalog.push(`- [${plain(widget.name)}](./${id}.md)`);
   entries.push({
@@ -134,7 +135,7 @@ for (const id of await readdir(widgets)) {
 entries.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
 await writeFile(`${guides}/README.md`, `# ScriptBoard · 组件安装指南\n\n${catalog.join("\n")}\n`);
 
-const json = JSON.stringify(entries).replace(/</g, "\\u003c").replace(/&/g, "\\u0026").replace(/>/g, "\\u003e");
+const catalogJSON = language => JSON.stringify(entries.map(widget => widgetCopy(widget, language))).replace(/</g, "\\u003c").replace(/&/g, "\\u0026").replace(/>/g, "\\u003e");
 const railButtons = (attr, groups) =>
   Object.entries(groups)
     .map(
@@ -278,7 +279,7 @@ const ui = l => {
     <a href="${releases}" target="_blank" rel="noopener noreferrer">${t.download} ↗</a>
   </footer>
 </div>
-<script type="application/json" id="catalog-data">${json}</script>
+<script type="application/json" id="catalog-data">${catalogJSON(l)}</script>
 <script>window.CATALOG_LANGUAGE="${l}"</script>
 <script defer src="./catalog.js?v=3"></script>`;
 };
