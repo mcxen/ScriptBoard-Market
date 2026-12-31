@@ -18,6 +18,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/gold-kv/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/gold-kv/preview-dark.png" width="310" alt="Preview">
 
-ScriptBoard 官方 · v2.2.0 · [查看组件源码](../widgets/gold-kv/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/gold-kv/en.html)
+ScriptBoard 官方 · v2.2.1 · [查看组件源码](../widgets/gold-kv/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/gold-kv/en.html)
 
 </details>

@@ -18,6 +18,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/fx-rates/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/fx-rates/preview-dark.png" width="310" alt="Preview">
 
-ScriptBoard 官方 · v2.1.0 · [查看组件源码](../widgets/fx-rates/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/fx-rates/en.html)
+ScriptBoard 官方 · v2.1.1 · [查看组件源码](../widgets/fx-rates/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/fx-rates/en.html)
 
 </details>

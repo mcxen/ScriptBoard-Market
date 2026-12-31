@@ -18,6 +18,6 @@ BTC、ETH、SOL 等主流币种实时价格线、24h 涨跌、日 K 线与资金
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/crypto-spot/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/crypto-spot/preview-dark.png" width="310" alt="Preview">
 
-ScriptBoard 官方 · v1.3.0 · [查看组件源码](../widgets/crypto-spot/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/crypto-spot/en.html)
+ScriptBoard 官方 · v1.3.1 · [查看组件源码](../widgets/crypto-spot/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/crypto-spot/en.html)
 
 </details>
