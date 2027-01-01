@@ -16,6 +16,7 @@
 - [Magpie 额度](./magpie-quotas.md)
 - [Magpie 额度卡片](./magpie-quotas-card.md)
 - [化妆镜 · macOS](./makeup-mirror.md)
+- [米家智控](./mijia-home.md)
 - [Open SLUM 监控](./open-slum.md)
 - [Ping 网络延迟监控](./sb-ping-bar.md)
 - [天气状态栏](./sb-weather-bar.md)
