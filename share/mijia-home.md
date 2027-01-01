@@ -2,7 +2,7 @@
 
 # 米家智控
 
-纯内置米家直连（无需 Python 或桥接）：SB 原生二维码扫码登录，晴彩风格彩色磁贴、一键开关与场景、亮度/色温滑块调节。非小米官方。
+纯内置米家直连（无需 Python）：HomeKit 式房间配件面板、独立控制窗口、菜单栏悬浮面板与多级下拉菜单，温湿度/亮度/色温/场景全可视化。
 
 **[下载盯盯板](https://github.com/mcxen/ScriptBoard/releases/latest)**　 ·　 [打开组件 / 选择系统](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/)　 ·　 [下载 SBA 包](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/mijia-home.sba)　 ·　 [保存二维码海报](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/poster.png)
 
@@ -18,6 +18,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/preview-dark.png" width="310" alt="Preview">
 
-mcxen · v3.0.0 · [查看组件源码](../widgets/mijia-home/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/en.html)
+mcxen · v3.1.0 · [查看组件源码](../widgets/mijia-home/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/en.html)
 
 </details>
