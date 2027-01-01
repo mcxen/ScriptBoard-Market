@@ -1,0 +1,35 @@
+{
+  "sources": {
+    "auth": { "authenticated": true, "user_id": "123456", "message": "Already logged in" },
+    "devices": [
+      { "did": "1001", "name": "客厅吸顶灯", "model": "yeelink.light.ceiling1", "isOnline": true, "home_id": "home-1" },
+      { "did": "1002", "name": "小米智能插座 3", "model": "cuco.plug.v3", "isOnline": true, "home_id": "home-1" },
+      { "did": "1003", "name": "米家台灯 Pro", "model": "yeelink.light.lamp4", "isOnline": true, "home_id": "home-1" },
+      { "did": "1004", "name": "米家空调 1.5 匹", "model": "xiaomi.aircondition.m1", "isOnline": false, "home_id": "home-1" },
+      { "did": "1005", "name": "小爱音箱 Pro", "model": "xiaomi.wifispeaker.lx04", "isOnline": true, "home_id": "home-1" }
+    ],
+    "homes": [
+      {
+        "id": "home-1",
+        "name": "我的家",
+        "roomlist": [
+          { "name": "客厅", "dids": ["1001", "1002", "1005"] },
+          { "name": "书房", "dids": ["1003"] },
+          { "name": "卧室", "dids": ["1004"] }
+        ]
+      }
+    ],
+    "scenes": [
+      { "scene_id": "9001", "name": "回家模式", "home_id": "home-1" },
+      { "scene_id": "9002", "name": "观影模式", "home_id": "home-1" },
+      { "scene_id": "9003", "name": "晚安模式", "home_id": "home-1" }
+    ],
+    "props": [
+      { "name": "on", "value": true, "type": "bool", "unit": "", "desc": "开关" },
+      { "name": "brightness", "value": 68, "type": "uint", "unit": "%", "desc": "亮度" },
+      { "name": "color-temperature", "value": 4000, "type": "uint", "unit": "K", "desc": "色温" },
+      { "name": "temperature", "value": 25.4, "type": "float", "unit": "°C", "desc": "温度" },
+      { "name": "relative-humidity", "value": 48, "type": "uint", "unit": "%", "desc": "湿度" }
+    ]
+  }
+}
