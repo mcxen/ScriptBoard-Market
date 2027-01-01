@@ -1,810 +1,312 @@
-// 米家智控 (Mijia Home) — ScriptBoard JS 卡片组件
-// 连接基于开源库 mijiaAPI（Do1e/mijia-api）的本地/局域网 HTTP 桥接服务
-// （随附 bridge.py，亦兼容社区项目 http-mijia-api 的主要只读接口与属性设置接口）。
-// 本组件与小米公司无隶属关系。
-//
-// 安全设计：
-// 1. meta().sources 只包含只读 GET（认证状态、设备列表、场景列表、选中设备属性）。
-//    定时刷新、切换网络、重启恢复都只会读状态，绝不重放开关机或场景指令。
-// 2. API 密钥通过 X-Mijia-Secret 请求头传递（由 bridge.py 识别），不放进 URL，避免写入本地缓存元数据。
-// 3. 所有写控制都放在 data() 的 sink 操作中：设置属性、执行动作、运行场景、小爱音箱指令、扫码登录。
-//    只能在「数据详情」页手动点击运行，或通过 ScriptBoard 数据网关显式调用；永不缓存、永不自动重放。
+const version = "2.1.0";
+const localBridge = "http://127.0.0.1:8080";
+const language = context => (zh, en) => !context || !context.lang || context.lang.startsWith("zh") ? zh : en;
+const text = value => value == null ? "" : String(value).trim();
+const list = (raw, key) => Array.isArray(raw) ? raw : raw && Array.isArray(raw[key]) ? raw[key] : [];
+const identifier = value => /^[\w.:-]+$/.test(text(value)) && ![".", ".."].includes(text(value));
 
-let locale = "zh";
-function setLocale(lang) {
-  const tag = String(lang || "zh").toLowerCase().split(/[-_]/)[0];
-  locale = tag === "zh" || tag === "ja" || tag === "ru" ? tag : "en";
-}
-const t = (zh, en, ja, ru) =>
-  locale === "zh" ? zh : locale === "ja" ? (ja || en) : locale === "ru" ? (ru || en) : en;
-
-const COMP_ID = "mijia-home";
-const DEFAULT_BASE = "http://127.0.0.1:8080";
-
-function cleanBase(v) {
-  const raw = String(v || "").trim().replace(/\/+$/, "");
-  return raw || DEFAULT_BASE;
-}
-
-function varsFrom(ctxOrVars) {
-  const v = (ctxOrVars && ctxOrVars.vars) || ctxOrVars || {};
+export function meta(context) {
+  const translate = language(context);
+  const source = path => ({ url: "{baseUrl}/api/v1/" + path, headers: { "X-Mijia-Secret": "{apiSecret}" } });
   return {
-    baseUrl: cleanBase(v.baseUrl || v.bridgeUrl || DEFAULT_BASE),
-    secret: String(v.apiSecret || v.secret || "").trim(),
-    targetDid: String(v.targetDid || "").trim(),
-    propName: String(v.propName || "on").trim() || "on",
-    propValue: v.propValue === undefined || v.propValue === null ? "" : String(v.propValue).trim(),
-    actionName: String(v.actionName || "toggle").trim() || "toggle",
-    actionParams: v.actionParams === undefined || v.actionParams === null ? "" : String(v.actionParams).trim(),
-    sceneId: String(v.sceneId || "").trim(),
-    sceneHomeId: String(v.sceneHomeId || "").trim(),
-    speakerText: String(v.speakerText || "").trim(),
-    speakerName: String(v.speakerName || "").trim(),
+    version, name: translate("米家智控", "Mijia Home"), category: "life", icon: "house",
+    description: translate("通过自建 mijiaAPI 桥接控制设备、调节灯光和运行场景。非小米官方组件。", "Control devices, lighting and scenes with your own mijiaAPI bridge. Unofficial."),
+    defaultSize: "large", platforms: ["desktop", "mobile"], needs: ["network"], menubar: true,
+    vars: [
+      { key: "baseUrl", label: translate("桥接地址", "Bridge URL"), type: "string", default: localBridge },
+      { key: "apiSecret", label: translate("桥接密钥", "Bridge key"), type: "password", default: "" },
+      { key: "targetDid", label: translate("选中设备 ID", "Selected device ID"), type: "string", default: "auto" }
+    ],
+    dims: [{ key: "view", label: translate("视图", "View"), options: [
+      { value: 0, label: translate("设备", "Devices") },
+      { value: 1, label: translate("场景", "Scenes") },
+      { value: 2, label: translate("调节", "Controls") }
+    ] }],
+    sources: {
+      auth: source("auth/status"), devices: source("devices/"), homes: source("devices/homes"),
+      scenes: source("scenes"), props: { url: "{baseUrl}/api/v1/devices/{targetDid}/properties?props=on,brightness,color-temperature,temperature,relative-humidity", headers: { "X-Mijia-Secret": "{apiSecret}" } }
+    },
+    live: { sources: ["props"], every: 30 }, historyLimit: 1
   };
 }
-
-function withSecretQuery(url, vars) {
-  if (!vars.secret) return url;
-  return url + (url.indexOf("?") >= 0 ? "&" : "?") + "secret=" + encodeURIComponent(vars.secret);
-}
-
-function isObj(x) {
-  return x !== null && typeof x === "object" && !Array.isArray(x);
-}
-
-function errText(v, fallback) {
-  if (!v) return fallback || "";
-  if (typeof v === "string") return v;
-  if (typeof v.error === "string" && v.error) return v.error;
-  if (isObj(v.error) && v.error.message) return String(v.error.message);
-  if (typeof v.message === "string" && v.success === false) return v.message;
-  if (v.detail !== undefined && v.detail !== null) {
-    const d = v.detail;
-    if (typeof d === "string") return d;
-    if (Array.isArray(d) && d[0] && d[0].msg) return String(d[0].msg);
-    if (isObj(d)) {
-      if (typeof d.msg === "string") return d.msg;
-      if (typeof d.error === "string") return d.error;
-      if (isObj(d.detail) && d.detail.error) return String(d.detail.error);
-      if (typeof d.detail === "string") return d.detail;
-    }
-  }
-  return fallback || "";
-}
-
-function isOffline(ctx) {
-  return Boolean(ctx && ctx.settings && ctx.settings.offline);
-}
-
-function checkData(src, offlineFlag) {
-  if (src && src.error) {
-    const msg = String(src.error);
-    if (/401|403|API Secret/i.test(msg)) {
-      return t(
-        "API 密钥不正确，请在参数里填写与 MIJIA_API_SECRET 一致的密钥",
-        "Invalid API Secret. Set the matching MIJIA_API_SECRET in parameters.",
-        "API Secret が正しくありません",
-        "Неверный API Secret"
-      );
-    }
-    if (offlineFlag && /offline|离线/i.test(msg)) return t("离线模式已开启", "Offline mode is enabled");
-    if (/timeout|deadline|timed out/i.test(msg)) {
-      return t("桥接服务响应超时，请检查服务负载或网络", "Bridge timed out. Check service load or network.");
-    }
-    return msg;
-  }
-  if (offlineFlag) return t("离线模式已开启", "Offline mode is enabled");
-  return "";
-}
-
-function normalizeAuth(raw) {
-  if (!isObj(raw) || raw.error) return null;
-  if (raw.authenticated !== undefined) {
-    return { authenticated: Boolean(raw.authenticated), message: String(raw.message || "") };
-  }
-  return null;
-}
-
-function asList(raw, keys) {
-  if (Array.isArray(raw)) return raw;
-  if (isObj(raw)) {
-    for (const k of keys) {
-      if (Array.isArray(raw[k])) return raw[k];
-    }
-    const vals = Object.values(raw);
-    if (vals.length && vals.every(v => isObj(v) && (v.did || v.scene_id))) return vals;
-  }
-  return [];
-}
-
-function roomMap(homes) {
-  const map = {};
-  for (const h of asList(homes, ["homes", "homelist", "list"])) {
-    const hid = String(h.id || h.home_id || "");
-    const hname = String(h.name || h.home_name || "");
-    for (const r of h.roomlist || h.rooms || []) {
-      const rn = String(r.name || r.room_name || "");
-      for (const did of r.dids || r.devices || []) {
-        map[String(did)] = { home: hname, room: rn, homeId: hid };
-      }
-    }
-  }
-  return map;
-}
-
-function classifyDevice(name, model, typeStr) {
-  const s = (String(name || "") + " " + String(model || "") + " " + String(typeStr || "")).toLowerCase();
-  if (/light|lamp|灯|台灯|吸顶灯/.test(s)) return "light";
-  if (/plug|插座|插排|插线板/.test(s)) return "plug";
-  if (/curtain|窗帘/.test(s)) return "curtain";
-  if (/aircon|aircondition|空调|acpartner/.test(s)) return "ac";
-  if (/fan|风扇|循环扇/.test(s)) return "fan";
-  if (/purifier|净化器|humidifier|加湿器/.test(s)) return "air";
-  if (/speaker|wifispeaker|小爱|音箱/.test(s)) return "speaker";
-  if (/vacuum|扫地|robot/.test(s)) return "vacuum";
-  if (/sensor|温湿度|温度计|湿度计|gateway|网关/.test(s)) return "sensor";
-  return "device";
-}
-
-function normalizeDevices(rawDevices, rawHomes) {
-  const rmap = roomMap(rawHomes);
-  const seen = {};
-  const out = [];
-  for (const d of asList(rawDevices, ["devices", "list", "data"])) {
-    if (!isObj(d)) continue;
-    const did = String(d.did || d.id || "").trim();
-    if (!did || seen[did]) continue;
-    seen[did] = true;
-    const loc = rmap[did] || { home: "", room: "", homeId: String(d.home_id || "") };
-    const onlineRaw = d.isOnline !== undefined ? d.isOnline : (d.online !== undefined ? d.online : true);
-    const online = !(onlineRaw === false || onlineRaw === 0 || onlineRaw === "0" || onlineRaw === "false");
-    const model = String(d.model || "");
-    const name = String(d.name || did);
-    out.push({
-      did,
-      name,
-      model,
-      online,
-      home: loc.home || "",
-      room: loc.room || "",
-      homeId: loc.homeId || String(d.home_id || ""),
-      specType: String(d.spec_type || d.specType || ""),
-      kind: classifyDevice(name, model, d.type),
-    });
-  }
-  return out;
-}
-
-function normalizeScenes(raw) {
-  const seen = {};
-  const out = [];
-  for (const s of asList(raw, ["scenes", "manual_scene_info_list", "list"])) {
-    if (!isObj(s)) continue;
-    const id = String(s.scene_id || s.id || "").trim();
-    if (!id || seen[id]) continue;
-    seen[id] = true;
-    out.push({
-      id,
-      name: String(s.name || s.scene_name || id),
-      homeId: String(s.home_id || s.homeId || ""),
-    });
-  }
-  return out;
-}
-
-// Handles bridge.py batch list [{name,value,type,unit,desc}] and http-mijia-api
-// outputs (including duplicated hyphen/underscore alias entries from mijiaDevice.prop_list).
-function parseProps(raw) {
-  const items = [];
-  if (Array.isArray(raw)) {
-    for (const it of raw) {
-      if (!isObj(it)) continue;
-      if (it.name) {
-        items.push({
-          name: String(it.name),
-          value: it.value !== undefined ? it.value : null,
-          type: String(it.type || ""),
-          unit: String(it.unit && it.unit !== "undefined" ? it.unit : ""),
-          desc: String(it.desc || it.description || ""),
-          error: it.error ? String(it.error) : "",
-        });
-      }
-    }
-  } else if (isObj(raw)) {
-    if (Array.isArray(raw.values)) return parseProps(raw.values);
-    if (Array.isArray(raw.properties)) return parseProps(raw.properties);
-    for (const k of Object.keys(raw)) {
-      if (["error", "detail", "success", "did", "message", "code"].includes(k)) continue;
-      items.push({ name: k, value: raw[k], type: "", unit: "", desc: "", error: "" });
-    }
-  }
-  const seen = {};
-  const out = [];
-  for (const it of items) {
-    const canon = it.name.replace(/_/g, "-").toLowerCase();
-    if (!(canon in seen)) {
-      seen[canon] = out.length;
-      out.push(it);
-    } else if ((out[seen[canon]].value === null || out[seen[canon]].value === undefined) && it.value !== null && it.value !== undefined) {
-      out[seen[canon]] = it;
-    }
-  }
-  return out;
-}
-
-function findProp(props, names) {
-  const want = names.map(s => s.toLowerCase());
-  for (const n of want) {
-    for (const p of props) {
-      if (p.name.toLowerCase() === n) return p;
-    }
-  }
-  for (const n of want) {
-    for (const p of props) {
-      const pn = p.name.toLowerCase();
-      if (pn.endsWith("-" + n) || pn.endsWith("_" + n)) return p;
-    }
-  }
-  return null;
-}
-
-function toBool(v) {
-  if (v === true || v === 1 || v === "1" || String(v).toLowerCase() === "true") return true;
-  if (v === false || v === 0 || v === "0" || String(v).toLowerCase() === "false") return false;
-  return null;
-}
-
-function targetDevice(devices, targetVar) {
-  const q = String(targetVar || "").trim();
-  if (q) {
-    const byDid = devices.find(d => d.did === q);
-    if (byDid) return byDid;
-    const byName = devices.find(d => d.name === q);
-    if (byName) return byName;
-  }
-  return devices.find(d => d.online && d.kind === "light") ||
-    devices.find(d => d.online && (d.kind === "plug" || d.kind === "ac")) ||
-    devices.find(d => d.online) || devices[0] || null;
-}
-
-function parseValue(str) {
-  const s = String(str).trim();
-  if (/^(true|yes)$/i.test(s)) return true;
-  if (/^(false|no)$/i.test(s)) return false;
-  if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
-  if (/^[\[{]/.test(s)) {
-    try { return JSON.parse(s); } catch (_) {}
-  }
-  return s;
-}
-
-async function apiFetch(vars, path, opts) {
-  const options = opts || {};
-  const headers = Object.assign({ Accept: "application/json" }, options.headers || {});
-  if (vars.secret) headers["X-Mijia-Secret"] = vars.secret;
-  if (options.body !== undefined && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
-  const req = { method: options.method || "GET", headers };
-  if (options.body !== undefined) req.body = options.body;
-  const resp = await fetch(vars.baseUrl + path, req);
-  const text = await resp.text();
-  let raw = null;
-  try { raw = JSON.parse(text); } catch (_) { raw = { raw: text }; }
-  if (!resp.ok) {
-    const msg = errText(raw, String(text || "").slice(0, 200));
-    throw new Error("HTTP " + resp.status + (msg ? " " + msg : ""));
-  }
-  if (isObj(raw) && raw.success === false) {
-    throw new Error(errText(raw, t("设备拒绝了该指令", "Device rejected the command")));
-  }
-  return raw;
-}
-
-function ensureWriteInput(input, ctx, keys) {
-  const v = varsFrom(ctx);
-  const merged = Object.assign({}, v);
-  if (isObj(input)) {
-    for (const k of Object.keys(input)) {
-      if (input[k] !== undefined && input[k] !== null && input[k] !== "") merged[k] = input[k];
-    }
-  }
-  const labels = { propValue: "value / propValue", actionName: "actionName" };
-  for (const k of keys) {
-    if (merged[k] === undefined || merged[k] === null || merged[k] === "") {
-      throw new Error(t("缺少参数 ", "Missing parameter ") + (labels[k] || k) + t("（请在右侧「输入参数」里填写）", " (fill in Input Parameters)"));
-    }
-  }
-  return merged;
-}
-
-// ---- Data Fabric operations (manual / gateway writes; never auto-polled) ----
 
 export function data() {
+  const field = (key, label, placeholder = "", required = true) => ({ key, label, placeholder, required, type: "string" });
+  const device = field("targetDid", "设备 ID", "DID");
+  const operation = (description, inputFields) => ({
+    kind: "sink", sideEffect: "write", description, inputFields, outputSchema: "mijia.result.v1"
+  });
   return {
-    id: COMP_ID,
-    version: "2.0.0",
-    mode: "hybrid",
-    description: "米家生态控制（基于 mijiaAPI HTTP 桥接；写入操作需手动触发，不会被卡片刷新自动执行）",
-    permissions: ["http://*", "https://*"],
+    id: "mijia-home", version, mode: "hybrid", permissions: ["http://*", "https://*"],
     operations: {
-      setProperty: {
-        kind: "sink",
-        inputFields: [
-          { key: "targetDid", label: "设备 DID（留空自动选）", type: "string" },
-          { key: "propName", label: "属性名", type: "string", default: "on", required: true },
-          { key: "propValue", label: "属性值", type: "string", placeholder: "true / false / 60", required: true }
-        ],
-        description: "设置设备属性：propName=on value=true/false；或 propName=brightness value=60",
-        outputSchema: "mijia.result.v1",
-        sideEffect: "write",
-        readOnly: false,
-        timeoutSeconds: 25,
-      },
-      runAction: {
-        kind: "sink",
-        inputFields: [
-          { key: "targetDid", label: "设备 DID（留空自动选）", type: "string" },
-          { key: "actionName", label: "动作名", type: "string", default: "toggle", required: true },
-          { key: "actionParams", label: "参数 JSON（可选）", type: "string", placeholder: '["打开灯",1]' }
-        ],
-        description: "执行设备动作：actionName=toggle/start/stop；数组参数填 actionParams（如 [text,1]）",
-        outputSchema: "mijia.result.v1",
-        sideEffect: "write",
-        readOnly: false,
-        timeoutSeconds: 25,
-      },
-      runScene: {
-        kind: "sink",
-        inputFields: [
-          { key: "sceneId", label: "场景 ID 或名称", type: "string", required: true, placeholder: "回家模式 或 9001" },
-          { key: "sceneHomeId", label: "家庭 ID（可选）", type: "string" }
-        ],
-        description: "执行米家手动场景：在 sceneId 填场景 ID 或名称",
-        outputSchema: "mijia.result.v1",
-        sideEffect: "write",
-        readOnly: false,
-        timeoutSeconds: 25,
-      },
-      speakerCommand: {
-        kind: "sink",
-        inputFields: [
-          { key: "speakerText", label: "小爱指令", type: "string", required: true, placeholder: "例如：打开客厅灯" },
-          { key: "speakerName", label: "音箱名称（可选）", type: "string" }
-        ],
-        description: "让小爱音箱执行自然语言：在 speakerText 填如「打开客厅灯」",
-        outputSchema: "mijia.result.v1",
-        sideEffect: "write",
-        readOnly: false,
-        timeoutSeconds: 30,
-      },
-      qrLogin: {
-        kind: "sink",
-        description: "发起米家扫码登录：运行后返回二维码链接（也可直接用下方控制台链接打开二维码）",
-        outputSchema: "mijia.login.v1",
-        sideEffect: "write",
-        readOnly: false,
-        timeoutSeconds: 30,
-      },
-      loginStatus: {
-        kind: "source",
-        description: "查询当前扫码登录进度（只读）",
-        outputSchema: "mijia.login-status.v1",
-        cache: { ttlSeconds: 1 },
-      },
-    },
-  };
-}
-
-async function putProperty(vars, did, propName, value) {
-  const p = "/api/v1/devices/" + encodeURIComponent(did) + "/properties/" + encodeURIComponent(propName);
-  const qVal = typeof value === "boolean" ? (value ? "true" : "false") : String(value);
-  try {
-    // http-mijia-api FastAPI signature treats value as a query parameter.
-    const r = await apiFetch(vars, withSecretQuery(p + "?value=" + encodeURIComponent(qVal), vars), {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-    });
-    return { channel: "query", result: r };
-  } catch (err) {
-    const msg = String((err && err.message) || err);
-    if (!/422|405|400/.test(msg)) throw err;
-    // bridge.py also accepts clean JSON body {"value": ...}
-    const r = await apiFetch(vars, withSecretQuery(p, vars), {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ value: value }),
-    });
-    return { channel: "json-body", result: r };
-  }
-}
-
-export async function setProperty(input, ctx) {
-  const v = ensureWriteInput(input, ctx, ["propValue"]);
-  let did = String(v.targetDid || "").trim();
-  const propsInput = String(v.propName || "on").trim();
-  const propLower = propsInput.toLowerCase();
-  let value = parseValue(v.propValue);
-
-  if (did && !/^\d+$/.test(did) || /^[A-Za-z0-9_-]{6,}$/.test(did)) {
-    const devList = await apiFetch(v, withSecretQuery("/api/v1/devices/", v));
-    const norm = normalizeDevices(devList, []);
-    const found = norm.find(d => d.name === did) || norm.find(d => d.name.toLowerCase() === did.toLowerCase());
-    if (found) did = found.did;
-  }
-  if (!did) {
-    const list = normalizeDevices(await apiFetch(v, withSecretQuery("/api/v1/devices/", v)), []);
-    const dev = targetDevice(list, "");
-    if (!dev) throw new Error(t("未找到可用设备，请填写 targetDid", "No target device found. Fill targetDid."));
-    did = dev.did;
-  }
-  if (propLower === "toggle" || String(v.propValue).trim().toLowerCase() === "toggle") {
-    const curRaw = await apiFetch(v, withSecretQuery("/api/v1/devices/" + encodeURIComponent(did) + "/properties/on", v)).catch(() => null);
-    const cur = toBool(isObj(curRaw) && "value" in curRaw ? curRaw.value : curRaw);
-    value = cur === null ? true : !cur;
-    const out = await putProperty(v, did, "on", value);
-    return { ok: true, action: "setProperty", did, propName: "on", value, channel: out.channel, data: out.result };
-  }
-  try {
-    const out = await putProperty(v, did, propsInput, value);
-    return { ok: true, action: "setProperty", did, propName: propsInput, value, channel: out.channel, data: out.result };
-  } catch (err) {
-    const msg = String((err && err.message) || err);
-    const alt = propLower === "power" ? "on" : (propLower === "on" ? "power" : "");
-    if (alt && /不支持的属性|可用属性|Unknown property/i.test(msg)) {
-      try {
-        const out = await putProperty(v, did, alt, value);
-        return { ok: true, action: "setProperty", did, propName: alt, value, channel: out.channel, data: out.result };
-      } catch (err2) {
-        throw new Error("HTTP 400 不支持的属性 " + propsInput + "（" + msg + "）");
-      }
+      setProperty: operation("设置设备属性", [device, { ...field("propName", "属性名"), default: "on" }, field("propValue", "属性值", "true / false / 60")]),
+      runScene: operation("运行手动场景", [field("sceneId", "场景 ID 或完整名称"), field("sceneHomeId", "家庭 ID", "", false)]),
+      runAction: operation("执行设备动作", [device, field("actionName", "动作名", "toggle"), field("actionParams", "动作参数", "JSON", false)]),
+      speakerCommand: operation("发送小爱指令", [field("speakerText", "指令"), field("speakerName", "音箱名称", "", false)]),
+      qrLogin: operation("生成登录二维码", []),
+      loginStatus: { kind: "source", description: "查询登录状态", outputSchema: "mijia.login-status.v1", cache: { ttlSeconds: 1 } }
     }
-    throw err;
-  }
-}
-
-export async function runAction(input, ctx) {
-  const v = ensureWriteInput(input, ctx, ["actionName"]);
-  let did = String(v.targetDid || "").trim();
-  if (!did) {
-    const list = normalizeDevices(await apiFetch(v, withSecretQuery("/api/v1/devices/", v)), []);
-    const dev = targetDevice(list, "");
-    if (!dev) throw new Error(t("未找到可用设备，请填写 targetDid", "No target device found. Fill targetDid."));
-    did = dev.did;
-  }
-  const actionName = String(v.actionName).trim();
-  const params = v.actionParams ? parseValue(v.actionParams) : null;
-  const p = "/api/v1/devices/" + encodeURIComponent(did) + "/actions/" + encodeURIComponent(actionName);
-  // bridge.py accepts {"params": [...]} or raw array JSON body; http-mijia-api accepts query params.
-  const body = params !== null ? JSON.stringify(Array.isArray(params) ? params : { params }) : "{}";
-  const q = params !== null && !Array.isArray(params) && isObj(params)
-    ? "?" + Object.keys(params).map(k => encodeURIComponent(k) + "=" + encodeURIComponent(String(params[k]))).join("&")
-    : "";
-  const r = await apiFetch(v, withSecretQuery(p + q, v), { method: "POST", body });
-  return { ok: true, action: "runAction", did, actionName, params, data: r };
-}
-
-export async function runScene(input, ctx) {
-  const v = varsFrom(ctx);
-  const merged = Object.assign({}, v, isObj(input) ? input : {});
-  let sceneId = String(merged.sceneId || "").trim();
-  if (!sceneId) throw new Error(t("请先在右侧「输入参数」里填写 sceneId（场景 ID 或名称）", "Fill sceneId in Input Parameters"));
-  const sceneHomeId = String(merged.sceneHomeId || "").trim();
-  if (!/^\d+$/.test(sceneId)) {
-    const rawScenes = await apiFetch(v, withSecretQuery("/api/v1/scenes", v));
-    const list = normalizeScenes(rawScenes);
-    const match = list.find(s => s.name === sceneId) || list.find(s => s.name.toLowerCase().includes(sceneId.toLowerCase()));
-    if (match) sceneId = match.id;
-  }
-  const hq = sceneHomeId ? "?home_id=" + encodeURIComponent(sceneHomeId) : "";
-  const r = await apiFetch(v, withSecretQuery("/api/v1/scenes/" + encodeURIComponent(sceneId) + hq, v), {
-    method: "POST",
-    body: JSON.stringify(sceneHomeId ? { home_id: sceneHomeId } : {}),
-  });
-  return { ok: true, action: "runScene", sceneId, data: r };
-}
-
-export async function speakerCommand(input, ctx) {
-  const v = varsFrom(ctx);
-  const text = String((isObj(input) && (input.text || input.speakerText)) || v.speakerText).trim();
-  if (!text) throw new Error(t("请先在右侧「输入参数」里填写 speakerText（例如：打开客厅灯）", "Fill speakerText in Input Parameters"));
-  const speakerName = String((isObj(input) && (input.speakerName || input.speaker)) || v.speakerName || "").trim();
-  try {
-    const r = await apiFetch(v, withSecretQuery("/api/v1/speaker/command", v), {
-      method: "POST",
-      body: JSON.stringify({ text, prompt: text, speaker_name: speakerName || undefined, quiet: true }),
-    });
-    return { ok: true, action: "speakerCommand", text, data: r };
-  } catch (err) {
-    const msg = String((err && err.message) || err);
-    if (!/404|405/.test(msg)) throw err;
-  }
-  // Fallback for plain http-mijia-api via speaker execute-text-directive action.
-  const list = normalizeDevices(await apiFetch(v, withSecretQuery("/api/v1/devices/", v)), []);
-  const found = (speakerName && list.find(d => d.name === speakerName)) || list.find(d => d.kind === "speaker");
-  if (!found) throw new Error(t("未找到小爱音箱设备", "No Xiaomi speaker found"));
-  const p = "/api/v1/devices/" + encodeURIComponent(found.did) + "/actions/execute-text-directive";
-  const r = await apiFetch(v, withSecretQuery(p, v), {
-    method: "POST",
-    body: JSON.stringify({ in: [text, 1] }),
-  });
-  return { ok: true, action: "speakerCommand", text, fallback: "action", data: r };
-}
-
-export async function qrLogin(input, ctx) {
-  const v = varsFrom(ctx);
-  const r = await apiFetch(v, withSecretQuery("/api/v1/auth/login", v), { method: "POST", body: "{}" });
-  if (r && r.status === "error") throw new Error(String(r.error || r.message || "Login error"));
-  return r;
-}
-
-export async function loginStatus(input, ctx) {
-  const v = varsFrom(ctx);
-  return apiFetch(v, withSecretQuery("/api/v1/auth/login/status", v));
-}
-
-// ---- Card metadata & rendering ----
-
-export function meta(a) {
-  setLocale(a && a.lang);
-  return {
-    name: t("米家智控", "Mijia Home Control", "Mi Home スマートホーム", "Умный дом Mijia"),
-    description: t(
-      "连接基于 mijiaAPI 的本地/局域网 HTTP 服务，查看米家设备与场景状态并支持安全手动控制（非小米官方出品）",
-      "Connect to a local or LAN mijiaAPI HTTP bridge to view Xiaomi Mi Home devices and scenes and run explicit manual controls. Unofficial.",
-      "mijiaAPI HTTP ブリッジで米家デバイスとシーンを表示・制御します（非公式）",
-      "Просмотр и ручное управление устройствами Mijia через mijiaAPI HTTP (неофициально)"
-    ),
-    version: "2.0.0",
-    platforms: ["desktop", "mobile"],
-    defaultSize: "medium",
-    needs: ["network"],
-    icon: "house",
-    category: "life",
-    menubar: true,
-    vars: [
-      {
-        key: "baseUrl",
-        label: t("桥接服务地址", "Bridge URL"),
-        type: "string",
-        default: DEFAULT_BASE,
-        placeholder: "http://127.0.0.1:8080",
-        help: t("bridge.py 服务地址；手机访问请填电脑的局域网 IP", "bridge.py address; use LAN IP on phones"),
-      },
-      {
-        key: "apiSecret",
-        label: t("API 密钥（可选）", "API Secret (optional)"),
-        type: "password",
-        default: "",
-        placeholder: "MIJIA_API_SECRET",
-        help: t("与服务端 MIJIA_API_SECRET 一致；通过请求头传递", "Matches MIJIA_API_SECRET; sent via header"),
-      },
-      {
-        key: "targetDid",
-        label: t("目标设备", "Target device"),
-        type: "string",
-        default: "",
-        placeholder: t("点卡片菜单「选中设备」快速切换", "Pick from card menu"),
-      },
-    ],
-    dims: [
-      {
-        key: "view",
-        label: t("视图", "View"),
-        options: [
-          { value: 0, label: t("设备", "Devices") },
-          { value: 1, label: t("场景", "Scenes") },
-          { value: 2, label: t("属性", "Properties") },
-        ],
-      },
-    ],
-    sources: {
-      auth: { url: "{baseUrl}/api/v1/auth/status", headers: { "X-Mijia-Secret": "{apiSecret}" } },
-      devices: { url: "{baseUrl}/api/v1/devices/", headers: { "X-Mijia-Secret": "{apiSecret}" } },
-      homes: { url: "{baseUrl}/api/v1/devices/homes", headers: { "X-Mijia-Secret": "{apiSecret}" } },
-      scenes: { url: "{baseUrl}/api/v1/scenes", headers: { "X-Mijia-Secret": "{apiSecret}" } },
-      props: { url: "{baseUrl}/api/v1/devices/{targetDid}/properties", headers: { "X-Mijia-Secret": "{apiSecret}" } },
-    },
-    live: { sources: ["auth"], every: 60 },
   };
 }
 
-export function render(ctx) {
-  setLocale(ctx && ctx.lang);
-  const s = (ctx && ctx.sources) || {};
-  const si = (ctx && ctx.sourceInfo) || {};
-  const v = varsFrom(ctx);
-  const viewIdx = Number((ctx && ctx.view && ctx.view.view) || 0);
-  const offline = isOffline(ctx);
-
-  const devErr = checkData(s.devices, offline);
-  const auth = normalizeAuth(s.auth);
-  const devicesList = normalizeDevices(s.devices, s.homes);
-  const scenesList = normalizeScenes(s.scenes);
-  const onlineCount = devicesList.filter(d => d.online).length;
-  const stale = Object.keys(si).some(k => si[k] && si[k].stale);
-
-  const homeNames = [];
-  for (const h of asList(s.homes, ["homes", "list"])) {
-    if (h && h.name && !homeNames.includes(h.name)) homeNames.push(h.name);
+async function request(context, path, method = "GET", body) {
+  const vars = context.vars || {};
+  const base = (text(vars.baseUrl) || localBridge).replace(/\/+$/, "");
+  if (!/^https?:\/\/[^/@?#\s]+(?:\/[\w.-]+)*$/.test(base)) throw new Error("请检查桥接地址");
+  const headers = { Accept: "application/json", "X-Mijia-Secret": text(vars.apiSecret) };
+  const options = { method, headers };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
   }
+  const response = await fetch(base + "/api/v1/" + path, options);
+  if (!response.ok) throw new Error("米家桥接 HTTP " + response.status);
+  const result = await response.json();
+  if (result && (result.error || result.success === false || result.status === "error")) throw new Error("桥接服务未能完成操作");
+  if (method !== "GET" && path !== "auth/login" && (!result || result.success !== true)) throw new Error("未收到设备确认，请刷新状态");
+  return result;
+}
 
-  const canTrigger = Boolean(ctx && ctx.features && ctx.features.triggerActions);
-  const bridgeWebUrl = v.baseUrl + (v.secret ? "/?secret=" + encodeURIComponent(v.secret) : "/");
-  const commonMenu = [
-    { label: t("刷新状态", "Refresh status"), action: "refresh" },
-    { label: t("打开桥接控制台（扫码登录）", "Open bridge console (QR login)"), url: bridgeWebUrl },
-    { label: t("打开桥接 API 文档", "Bridge API docs"), url: v.baseUrl + "/docs" },
-    { separator: true },
-    { label: canTrigger ? t("打开数据详情（参数面板）", "Open parameter panel") : t("前往「数据详情」执行控制指令", "Run controls in Data Detail"), action: "open" },
-  ];
+function targetPath(input, context) {
+  const did = text(input.targetDid || context.vars.targetDid);
+  if (!identifier(did) || did === "auto") throw new Error("请先选择设备");
+  return "devices/" + encodeURIComponent(did);
+}
 
-  if (devErr || (auth && !auth.authenticated)) {
-    const needLogin = auth && !auth.authenticated;
-    const helpLines = needLogin
-      ? [
-          t("桥接服务运行正常，还差一步米家账号登录", "Bridge is up; Mi Home login is still required"),
-          t("点下方「扫码登录」打开桥接页，用米家 App 扫码", "Click QR Login below and scan with the Mi Home app"),
-          t("扫码完成后回来点「重新连接」", "Come back and tap Retry after scanning"),
-        ]
-      : [
-          t("1. 在电脑或 NAS 上运行桥接服务 bridge.py（基于 mijiaAPI）", "1. Run bridge.py (mijiaAPI-based) on your PC or NAS"),
-          t("2. 在组件参数中核对桥接地址和 API 密钥", "2. Check Bridge URL and API Secret in parameters"),
-          t("3. 手机访问时请把 127.0.0.1 改成电脑的局域网 IP", "3. On phones, replace 127.0.0.1 with your computer's LAN IP"),
-        ];
-    return {
-      title: t("米家智控", "Mijia Home"),
-      icon: "house",
-      big: "--",
-      sub: needLogin ? t("待扫码登录米家账号", "Mi Home login needed") : devErr.slice(0, 44),
-      lines: helpLines,
-      actions: [
-        { id: "retry", label: t("重新连接", "Retry"), icon: "rotate-ccw", action: "refresh" },
-        { id: "bridge", label: needLogin ? t("扫码登录", "QR Login") : t("打开桥接页", "Open Bridge"), icon: "globe", action: "open_url:" + bridgeWebUrl },
-      ],
-      menu: commonMenu,
-      menubar: { title: "Mi --", tooltip: "Mijia: " + devErr, mono: true, click: "open", icon: "dot" },
-      layout: { title: "show", actions: "always" },
-    };
+export async function setProperty(input, context) {
+  const name = text(input.propName) || "on";
+  const value = text(input.propValue);
+  if (!identifier(name) || !value) throw new Error("请填写属性名和属性值");
+  const toggle = name === "toggle" || value === "toggle";
+  const path = targetPath(input, context) + "/properties/" + encodeURIComponent(name === "toggle" ? "on" : name);
+  let next = value;
+  if (toggle) {
+    const current = await request(context, path);
+    const state = switchState(current && current.value !== undefined ? current.value : current);
+    if (state === null) throw new Error("开关状态未知，请刷新");
+    next = String(!state);
   }
+  return request(context, path + "?value=" + encodeURIComponent(next), "PUT");
+}
 
-  const target = targetDevice(devicesList, v.targetDid);
-  const wantProps = viewIdx === 2 || Boolean(v.targetDid);
-  const propsErr = wantProps ? checkData(s.props, false) : "";
-  const props = !propsErr && wantProps ? parseProps(s.props) : [];
-  const targetName = target ? target.name : t("未选择设备", "No device selected");
-  const nextView = String((viewIdx + 1) % 3);
-  const dimLabels = [t("设备", "Devices"), t("场景", "Scenes"), t("属性", "Properties")];
+export async function runScene(input, context) {
+  const scene = text(input.sceneId);
+  const home = text(input.sceneHomeId);
+  if (!scene) throw new Error("请选择场景");
+  const scenes = list(await request(context, "scenes"), "scenes").filter(item => item && (!home || text(item.home_id) === home));
+  const byID = scenes.filter(item => text(item.scene_id || item.id) === scene);
+  const matches = byID.length ? byID : scenes.filter(item => item.name === scene);
+  if (matches.length !== 1) throw new Error("未找到唯一场景，请核对家庭与场景 ID");
+  const found = matches[0];
+  const sceneID = text(found.scene_id || found.id);
+  const homeID = text(found.home_id);
+  if (!identifier(sceneID) || !homeID) throw new Error("缺少场景或家庭 ID");
+  return request(context, "scenes/" + encodeURIComponent(sceneID) + "?home_id=" + encodeURIComponent(homeID), "POST", { home_id: homeID });
+}
 
-  const dimSwitchBtn = { id: "tab", label: t("切到：" + dimLabels[(viewIdx + 1) % 3], "Tab: " + dimLabels[(viewIdx + 1) % 3]), icon: "chevron-right", action: "set_view:view=" + nextView };
-  let actions;
-  if (canTrigger && target) {
-    const did = target.did;
-    actions = [
-      { id: "turn-on", label: t("开", "On"), action: "fabric:self/setProperty", params: { targetDid: did, propName: "on", propValue: "true" } },
-      { id: "turn-off", label: t("关", "Off"), action: "fabric:self/setProperty", params: { targetDid: did, propName: "on", propValue: "false" } },
-      { id: "toggle", label: t("切换", "Toggle"), action: "fabric:self/setProperty", params: { targetDid: did, propName: "toggle", propValue: "toggle" } },
-      dimSwitchBtn,
-      { id: "refresh", label: t("刷新", "Refresh"), action: "refresh" },
-    ];
-  } else if (canTrigger) {
-    actions = [ { id: "open-controls", label: t("去控制", "Controls"), icon: "play", action: "open" }, dimSwitchBtn, { id: "refresh", label: t("刷新", "Refresh"), action: "refresh" } ];
-  } else {
-    actions = [ { id: "open-controls", label: t("去数据详情控制", "Open Data Detail"), icon: "play", action: "open" }, dimSwitchBtn, { id: "refresh", label: t("刷新", "Refresh"), action: "refresh" } ];
-  }
+export async function runAction(input, context) {
+  if (!identifier(input.actionName)) throw new Error("请填写设备动作名");
+  const params = typeof input.actionParams === "string" ? JSON.parse(input.actionParams || "{}") : input.actionParams || {};
+  if (!params || typeof params !== "object") throw new Error("动作参数应为 JSON 数组或对象");
+  return request(context, targetPath(input, context) + "/actions/" + encodeURIComponent(input.actionName), "POST", { params });
+}
 
-  const subMenu = [];
-  if (devicesList.length) {
-    subMenu.push({
-      label: t("选中设备（查看/控制）", "Select device"),
-      items: devicesList.slice(0, 8).map(d => ({
-        label: d.name + (d.online ? "" : " (" + t("离线", "Offline") + ")"),
-        action: "set_var:targetDid=" + d.did,
-        checked: Boolean(target && target.did === d.did),
-      })),
-    });
-  }
-  if (scenesList.length) {
-    subMenu.push({
-      label: canTrigger ? t("一键执行场景", "Run scene now") : t("填入场景（供 runScene 使用）", "Fill scene for runScene"),
-      items: scenesList.slice(0, 8).map(sc => canTrigger
-        ? { label: sc.name, action: "fabric:self/runScene", params: { sceneId: sc.id } }
-        : { label: sc.name, action: "set_var:sceneId=" + sc.id, checked: v.sceneId === sc.id }),
-    });
-  }
+export async function speakerCommand(input, context) {
+  const prompt = text(input.speakerText || input.text);
+  if (!prompt) throw new Error("请填写小爱指令");
+  return request(context, "speaker/command", "POST", { text: prompt, speaker_name: text(input.speakerName), quiet: true });
+}
 
-  let chart = null;
-  let bigStr = "";
-  let subParts = [];
-  if (viewIdx === 2) {
-    bigStr = props.length ? String(props.length) : "--";
-    subParts.push(targetName);
-    subParts.push(t("项可读属性", "properties"));
-    if (propsErr) subParts.push(t("读取属性超时或失败，请稍候刷新", "Property read failed; retry"));
-    const kv = [];
-    const slice = props.slice(0, 8);
-    if (!slice.length) {
-      kv.push({ label: targetName, value: "--", status: "info", sub: propsErr ? propsErr.slice(0, 36) : t("暂无属性或正在读取", "No properties or still loading") });
-    } else {
-      for (const p of slice) {
-        let valStr = String(p.value);
-        let isOn = null;
-        if (typeof p.value === "boolean") {
-          isOn = p.value;
-          valStr = p.value ? t("开启", "On") : t("关闭", "Off");
-        } else if (p.name.toLowerCase() === "on") {
-          isOn = toBool(p.value);
-        }
-        if (p.unit) valStr += " " + p.unit;
-        kv.push({
-          label: p.name,
-          value: valStr,
-          status: isOn === null ? "info" : (isOn ? "ok" : "warn"),
-          badge: isOn === null ? undefined : (isOn ? "ON" : "OFF"),
-        });
-      }
+export async function qrLogin(input, context) {
+  return request(context, "auth/login", "POST");
+}
+
+export async function loginStatus(input, context) {
+  const result = await request(context, "auth/login/status");
+  return { status: result.status, authenticated: result.authenticated };
+}
+
+function switchState(value) {
+  if ([true, "true", 1, "1", "on"].includes(value)) return true;
+  if ([false, "false", 0, "0", "off"].includes(value)) return false;
+  return null;
+}
+
+function deviceIcon(device) {
+  const kind = text(device.model) + " " + text(device.name);
+  if (/台灯|lamp/i.test(kind)) return "lamp";
+  if (/灯|light/i.test(kind)) return "lightbulb";
+  if (/插座|plug/i.test(kind)) return "plug";
+  if (/空调|aircondition|acpartner/i.test(kind)) return "snowflake";
+  if (/音箱|speaker/i.test(kind)) return "speaker";
+  if (/风扇|净化|fan|purifier/i.test(kind)) return "wind";
+  if (/温度|温湿|sensor/i.test(kind)) return "thermometer";
+  return "power";
+}
+
+function sceneIcon(name) {
+  if (/晚安|睡|night/i.test(name)) return "moon";
+  if (/电影|观影|影院|movie/i.test(name)) return "film";
+  if (/早|晨|morning/i.test(name)) return "sun";
+  return "house";
+}
+
+function deviceList(sources, translate) {
+  const location = new Map();
+  for (const home of list(sources.homes, "homes")) {
+    for (const room of home.roomlist || []) {
+      for (const did of room.dids || []) location.set(text(did), text(room.name));
     }
-    chart = { type: "kv", kv };
-  } else if (viewIdx === 1) {
-    bigStr = String(scenesList.length);
-    subParts.push(t("个手动场景", "manual scenes"));
-    if (homeNames.length) subParts.push(homeNames[0]);
-    const rows = scenesList.slice(0, 20).map(sc => {
-      const h = asList(s.homes, []).find(hh => String(hh.id || hh.home_id) === sc.homeId);
-      return [sc.name, h && h.name ? String(h.name) : "—", sc.id];
-    });
-    chart = {
-      type: "table",
-      table: {
-        columns: [
-          { title: t("场景名称", "Scene") },
-          { title: t("家庭", "Home") },
-          { title: "ID", align: "right" },
-        ],
-        rows: rows.length ? rows : [[t("暂无手动场景", "No manual scenes"), "—", "--"]],
-        compact: 4,
-      },
-    };
-  } else {
-    bigStr = String(onlineCount);
-    subParts.push(t("台在线，共 " + devicesList.length + " 台", "online of " + devicesList.length));
-    if (scenesList.length) subParts.push(scenesList.length + " " + t("个场景", "scenes"));
-    const kvCount = canTrigger ? 2 : 4;
-    const kv = devicesList.slice(0, kvCount).map(d => {
-      const isTarget = target && target.did === d.did;
-      const subLabel = d.room || d.home || "";
-      return {
-        label: canTrigger && subLabel ? d.name + " · " + subLabel : d.name,
-        value: d.online ? t("在线", "Online") : t("离线", "Offline"),
-        sub: canTrigger ? "" : subLabel,
-        status: d.online ? "ok" : "warn",
-        badge: isTarget ? t("目标", "Target") : (d.kind === "light" ? t("灯", "Light") : (d.kind === "plug" ? t("插座", "Plug") : (d.kind === "speaker" ? t("音箱", "Speaker") : undefined))),
-      };
-    });
-    if (!kv.length) kv.push({ label: t("暂无设备", "No devices"), value: "--", status: "info" });
-    chart = { type: "kv", kv };
   }
-  if (stale) subParts.push(t("（缓存）", "(cached)"));
+  const seen = new Set();
+  const devices = [];
+  for (const item of list(sources.devices, "devices")) {
+    if (!item || !identifier(item.did) || seen.has(text(item.did))) continue;
+    const did = text(item.did);
+    seen.add(did);
+    const online = switchState(item.isOnline ?? item.online);
+    const status = online === null ? translate("状态未知", "Unknown") : online ? translate("在线", "Online") : translate("离线", "Offline");
+    devices.push({ did, name: text(item.name) || did, room: location.get(did) || "", online, status, icon: deviceIcon(item) });
+  }
+  return devices;
+}
 
+function propertyList(raw, translate) {
+  const names = {
+    on: [translate("电源", "Power"), "", "power", "mint"],
+    power: [translate("电源", "Power"), "", "power", "mint"],
+    brightness: [translate("亮度", "Brightness"), "%", "sun", "amber"],
+    "color-temperature": [translate("色温", "Color temperature"), " K", "lamp", "lilac"],
+    temperature: [translate("室温", "Temperature"), "°C", "thermometer", "rose"],
+    "relative-humidity": [translate("湿度", "Humidity"), "%", "droplet", "sky"]
+  };
+  const properties = new Map();
+  for (const item of list(raw, "values")) {
+    if (!item || item.error || item.value == null || !item.name) continue;
+    const key = text(item.name).replace(/_/g, "-");
+    if (properties.has(key)) continue;
+    const [title, unit, icon, tone] = Object.hasOwn(names, key) ? names[key] : [text(item.desc) || key, "", "activity", "sky"];
+    const state = typeof item.value === "boolean" || item.type === "bool" ? switchState(item.value) : null;
+    const value = state === null ? text(item.value) + (unit || text(item.unit)) : state ? translate("已开启", "On") : translate("已关闭", "Off");
+    properties.set(key, { title, value, icon, tone, name: item.name, raw: item.value, range: item.range, writable: item.rw == null || item.rw.includes("w") });
+  }
+  return properties;
+}
+
+export function render(context) {
+  const translate = language(context);
+  const sources = context.sources || {};
+  const vars = context.vars || {};
+  const features = context.features || {};
+  const base = (text(vars.baseUrl) || localBridge).replace(/\/+$/, "");
+  const title = translate("米家智控", "Mijia Home");
+  const offline = Boolean(context.settings && context.settings.offline);
+  const stale = offline || Object.values(context.sourceInfo || {}).some(info => info && info.stale);
+  const loggedOut = sources.auth && sources.auth.authenticated === false;
+  const canWrite = Boolean(features.triggerActions && !stale && sources.auth && sources.auth.authenticated === true && !sources.auth.error);
+  const bridge = { label: translate("打开控制台", "Open console"), action: "open_url:" + base + "/", icon: "external-link" };
+  const refresh = { label: translate("刷新", "Refresh"), action: "refresh", icon: "refresh-cw" };
+  const layout = { title: "show", stats: "hide", legend: "hide" };
+  const menu = [{ label: refresh.label, action: "refresh" }, { label: bridge.label, url: base + "/" }];
+  const unavailable = !Array.isArray(sources.devices) && !Array.isArray(sources.devices && sources.devices.devices);
+  if (loggedOut || unavailable) {
+    const denied = /401|403/.test(text(sources.auth && sources.auth.error));
+    const sub = offline ? translate("离线模式", "Offline") : loggedOut ? translate("请用米家 App 扫码登录", "Scan with Mi Home") :
+      denied ? translate("请核对桥接密钥", "Check the bridge key") : translate("未连接桥接服务", "Bridge unavailable");
+    const hero = { title: sub, value: loggedOut ? translate("扫码登录", "Sign in") : translate("连接设置", "Setup"), icon: "wifi-off", tone: "amber", action: bridge };
+    return { title, icon: "house", big: "--", sub, layout, menu, actions: [bridge, refresh],
+      tiles: features.tileBoard ? { hero, controls: [bridge, refresh] } : undefined,
+      menubar: { title: "--", tooltip: sub, icon: "dot" } };
+  }
+
+  const devices = deviceList(sources, translate);
+  const online = devices.filter(device => device.online).length;
+  const requested = text(vars.targetDid);
+  const reported = text(sources.props && sources.props.did);
+  const explicit = requested && requested !== "auto";
+  const selected = devices.find(device => device.did === (explicit ? requested : reported));
+  const validProps = selected && (!reported || reported === selected.did);
+  const properties = propertyList(validProps && propertiesReady(sources.props) ? sources.props : null, translate);
+  const propsFresh = Boolean(validProps && propertiesReady(sources.props) && (!sources.props || sources.props.did == null || text(sources.props.did) === selected.did));
+  const power = properties.get("on") || properties.get("power");
+  const on = propsFresh && power ? switchState(power.raw) : null;
+  const brightness = properties.get("brightness");
+  const temperature = properties.get("color-temperature");
+  const level = propsFresh && brightness && Number.isFinite(Number(brightness.raw)) ? Number(brightness.raw) : null;
+  const count = online + "/" + devices.length;
+  const sub = stale ? translate("缓存数据", "Cached") : count + translate(" 台在线", " online");
+  const writable = canWrite && selected && selected.online === true;
+  const propertyAction = (property, value, label) => ({
+    label, action: "fabric:self/setProperty", icon: "power",
+    params: { targetDid: selected.did, propName: property.name, propValue: String(value) }
+  });
+  const powerButton = writable && power && power.writable && on !== null ?
+    propertyAction(power, !on, (on ? translate("关闭", "Turn off ") : translate("打开", "Turn on ")) + selected.name) : undefined;
+  const status = !selected ? "" : !selected.online || on === null ? selected.status : on ? translate("已开启", "On") : translate("已关闭", "Off");
+  const lit = selected && selected.online && on !== false && level !== null;
+  const hero = selected ? {
+    title: selected.name, icon: selected.icon, tone: !selected.online ? "neutral" : propsFresh && on === false ? "sky" : "amber",
+    value: lit ? brightness.value : !propsFresh && selected.online ? translate("读取中…", "Reading…") : status,
+    note: lit ? [status, temperature && temperature.value].filter(Boolean).join("   ") : propsFresh ? selected.room : translate("读取电源与亮度", "Reading power & brightness"),
+    progress: lit ? level : undefined, action: powerButton
+  } : {
+    title: devices.length ? translate("点选下方设备", "Select a device") : translate("暂无设备", "No devices"),
+    icon: "house", value: devices.length ? count : "--", tone: "amber", note: translate("在线设备", "Online devices")
+  };
+  const tones = ["mint", "rose", "sky", "lilac"];
+  const pick = device => ({ label: translate("选择", "Select ") + device.name, action: "set_var:targetDid=" + device.did });
+  const otherDevices = devices.filter(device => device !== selected).map((device, index) => ({
+    title: device.name, value: device.status, note: device.room, icon: device.icon, tone: tones[index % tones.length], action: pick(device)
+  }));
+  const scenes = list(sources.scenes, "scenes").filter(scene => scene && identifier(scene.scene_id || scene.id)).map((scene, index) => {
+    const name = text(scene.name || scene.scene_name || scene.scene_id);
+    const action = canWrite ? { label: translate("执行", "Run ") + name, action: "fabric:self/runScene",
+      params: { sceneId: text(scene.scene_id || scene.id), sceneHomeId: text(scene.home_id) } } : undefined;
+    return { title: name, value: canWrite ? translate("轻点运行", "Tap to run") : translate("只读", "Read only"),
+      tone: tones[index % tones.length], icon: sceneIcon(name), action };
+  });
+  const ranges = [];
+  const view = Number(context.view && context.view.view) || 0;
+  if (view === 2 && writable && on !== false) {
+    for (const property of [brightness, temperature]) {
+      if (!property || !property.writable) continue;
+      const bounds = property.range || (property === brightness ? [1, 100, 1] : null);
+      if (!bounds || !Number.isFinite(Number(property.raw))) continue;
+      const [min, max, step = 1] = bounds;
+      if (!(max > min && step > 0)) continue;
+      ranges.push({ label: property.title, min, max, step, value: Number(property.raw),
+        unit: property === brightness ? "%" : " K", param: "propValue",
+        action: propertyAction(property, property.raw, translate("应用", "Apply ") + property.title) });
+    }
+  }
+  const items = view === 1 ? scenes : view === 2 ? Array.from(properties.values()) : otherDevices;
+  const shortcuts = view === 0 && selected && canWrite ? scenes.map((scene, index) => ({ ...scene, tone: index % 2 ? "green" : "blue" })) : [];
+  if (view === 1) {
+    hero.title = translate("手动场景", "Manual scenes");
+    hero.value = sources.scenes && sources.scenes.error ? "--" : String(scenes.length);
+    hero.note = sources.scenes && sources.scenes.error ? translate("读取失败", "Unavailable") : translate("个场景", "scenes");
+    hero.tone = "lilac";
+    hero.icon = "film";
+    delete hero.action;
+    delete hero.progress;
+  }
+  if (view === 2 && !properties.size) {
+    hero.note = !selected ? translate("请先选择设备", "Select a device first") : !propsFresh ? translate("正在读取属性…", "Reading properties…") : translate("没有可读属性", "No readings");
+  }
+  if (devices.length) menu.unshift({ label: translate("选择设备", "Select device"), items: devices.map(device => ({
+    ...pick(device), label: device.name, checked: selected === device
+  })) });
+  if (scenes.length && canWrite) menu.unshift({ label: translate("执行场景", "Run scene"), items: scenes.map(scene => scene.action) });
+  if (powerButton) menu.unshift(powerButton);
+  const fallback = view === 0 ? devices.map(device => ({ title: device.name, value: device.status, note: device.room })) : items;
+  const kv = fallback.map(item => ({ label: item.title, value: item.value, sub: item.note || "" }));
+  const actions = powerButton && view !== 1 ? [powerButton, refresh] : [bridge, refresh];
   return {
-    title: viewIdx === 1 ? t("米家场景", "Mijia Scenes") : t("米家智控", "Mijia Home"),
-    icon: "house",
-    big: bigStr,
-    sub: subParts.join("  "),
-    stats: [
-      { label: t("在线设备", "Online"), value: String(onlineCount), sub: "/" + devicesList.length },
-      { label: t("场景", "Scenes"), value: String(scenesList.length), sub: homeNames[0] || "" },
-      { label: t("目标设备", "Target"), value: target ? target.name.slice(0, 4) : "--", sub: target ? (target.room || "") : "" },
-    ],
-    chart,
-    actions: actions,
-    menu: [...subMenu, ...commonMenu],
-    menubar: {
-      title: onlineCount + "/" + devicesList.length,
-      tooltip: t("米家在线 " + onlineCount + "/" + devicesList.length, "Mijia online " + onlineCount + "/" + devicesList.length),
-      mono: true,
-      click: "open",
-      icon: "dot",
-      refreshSec: 60,
-    },
-    layout: { title: "show", legend: "hide", stats: "hide", actions: "hover" },
+    title, icon: "house", layout, menu, big: hero.value, sub, actions,
+    tiles: features.tileBoard ? { hero, items, shortcuts, ranges } : undefined,
+    chart: kv.length ? { type: "kv", kv } : null,
+    menubar: { title: count, tooltip: title + "  " + sub, mono: true, click: "menu", icon: "dot", refreshSec: 60 }
   };
 }
+
+function propertiesReady(raw) { return Array.isArray(raw) || Boolean(raw && Array.isArray(raw.values)); }

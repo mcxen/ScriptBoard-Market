@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798785000000,
+  "updated_at": 1798795372552,
   "widgets": [
     {
       "format": "scriptboard.package",
@@ -13,11 +13,11 @@
       "id": "mijia-home",
       "kind": "js",
       "name": "米家智控",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "author": "mcxen",
       "category": "life",
       "icon": "house",
-      "description": "连接基于 mijiaAPI 的本地/局域网 HTTP 桥接服务，首页一键开关/切换设备与执行场景，支持参数面板与小爱音箱控制（非小米官方出品）。",
+      "description": "参考晴彩天气设计的柔和色彩卡片：大读数灯光状态、两列设备磁贴、一键开关与场景、亮度与色温滑块调节（基于 mijiaAPI 桥接，非小米官方）。",
       "permissions": [
         "network"
       ],
@@ -38,8 +38,8 @@
         "detailLayout": "full"
       },
       "created_at": 1798780800000,
-      "updated_at": 1798785000000,
-      "sha256": "891caafa34579e4ccbbe1a5878f23210049e864bcd21bb5fad07905b7967df06"
+      "updated_at": 1798795372552,
+      "sha256": "55143832e812f1f831e5f2a293280e40d1d534bcad9676d84652e1a7079b6e81"
     },
     {
       "format": "scriptboard.package",

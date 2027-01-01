@@ -16,7 +16,7 @@ export const englishWidgetCopy = Object.freeze({
   "ip-dashboard": ["IP and Network Dashboard", "Show public IPv4, location, and connectivity across six sites, with an optional privacy mask."],
   "magpie-quotas": ["Magpie Quotas", "See provider subscription quotas, balances, reset times, concurrency, and seven-day trends from a Magpie gateway."],
   "magpie-quotas-card": ["Magpie Quota Card", "See quotas, search account details, and check gateway status on Home or from the menu bar."],
-  "mijia-home": ["Mijia Home Control", "Control Xiaomi Mi Home devices and scenes from a card over a local mijiaAPI HTTP bridge. One-tap on/off and scene buttons on supported hosts, with parameter forms in Data Detail. Unofficial."],
+  "mijia-home": ["Mijia Home", "Pastel-tile control cards for Xiaomi Mi Home devices and scenes over your own mijiaAPI HTTP bridge, with one-tap power, scenes, and lighting sliders. Unofficial."],
   "makeup-mirror": ["Makeup Mirror for macOS", "Open the native mirror from its menu-bar icon. Available only on macOS with camera preview."],
   "open-slum": ["Open SLUM Monitor", "View public Open SLUM results, open four hours of status history, follow groups, and optionally get recovery notices. Unofficial."],
   "sb-ping-bar": ["Ping Monitor", "Monitor round-trip latency, jitter, packet loss, and history. Switch among preset hosts from the menu bar."],

@@ -24,12 +24,12 @@
       { "scene_id": "9002", "name": "观影模式", "home_id": "home-1" },
       { "scene_id": "9003", "name": "晚安模式", "home_id": "home-1" }
     ],
-    "props": [
+    "props": { "did": "1001", "values": [
       { "name": "on", "value": true, "type": "bool", "unit": "", "desc": "开关" },
-      { "name": "brightness", "value": 68, "type": "uint", "unit": "%", "desc": "亮度" },
-      { "name": "color-temperature", "value": 4000, "type": "uint", "unit": "K", "desc": "色温" },
+      { "name": "brightness", "value": 68, "type": "uint", "unit": "%", "desc": "亮度", "rw": "rw", "range": [1, 100, 1] },
+      { "name": "color-temperature", "value": 4000, "type": "uint", "unit": "K", "desc": "色温", "rw": "rw", "range": [2700, 6500, 100] },
       { "name": "temperature", "value": 25.4, "type": "float", "unit": "°C", "desc": "温度" },
       { "name": "relative-humidity", "value": 48, "type": "uint", "unit": "%", "desc": "湿度" }
-    ]
+    ] }
   }
 }

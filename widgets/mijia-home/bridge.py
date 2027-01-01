@@ -90,7 +90,7 @@ class MijiaBridge:
             if spec_type in self._spec_cache:
                 return self._spec_cache[spec_type]
             info = get_device_info(spec_type, cache_path=CFG.data_dir)
-            if not info or not info.get("properties"):
+            if not info or not (info.get("properties") or info.get("actions")):
                 raise HTTPException(status_code=502, detail=f"未能加载设备规格：{spec_type}")
             self._spec_cache[spec_type] = info
             return self._spec_cache[spec_type]
@@ -201,9 +201,9 @@ class MijiaBridge:
                 if not did or did in seen:
                     continue
                 seen.add(did)
-                item = dict(d)
+                item = {key: d.get(key) for key in ("name", "model", "home_id", "spec_type")}
                 item["did"] = did
-                item["isOnline"] = bool(d.get("isOnline", d.get("online", True)))
+                item["isOnline"] = d.get("isOnline", d.get("online"))
                 out.append(item)
             return out
         except Exception as exc:
@@ -239,6 +239,7 @@ class MijiaBridge:
                 "desc": p.get("description", "") or p.get("desc", "") or "",
                 "type": str(p.get("type", "")),
                 "rw": rw,
+                "range": p.get("range"),
                 "siid": key[0],
                 "piid": key[1],
             })
@@ -268,6 +269,8 @@ class MijiaBridge:
                     "value": r.get("value") if (r and code == 0) else None,
                     "type": s["type"],
                     "unit": "",
+                    "rw": s["rw"],
+                    "range": s["range"],
                     "desc": s["desc"],
                     "siid": s["siid"],
                     "piid": s["piid"],
@@ -342,7 +345,7 @@ class MijiaBridge:
             })
             if isinstance(r, list):
                 r = r[0] if r else {}
-            code = int(r.get("code", 0))
+            code = int(r.get("code", -1))
             if code not in (0, 1):
                 raise HTTPException(status_code=400, detail=f"设置属性失败 code={code} {r.get('message', '')}")
             return {
@@ -350,7 +353,7 @@ class MijiaBridge:
                 "did": str(did),
                 "name": target["name"],
                 "value": value,
-                "message": f"{target['name']} 已设置为 {value}",
+                "message": "网关已接收，请核对设备状态" if code == 1 else f"{target['name']} 已设置为 {value}",
             }
         except HTTPException:
             raise
@@ -413,7 +416,7 @@ class MijiaBridge:
                 raise HTTPException(status_code=404, detail="未找到小爱音箱设备")
             dev = candidates[0]
             wrapper = mijiaDevice(self.api, did=str(dev["did"]))
-            wrapper.run_action("execute-text-directive", value=[text, 1 if quiet else 0])
+            wrapper.run_action("execute-text-directive", _in=[text, 1 if quiet else 0])
             return {"success": True, "speaker": dev.get("name"), "text": text, "message": "指令已发送"}
         except HTTPException:
             raise
@@ -500,9 +503,28 @@ async def list_scenes(home_id: Optional[str] = Query(None), _: None = Depends(ch
     return SERVICE.get_scenes(home_id)
 
 
+@app.get("/api/v1/devices//properties")
+@app.get("/api/v1/devices/auto/properties")
+def default_props(props: Optional[str] = Query(None), _: None = Depends(check_auth)) -> dict:
+    available = [device for device in SERVICE.get_devices() if device["isOnline"] in (True, 1, "1", "true") and device["spec_type"]]
+    preferred = next((device for device in available if ":light:" in device["spec_type"]), None)
+    if not available:
+        return {"did": None, "values": []}
+    did = (preferred or available[0])["did"]
+    values = SERVICE.get_properties(did)
+    if props:
+        allowed = {name.strip() for name in props.split(",") if name.strip()}
+        values = [item for item in values if item["name"] in allowed]
+    return {"did": did, "values": values}
+
+
 @app.get("/api/v1/devices/{did}/properties")
-async def get_props(did: str, _: None = Depends(check_auth)) -> list:
-    return SERVICE.get_properties(did)
+async def get_props(did: str, props: Optional[str] = Query(None), _: None = Depends(check_auth)) -> list:
+    values = SERVICE.get_properties(did)
+    if props:
+        allowed = {name.strip() for name in props.split(",") if name.strip()}
+        values = [item for item in values if item["name"] in allowed]
+    return values
 
 
 @app.get("/api/v1/devices/{did}/properties/{prop_name}")
