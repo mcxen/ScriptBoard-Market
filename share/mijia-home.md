@@ -2,7 +2,7 @@
 
 # 米家智控
 
-参考晴彩天气设计的柔和色彩卡片：大读数灯光状态、两列设备磁贴、一键开关与场景、亮度与色温滑块调节（基于 mijiaAPI 桥接，非小米官方）。
+纯内置米家直连（无需 Python 或桥接）：SB 原生二维码扫码登录，晴彩风格彩色磁贴、一键开关与场景、亮度/色温滑块调节。非小米官方。
 
 **[下载盯盯板](https://github.com/mcxen/ScriptBoard/releases/latest)**　 ·　 [打开组件 / 选择系统](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/)　 ·　 [下载 SBA 包](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/mijia-home.sba)　 ·　 [保存二维码海报](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/poster.png)
 
@@ -16,8 +16,8 @@
 <details>
 <summary>预览与来源 · Preview and source</summary>
 
+<img src="https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/preview-dark.png" width="310" alt="Preview">
 
-
-mcxen · v2.1.0 · [查看组件源码](../widgets/mijia-home/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/en.html)
+mcxen · v3.0.0 · [查看组件源码](../widgets/mijia-home/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/en.html)
 
 </details>
