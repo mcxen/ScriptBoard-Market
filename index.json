@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798795372552,
+  "updated_at": 1798799000000,
   "widgets": [
     {
       "format": "scriptboard.package",
@@ -13,11 +13,11 @@
       "id": "mijia-home",
       "kind": "js",
       "name": "米家智控",
-      "version": "2.1.0",
+      "version": "3.0.0",
       "author": "mcxen",
       "category": "life",
       "icon": "house",
-      "description": "参考晴彩天气设计的柔和色彩卡片：大读数灯光状态、两列设备磁贴、一键开关与场景、亮度与色温滑块调节（基于 mijiaAPI 桥接，非小米官方）。",
+      "description": "纯内置米家直连（无需 Python 或桥接）：SB 原生二维码扫码登录，晴彩风格彩色磁贴、一键开关与场景、亮度/色温滑块调节。非小米官方。",
       "permissions": [
         "network"
       ],
@@ -26,6 +26,8 @@
         "mobile"
       ],
       "file": "widget.js",
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
       "presentation": {
         "windows": [
           "home",
@@ -38,8 +40,8 @@
         "detailLayout": "full"
       },
       "created_at": 1798780800000,
-      "updated_at": 1798795372552,
-      "sha256": "55143832e812f1f831e5f2a293280e40d1d534bcad9676d84652e1a7079b6e81"
+      "updated_at": 1798799000000,
+      "sha256": "5e9829cc5623887635c0a10d4d2d51dd61c475be079ff39d46dc841f0673fe70"
     },
     {
       "format": "scriptboard.package",
