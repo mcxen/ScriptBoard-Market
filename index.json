@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798780800000,
+  "updated_at": 1798785000000,
   "widgets": [
     {
       "format": "scriptboard.package",
@@ -13,11 +13,11 @@
       "id": "mijia-home",
       "kind": "js",
       "name": "米家智控",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "author": "mcxen",
       "category": "life",
       "icon": "house",
-      "description": "连接基于 mijiaAPI 的本地/局域网 HTTP 桥接服务，查看米家设备与场景状态，支持安全手动开关、属性控制、场景执行与小爱音箱指令（非小米官方出品）。",
+      "description": "连接基于 mijiaAPI 的本地/局域网 HTTP 桥接服务，首页一键开关/切换设备与执行场景，支持参数面板与小爱音箱控制（非小米官方出品）。",
       "permissions": [
         "network"
       ],
@@ -38,8 +38,8 @@
         "detailLayout": "full"
       },
       "created_at": 1798780800000,
-      "updated_at": 1798780800000,
-      "sha256": "91b70b3e4219ac24d444dee5af1f2aa29cf1269c7f947c69b0748541d6291f6b"
+      "updated_at": 1798785000000,
+      "sha256": "891caafa34579e4ccbbe1a5878f23210049e864bcd21bb5fad07905b7967df06"
     },
     {
       "format": "scriptboard.package",

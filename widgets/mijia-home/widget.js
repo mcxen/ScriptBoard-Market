@@ -321,13 +321,18 @@ function ensureWriteInput(input, ctx, keys) {
 export function data() {
   return {
     id: COMP_ID,
-    version: "1.0.0",
+    version: "2.0.0",
     mode: "hybrid",
     description: "米家生态控制（基于 mijiaAPI HTTP 桥接；写入操作需手动触发，不会被卡片刷新自动执行）",
     permissions: ["http://*", "https://*"],
     operations: {
       setProperty: {
         kind: "sink",
+        inputFields: [
+          { key: "targetDid", label: "设备 DID（留空自动选）", type: "string" },
+          { key: "propName", label: "属性名", type: "string", default: "on", required: true },
+          { key: "propValue", label: "属性值", type: "string", placeholder: "true / false / 60", required: true }
+        ],
         description: "设置设备属性：propName=on value=true/false；或 propName=brightness value=60",
         outputSchema: "mijia.result.v1",
         sideEffect: "write",
@@ -336,6 +341,11 @@ export function data() {
       },
       runAction: {
         kind: "sink",
+        inputFields: [
+          { key: "targetDid", label: "设备 DID（留空自动选）", type: "string" },
+          { key: "actionName", label: "动作名", type: "string", default: "toggle", required: true },
+          { key: "actionParams", label: "参数 JSON（可选）", type: "string", placeholder: '["打开灯",1]' }
+        ],
         description: "执行设备动作：actionName=toggle/start/stop；数组参数填 actionParams（如 [text,1]）",
         outputSchema: "mijia.result.v1",
         sideEffect: "write",
@@ -344,6 +354,10 @@ export function data() {
       },
       runScene: {
         kind: "sink",
+        inputFields: [
+          { key: "sceneId", label: "场景 ID 或名称", type: "string", required: true, placeholder: "回家模式 或 9001" },
+          { key: "sceneHomeId", label: "家庭 ID（可选）", type: "string" }
+        ],
         description: "执行米家手动场景：在 sceneId 填场景 ID 或名称",
         outputSchema: "mijia.result.v1",
         sideEffect: "write",
@@ -352,6 +366,10 @@ export function data() {
       },
       speakerCommand: {
         kind: "sink",
+        inputFields: [
+          { key: "speakerText", label: "小爱指令", type: "string", required: true, placeholder: "例如：打开客厅灯" },
+          { key: "speakerName", label: "音箱名称（可选）", type: "string" }
+        ],
         description: "让小爱音箱执行自然语言：在 speakerText 填如「打开客厅灯」",
         outputSchema: "mijia.result.v1",
         sideEffect: "write",
@@ -535,7 +553,7 @@ export function meta(a) {
       "mijiaAPI HTTP ブリッジで米家デバイスとシーンを表示・制御します（非公式）",
       "Просмотр и ручное управление устройствами Mijia через mijiaAPI HTTP (неофициально)"
     ),
-    version: "1.0.0",
+    version: "2.0.0",
     platforms: ["desktop", "mobile"],
     defaultSize: "medium",
     needs: ["network"],
@@ -561,65 +579,10 @@ export function meta(a) {
       },
       {
         key: "targetDid",
-        label: t("目标设备 DID 或名称", "Target device DID or name"),
+        label: t("目标设备", "Target device"),
         type: "string",
         default: "",
-        placeholder: t("留空则控制时自动选择", "Auto-pick when empty"),
-        help: t("可从卡片右上角菜单「选中设备」快速选择", "Also selectable from the card menu"),
-      },
-      {
-        key: "propName",
-        label: t("控制属性名", "Property name"),
-        type: "string",
-        default: "on",
-        placeholder: "on / brightness / temperature",
-      },
-      {
-        key: "propValue",
-        label: t("属性值", "Property value"),
-        type: "string",
-        default: "",
-        placeholder: "true / false / 60",
-      },
-      {
-        key: "actionName",
-        label: t("设备动作名", "Action name"),
-        type: "string",
-        default: "toggle",
-        placeholder: "toggle / start / stop",
-      },
-      {
-        key: "actionParams",
-        label: t("动作参数 JSON（可选）", "Action params JSON (optional)"),
-        type: "string",
-        default: "",
-        placeholder: "[\"打开灯\", 1]",
-      },
-      {
-        key: "sceneId",
-        label: t("场景 ID 或名称", "Scene ID or name"),
-        type: "string",
-        default: "",
-        placeholder: t("可从菜单「场景列表」快速填入", "Pick from menu or type here"),
-      },
-      {
-        key: "sceneHomeId",
-        label: t("场景家庭 ID（可选）", "Scene home_id (optional)"),
-        type: "string",
-        default: "",
-      },
-      {
-        key: "speakerText",
-        label: t("小爱音箱指令", "XiaoAI command"),
-        type: "string",
-        default: "",
-        placeholder: t("例如：打开客厅灯", "e.g. Turn on the lamp"),
-      },
-      {
-        key: "speakerName",
-        label: t("指定小爱音箱名（可选）", "Speaker name (optional)"),
-        type: "string",
-        default: "",
+        placeholder: t("点卡片菜单「选中设备」快速切换", "Pick from card menu"),
       },
     ],
     dims: [
@@ -664,13 +627,14 @@ export function render(ctx) {
     if (h && h.name && !homeNames.includes(h.name)) homeNames.push(h.name);
   }
 
+  const canTrigger = Boolean(ctx && ctx.features && ctx.features.triggerActions);
   const bridgeWebUrl = v.baseUrl + (v.secret ? "/?secret=" + encodeURIComponent(v.secret) : "/");
   const commonMenu = [
     { label: t("刷新状态", "Refresh status"), action: "refresh" },
     { label: t("打开桥接控制台（扫码登录）", "Open bridge console (QR login)"), url: bridgeWebUrl },
     { label: t("打开桥接 API 文档", "Bridge API docs"), url: v.baseUrl + "/docs" },
     { separator: true },
-    { label: t("前往「数据详情」执行控制指令", "Run controls in Data Detail"), action: "open" },
+    { label: canTrigger ? t("打开数据详情（参数面板）", "Open parameter panel") : t("前往「数据详情」执行控制指令", "Run controls in Data Detail"), action: "open" },
   ];
 
   if (devErr || (auth && !auth.authenticated)) {
@@ -710,11 +674,22 @@ export function render(ctx) {
   const nextView = String((viewIdx + 1) % 3);
   const dimLabels = [t("设备", "Devices"), t("场景", "Scenes"), t("属性", "Properties")];
 
-  const actions = [
-    { id: "tab", label: t("切换：" + dimLabels[(viewIdx + 1) % 3], "Tab: " + dimLabels[(viewIdx + 1) % 3]), icon: "chevron-right", action: "set_view:view=" + nextView },
-    { id: "open-controls", label: t("去控制", "Controls"), icon: "play", action: "open" },
-    { id: "refresh", label: t("刷新", "Refresh"), icon: "rotate-ccw", action: "refresh" },
-  ];
+  const dimSwitchBtn = { id: "tab", label: t("切到：" + dimLabels[(viewIdx + 1) % 3], "Tab: " + dimLabels[(viewIdx + 1) % 3]), icon: "chevron-right", action: "set_view:view=" + nextView };
+  let actions;
+  if (canTrigger && target) {
+    const did = target.did;
+    actions = [
+      { id: "turn-on", label: t("开", "On"), action: "fabric:self/setProperty", params: { targetDid: did, propName: "on", propValue: "true" } },
+      { id: "turn-off", label: t("关", "Off"), action: "fabric:self/setProperty", params: { targetDid: did, propName: "on", propValue: "false" } },
+      { id: "toggle", label: t("切换", "Toggle"), action: "fabric:self/setProperty", params: { targetDid: did, propName: "toggle", propValue: "toggle" } },
+      dimSwitchBtn,
+      { id: "refresh", label: t("刷新", "Refresh"), action: "refresh" },
+    ];
+  } else if (canTrigger) {
+    actions = [ { id: "open-controls", label: t("去控制", "Controls"), icon: "play", action: "open" }, dimSwitchBtn, { id: "refresh", label: t("刷新", "Refresh"), action: "refresh" } ];
+  } else {
+    actions = [ { id: "open-controls", label: t("去数据详情控制", "Open Data Detail"), icon: "play", action: "open" }, dimSwitchBtn, { id: "refresh", label: t("刷新", "Refresh"), action: "refresh" } ];
+  }
 
   const subMenu = [];
   if (devicesList.length) {
@@ -729,12 +704,10 @@ export function render(ctx) {
   }
   if (scenesList.length) {
     subMenu.push({
-      label: t("填入场景（供 runScene 使用）", "Fill scene for runScene"),
-      items: scenesList.slice(0, 8).map(sc => ({
-        label: sc.name,
-        action: "set_var:sceneId=" + sc.id,
-        checked: v.sceneId === sc.id,
-      })),
+      label: canTrigger ? t("一键执行场景", "Run scene now") : t("填入场景（供 runScene 使用）", "Fill scene for runScene"),
+      items: scenesList.slice(0, 8).map(sc => canTrigger
+        ? { label: sc.name, action: "fabric:self/runScene", params: { sceneId: sc.id } }
+        : { label: sc.name, action: "set_var:sceneId=" + sc.id, checked: v.sceneId === sc.id }),
     });
   }
 
@@ -794,13 +767,14 @@ export function render(ctx) {
     bigStr = String(onlineCount);
     subParts.push(t("台在线，共 " + devicesList.length + " 台", "online of " + devicesList.length));
     if (scenesList.length) subParts.push(scenesList.length + " " + t("个场景", "scenes"));
-    const kv = devicesList.slice(0, 5).map(d => {
+    const kvCount = canTrigger ? 2 : 4;
+    const kv = devicesList.slice(0, kvCount).map(d => {
       const isTarget = target && target.did === d.did;
-      const label = d.name;
+      const subLabel = d.room || d.home || "";
       return {
-        label,
+        label: canTrigger && subLabel ? d.name + " · " + subLabel : d.name,
         value: d.online ? t("在线", "Online") : t("离线", "Offline"),
-        sub: d.room || d.home || d.model,
+        sub: canTrigger ? "" : subLabel,
         status: d.online ? "ok" : "warn",
         badge: isTarget ? t("目标", "Target") : (d.kind === "light" ? t("灯", "Light") : (d.kind === "plug" ? t("插座", "Plug") : (d.kind === "speaker" ? t("音箱", "Speaker") : undefined))),
       };
