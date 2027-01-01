@@ -1,2 +1,4 @@
 /scripts/share/node_modules/
 /scripts/share/dist/
+__pycache__/
+*.pyc
