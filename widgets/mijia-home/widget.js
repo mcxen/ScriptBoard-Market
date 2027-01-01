@@ -786,7 +786,7 @@ async function loadTopology(force = false, homeFilter = "") {
 export function meta(context) {
   const t = translateOf(context);
   return {
-    version: "3.1.0",
+    version: "3.1.1",
     name: t("米家智控", "Mijia Home"),
     category: "life",
     icon: "house",
@@ -799,9 +799,19 @@ export function meta(context) {
     needs: ["network"],
     menubar: true,
     vars: [
-      { key: "targetDid", label: t("选中设备 ID", "Selected device ID"), type: "string", default: "auto" },
-      { key: "homeId", label: t("家庭 ID（留空为全部）", "Home ID (optional)"), type: "string", default: "" }
+      { key: "homeId", label: t("选择家庭", "Home"), type: "select", default: "",
+        options: [{ value: "", label: t("全部家庭", "All homes") }],
+        optionsFrom: { source: "homes", value: "id", label: "name" } },
+      { key: "targetDid", label: t("主调节设备", "Primary accessory"), type: "select", default: "auto",
+        options: [{ value: "auto", label: t("自动（首台可控在线设备）", "Auto (first online controllable)") }],
+        optionsFrom: { source: "devices", value: "did", label: "label" } },
+      { key: "showOffline", label: t("显示离线设备", "Show offline devices"), type: "boolean", default: "false" },
+      { key: "showFilter", label: t("展开设备筛选栏", "Show device filter chips"), type: "boolean", default: "false" },
+      { key: "visibleDids", label: t("只显示勾选设备（可多选）", "Only show selected devices"), type: "multi", default: "",
+        options: [],
+        optionsFrom: { source: "devices", value: "did", label: "label" } }
     ],
+    refreshSources: ["props"],
     dims: [
       {
         key: "view", label: t("视图", "View"), options: [
@@ -812,11 +822,11 @@ export function meta(context) {
       }
     ],
     sources: {
-      auth: { fetch: "fetchAuth", ttl: 1 },
+      auth: { fetch: "fetchAuth", ttl: 2 },
       homes: { fetch: "fetchHomes", args: { homeId: "{homeId}" }, ttl: 30 },
       devices: { fetch: "fetchDevices", args: { homeId: "{homeId}" }, ttl: 20 },
       scenes: { fetch: "fetchScenes", args: { homeId: "{homeId}" }, ttl: 30 },
-      props: { fetch: "fetchProps", args: { targetDid: "{targetDid}", homeId: "{homeId}" }, ttl: 8 }
+      props: { fetch: "fetchProps", args: { targetDid: "{targetDid}", homeId: "{homeId}", showOffline: "{showOffline}" }, ttl: 8 }
     },
     live: { sources: ["auth"], every: 5 },
     historyLimit: 1
@@ -894,11 +904,21 @@ export async function fetchDevices(args, ctx) {
   const c = await clientOrNull();
   if (!c.isAuthenticated()) return [];
   const topo = await loadTopology(false, text(args && args.homeId));
-  return topo.devices.map(d => ({
-    did: String(d.did), name: d.name || String(d.did), model: d.model || "",
-    spec_type: d.spec_type || "", isOnline: d.isOnline !== false && d.online !== false,
-    home_id: String(d.home_id || ""), room_id: text(d.room_id)
-  }));
+  const roomMap = new Map();
+  for (const h of topo.homes || []) {
+    for (const r of h.roomlist || []) if (r.id !== undefined) roomMap.set(String(r.id), String(r.name || ""));
+  }
+  return topo.devices.map(d => {
+    const isOn = d.isOnline !== false && d.online !== false;
+    const rn = text(d.room_id) ? (roomMap.get(String(d.room_id)) || "") : "";
+    const nm = d.name || String(d.did);
+    return {
+      did: String(d.did), name: nm, model: d.model || "",
+      spec_type: d.spec_type || "", isOnline: isOn,
+      home_id: String(d.home_id || ""), room_id: text(d.room_id),
+      label: (isOn ? "" : "[离线] ") + (rn ? rn + " · " : "") + nm
+    };
+  });
 }
 
 export async function fetchScenes(args, ctx) {
@@ -917,21 +937,24 @@ export async function fetchProps(args, ctx) {
   const filtered = homeId ? devices.filter(d => String(d.home_id) === homeId) : devices;
   let requested = text(args && args.targetDid);
   let selected = requested && requested !== "auto" ? filtered.find(d => String(d.did) === requested) : null;
-  if (!selected) {
+  const showOff = String((args && args.showOffline) || (ctx.vars && ctx.vars.showOffline) || "false") === "true";
+  const onlinePool = filtered.filter(d => d.isOnline !== false);
+  const pool = showOff ? filtered : onlinePool;
+  if (!selected || (!showOff && selected.isOnline === false)) {
     const isCtrl = d => /light|lamp|plug|switch|aircondition|humidifier|fan|heater|curtain|acpartner|lightbulb/i.test(String(d.model || "") + " " + String(d.name || ""));
-    selected = filtered.find(d => d.isOnline !== false && isCtrl(d)) || filtered.find(d => d.isOnline !== false) || filtered[0];
+    selected = pool.find(d => isCtrl(d)) || pool[0];
   }
   if (!selected) return { did: requested || "auto", values: [] };
   const did = String(selected.did);
-  const values = await c.getProperties(did, selected, ["on", "power", "brightness", "color-temperature", "temperature", "relative-humidity", "target-temperature", "target-humidity", "mode", "fan-level"]);
-  return { did, values };
+  const rawProps = await c.getProperties(did, selected, ["on", "power", "brightness", "color-temperature", "temperature", "relative-humidity", "target-temperature", "target-humidity", "mode", "fan-level"]);
+  return applyOptimisticToProps({ did, values: rawProps }, did);
 }
 
 export function data() {
   const field = (key, label, placeholder = "", required = true, type = "string") => ({ key, label, placeholder, required, type });
   return {
     id: "mijia-home",
-    version: "3.1.0",
+    version: "3.1.1",
     mode: "hybrid",
     permissions: ["https://api.mijia.tech", "https://account.xiaomi.com", "https://sts.api.mijia.tech", "https://*.xiaomi.com", "https://miot-spec.org"],
     operations: {
@@ -969,6 +992,7 @@ export async function setProperty(input, context) {
     known = topo.devices.find(d => String(d.did) === did) || null;
   } catch (_) {}
   const res = await c.setProperty(did, propName, rawVal, known);
+  writeOptimistic(did, res.name || propName, res.value);
   return { ...res, ok: true };
 }
 
@@ -995,6 +1019,42 @@ export async function logout() {
 
 export async function loginStatus() {
   return fetchAuth({}, { now: Date.now() });
+}
+
+
+const OPT_KEY_PREFIX = "mijia.opt.v1.";
+function readOptimisticMap(did) {
+  try {
+    const o = kv.getJSON(OPT_KEY_PREFIX + did, null);
+    if (!o || typeof o !== "object" || !o.props) return {};
+    if (Date.now() - Number(o.at || 0) > 12000) return {};
+    return o.props;
+  } catch (_) { return {}; }
+}
+function writeOptimistic(did, propName, value) {
+  try {
+    const cur = readOptimisticMap(did);
+    cur[propName] = value;
+    kv.set(OPT_KEY_PREFIX + did, JSON.stringify({ props: cur, at: Date.now() }));
+  } catch (_) {}
+}
+function applyOptimisticToProps(propsRaw, did) {
+  const map = readOptimisticMap(did);
+  const keys = Object.keys(map);
+  if (!keys.length) return propsRaw;
+  const out = { did, values: [] };
+  const srcVals = (propsRaw && Array.isArray(propsRaw.values)) ? propsRaw.values : [];
+  const seen = new Set();
+  for (const item of srcVals) {
+    const base = String(item.name || "").replace(/-\d+$/, "");
+    seen.add(base);
+    if (Object.hasOwn(map, base)) {
+      out.values.push({ ...item, value: map[base], error: "" });
+    } else {
+      out.values.push(item);
+    }
+  }
+  return out;
 }
 
 function switchState(value) {
@@ -1061,9 +1121,17 @@ function deviceList(sources, t) {
     const online = switchState(item.isOnline ?? item.online);
     const status = online === null ? t("状态未知", "Unknown") : online ? t("在线", "Online") : t("离线", "Offline");
     const rName = (text(item.room_id) && roomById.get(text(item.room_id))) || roomByDid.get(did) || "";
-    devices.push({ did, name: text(item.name) || did, room: rName, home: didHome.get(did) || "", online, status, icon: deviceIcon(item), model: text(item.model) });
+    devices.push({ did, name: text(item.name) || did, room: rName, home: didHome.get(did) || "", home_id: text(item.home_id), online, status, icon: deviceIcon(item), model: text(item.model) });
   }
   return devices;
+}
+
+function validPropsForSel(raw, selected) {
+  if (!raw) return false;
+  const values = Array.isArray(raw) ? raw : raw.values;
+  if (!Array.isArray(values)) return false;
+  const did = String(raw.did || "");
+  return !selected || !did || did === selected.did;
 }
 
 function propertyList(raw, t) {
@@ -1087,7 +1155,7 @@ function propertyList(raw, t) {
     const [title, unit, icon, tone] = Object.hasOwn(names, key) ? names[key] : [text(item.desc) || key, "", "activity", "sky"];
     const state = typeof item.value === "boolean" || item.type === "bool" ? switchState(item.value) : null;
     const value = state === null ? (Array.isArray(item.list) ? enumLabel(key, item.value, item.list) : text(item.value) + (unit || text(item.unit))) : state ? t("已开启", "On") : t("已关闭", "Off");
-    properties.set(key, { title, value, icon, tone, name: item.name, raw: item.value, range: item.range, list: Array.isArray(item.list) ? item.list : null, writable: item.rw == null || String(item.rw).includes("w"), type: item.type });
+    properties.set(key, { title, value, icon, tone, name: item.name, raw: item.value, range: item.range, unit: unit === "%" ? "%" : unit === " K" ? " K" : unit === "°C" ? "°C" : (unit || ""), list: Array.isArray(item.list) ? item.list : null, writable: item.rw == null || String(item.rw).includes("w"), type: item.type });
   }
   return properties;
 }
@@ -1125,10 +1193,39 @@ export function render(context) {
     };
   }
 
-  const devices = deviceList(sources, t);
+  const homesList = list(sources.homes && sources.homes.list ? sources.homes.list : sources.homes, "list");
+  const allHomes = [];
+  const seenHome = new Set();
+  for (const h of homesList) {
+    const hid = text(h && h.id);
+    if (!hid || seenHome.has(hid)) continue;
+    seenHome.add(hid);
+    allHomes.push({ id: hid, name: text(h.name) || hid });
+  }
+  const activeHome = text(vars.homeId); // "" = all homes
+  const allDevices = deviceList(sources, t);
+  const showOffline = String(vars.showOffline || "false") === "true";
+  const pickedRaw = text(vars.visibleDids);
+  function toggleDidInVarsFn(did) {
+    const cur = new Set(text(vars.visibleDids) ? String(vars.visibleDids).split(",").map(s => s.trim()).filter(Boolean) : []);
+    if (cur.has(did)) { cur.delete(did); } else { cur.add(did); }
+    const ordered = [];
+    for (const d of allDevices) { if (cur.has(d.did)) ordered.push(d.did); }
+    return ordered.join(",");
+  }
+
+  const pickedSet = new Set(pickedRaw ? pickedRaw.split(",").map(s => s.trim()).filter(Boolean) : []);
+  const devices = allDevices.filter(d => {
+    if (activeHome && String(d.home_id) !== activeHome) return false;
+    if (!showOffline && d.online === false) return false;
+    if (pickedSet.size > 0 && !pickedSet.has(d.did)) return false;
+    return true;
+  });
   const online = devices.filter(d => d.online).length;
   const count = online + "/" + devices.length;
-  const sub = stale ? t("缓存数据", "Cached") : count + t(" 台在线", " online");
+  const homeObj = activeHome ? allHomes.find(h => h.id === activeHome) : null;
+  const homeLabel = homeObj ? homeObj.name : (allHomes.length > 1 ? t("全部家庭", "All homes") : "");
+  const sub = stale ? t("缓存数据", "Cached") : (pickedSet.size > 0 ? homeLabel + " · " + t("已选 ", "Selected ") + devices.length + t(" 台设备", " devices") : online + "/" + devices.length + t(" 台在线", " online") + (homeLabel ? " · " + homeLabel : (showOffline ? "" : " · 已隐藏离线")));
   const canWrite = Boolean(features.triggerActions && !stale && auth.authenticated);
 
   // Select current main accessory for hero / sliders
@@ -1136,10 +1233,12 @@ export function render(context) {
   const reported = text(sources.props && sources.props.did);
   const explicit = requested && requested !== "auto";
   const isCtrl = d => /light|lamp|plug|switch|aircondition|humidifier|fan|heater|curtain|acpartner|lightbulb/i.test(String(d.model || "") + " " + String(d.name || ""));
-  const selected = devices.find(d => d.did === (explicit ? requested : reported)) || devices.find(d => d.online && isCtrl(d)) || devices.find(d => d.online) || devices[0];
-  const validProps = Boolean(selected && (!reported || reported === selected.did));
-  const properties = propertyList(validProps && propertiesReady(sources.props) ? sources.props : null, t);
-  const propsFresh = Boolean(validProps && propertiesReady(sources.props));
+  const selected = devices.find(d => d.did === (explicit ? requested : reported)) || devices.find(d => d.online && isCtrl(d)) || devices.find(d => d.online) || devices[0] || allDevices.find(d => d.did === explicit);
+  const basePropsRaw = (validPropsForSel(sources.props, selected)) ? sources.props : { did: selected ? selected.did : "", values: [] };
+  const propsWithOpt = selected ? applyOptimisticToProps(basePropsRaw, selected.did) : basePropsRaw;
+  const validProps = Boolean(selected);
+  const properties = propertyList(propsWithOpt, t);
+  const propsFresh = Boolean(selected && properties.size > 0);
   const power = properties.get("on") || properties.get("power");
   const on = propsFresh && power ? switchState(power.raw) : null;
   const brightness = properties.get("brightness");
@@ -1195,13 +1294,16 @@ export function render(context) {
   const toAccessoryTile = (device, index, selectedAccent) => {
     const isLight = device.icon === "lightbulb" || device.icon === "lamp";
     const tone = selectedAccent ? (isLight ? "amber" : tones[index % tones.length]) : "neutral";
+    const optMap = readOptimisticMap(device.did);
+    const optPower = optMap.on !== undefined ? switchState(optMap.on) : (optMap.power !== undefined ? switchState(optMap.power) : null);
+    const tileOn = selectedAccent && on !== null ? on : optPower;
     return {
       title: device.name,
-      value: device.online === false ? t("离线", "Offline") : (selectedAccent && on !== null ? (on ? t("已开启", "On") : t("已关闭", "Off")) : device.status),
+      value: device.online === false ? t("离线", "Offline") : (tileOn !== null ? (tileOn ? t("已开启", "On") : t("已关闭", "Off")) : device.status),
       note: device.room || "",
       icon: device.icon,
-      tone,
-      state: device.online === false ? "offline" : (selectedAccent && on !== null ? (on ? "on" : "off") : undefined),
+      tone: device.online !== false && tileOn === true && tone === "neutral" ? "amber" : tone,
+      state: device.online === false ? "offline" : (tileOn !== null ? (tileOn ? "on" : "off") : undefined),
       action: toggleDeviceAction(device) || selectDeviceAction(device),
       detail: selectDeviceAction(device)
     };
@@ -1220,7 +1322,8 @@ export function render(context) {
   })).filter(g => g.items.length > 0);
 
   const view = Number(context.view && context.view.view) || 0;
-  const scenes = list(sources.scenes, "scenes").filter(s => s && text(s.scene_id || s.id)).map((scene, index) => {
+  const allSceneItems = list(sources.scenes, "scenes").filter(s => s && text(s.scene_id || s.id));
+  const scenes = allSceneItems.filter(s => !activeHome || !s.home_id || String(s.home_id) === activeHome).map((scene, index) => {
     const name = text(scene.name || scene.scene_name || scene.scene_id);
     return {
       title: name, value: canWrite ? t("轻点运行", "Tap to run") : t("只读", "Read only"),
@@ -1241,7 +1344,7 @@ export function render(context) {
       ranges.push({
         label: property.title, min: minB, max: maxB, step,
         value: Math.min(maxB, Math.max(minB, Number(property.raw))),
-        unit: property === brightness ? "%" : " K", param: "propValue",
+        unit: property.unit || (property === brightness ? "%" : ""), param: "propValue",
         action: { label: t("应用 ", "Apply ") + property.title, action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: property.name } }
       });
     }
@@ -1364,6 +1467,25 @@ export function render(context) {
     }
     menu.push({ label: t("房间与设备", "Rooms & devices"), items: roomMenus });
   }
+
+
+
+
+  // Interactive device filter submenu in native menubar dropdown: checkboxes toggle each device immediately.
+  const visibleForFilter = allDevices.filter(d => showOffline || d.online !== false);
+  const filterSubmenu = [];
+  for (const d of allDevices) {
+    const isPicked = pickedSet.size > 0 ? pickedSet.has(d.did) : false;
+    filterSubmenu.push({
+      label: (d.online === false ? "[离线] " : "") + (d.room ? d.room + " · " : "") + d.name,
+      action: "set_var:visibleDids=" + toggleDidInVarsFn(d.did),
+      checked: isPicked
+    });
+  }
+  if (allDevices.length) {
+    menu.push({ label: t("只显示选中的设备（勾选）", "Only show selected devices"), items: filterSubmenu });
+  }
+
   if (scenes.length && canWrite) {
     menu.push({
       label: t("执行场景", "Run scene"),
@@ -1371,6 +1493,12 @@ export function render(context) {
     });
   }
   menu.push({ separator: true });
+  // Inline filter controls (work even when host auto-var menu isn't shown)
+  menu.push({ label: (showOffline ? "✓ " : "") + t("显示离线设备", "Show offline devices"), action: "set_var:showOffline=" + (showOffline ? "false" : "true") });
+  menu.push({ label: (String(vars.showFilter || "") === "true" ? "✓ " : "") + t("在卡片上显示设备筛选胶囊", "Show filter chips on card"), action: "set_var:showFilter=" + (String(vars.showFilter || "") === "true" ? "false" : "true") });
+  if (pickedSet.size > 0) {
+    menu.push({ label: t("清空已选设备过滤（恢复显示全部）", "Clear device filter"), action: "set_var:visibleDids=" });
+  }
   menu.push({ label: t("打开米家控制窗口", "Open control window"), action: "detail" });
   menu.push(refresh);
   menu.push({ label: t("退出米家登录", "Sign out of Mi Home"), action: "fabric:self/logout" });
@@ -1395,12 +1523,45 @@ export function render(context) {
       groups: boardGroups,
       shortcuts,
       ranges: boardRanges,
+      filters: (() => {
+        const chips = [];
+        // Home selector pills at the very start (tap a home to show only that home's devices & scenes)
+        if (allHomes.length > 1) {
+          chips.push({
+            label: t("全部", "All"), checked: !activeHome,
+            action: { label: t("显示全部家庭", "All homes"), action: "set_vars", params: { homeId: "", targetDid: "auto" } }
+          });
+          for (const h of allHomes.slice(0, 5)) {
+            chips.push({
+              label: /^\d+$/.test(h.name.replace(/的家$/, "")) ? "我的家" : h.name.replace(/的家庭$|的家$/, ""), checked: activeHome === h.id,
+              action: { label: t("只看家庭：", "Home: ") + h.name, action: "set_vars", params: { homeId: h.id, visibleDids: "", targetDid: "auto" } }
+            });
+          }
+        }
+        const isOpen = String(vars.showFilter || "") === "true";
+        // Persistent compact filter toggle chip row (always 1 row on card!)
+        chips.push({
+          label: (isOpen || pickedSet.size > 0 ? "✓ " : "") + t("筛选设备", "Filter devices") + (pickedSet.size > 0 ? "(" + pickedSet.size + ")" : ""),
+          checked: isOpen || pickedSet.size > 0,
+          action: { label: t("展开或收起筛选", "Toggle filter"), action: "set_var:showFilter=" + (isOpen ? "false" : "true") }
+        });
+        if (isOpen) {
+          if (pickedSet.size > 0) {
+            chips.push({ label: t("重置为全部在线", "Reset to all"), checked: false, action: { label: t("清空筛选", "Clear filter"), action: "set_var:visibleDids=" } });
+          }
+          for (const d of allDevices) {
+            if (!showOffline && d.online === false && !pickedSet.has(d.did)) continue;
+            chips.push({ label: d.name, checked: pickedSet.size === 0 || pickedSet.has(d.did), action: { label: t("切换显示 ", "Toggle ") + d.name, action: "set_var:visibleDids=" + toggleDidInVarsFn(d.did) } });
+          }
+        }
+        return chips.slice(0, isOpen ? 10 : 4);
+      })(),
       controls: detailActions
     } : undefined,
     chart: kvItems.length ? { type: "kv", kv: kvItems } : null,
     menubar: {
-      title: count, tooltip: title + "  " + sub, mono: true,
-      click: "panel", icon: "house", refreshSec: 30
+      title: online + "/" + devices.length, tooltip: title + "  " + sub, mono: true,
+      click: "menu", icon: "house", refreshSec: 30
     }
   };
 }

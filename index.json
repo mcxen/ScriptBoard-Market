@@ -13,11 +13,11 @@
       "id": "mijia-home",
       "kind": "js",
       "name": "米家智控",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "author": "mcxen",
       "category": "life",
       "icon": "house",
-      "description": "纯内置米家直连（无需 Python）：HomeKit 式房间配件面板、独立控制窗口、菜单栏悬浮面板与多级下拉菜单，温湿度/亮度/色温/场景全可视化。",
+      "description": "纯内置米家直连（无需 Python）：家庭一键切换、只选指定设备显示、HomeKit 房间磁贴、防全卡联动刷新的单设备独立控制。",
       "permissions": [
         "network"
       ],
@@ -41,7 +41,7 @@
       },
       "created_at": 1798780800000,
       "updated_at": 1798799000000,
-      "sha256": "32b552230e4faa53fe7fe42dfea2c6fe3713b6662bc0e374efff205568a81013"
+      "sha256": "8673bc852f12e9af6db60a8a0401e0070a2fafadc8f9b6bce9d2e6a309d24839"
     },
     {
       "format": "scriptboard.package",
