@@ -8,11 +8,11 @@
   "id": "mijia-home",
   "kind": "js",
   "name": "米家智控",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "author": "mcxen",
   "category": "life",
   "icon": "house",
-  "description": "纯内置米家直连（无需 Python 或桥接）：SB 原生二维码扫码登录，晴彩风格彩色磁贴、一键开关与场景、亮度/色温滑块调节。非小米官方。",
+  "description": "纯内置米家直连（无需 Python）：HomeKit 式房间配件面板、独立控制窗口、菜单栏悬浮面板与多级下拉菜单，温湿度/亮度/色温/场景全可视化。",
   "permissions": [
     "network"
   ],
@@ -36,5 +36,5 @@
   },
   "created_at": 1798780800000,
   "updated_at": 1798799000000,
-  "sha256": "5e9829cc5623887635c0a10d4d2d51dd61c475be079ff39d46dc841f0673fe70"
+  "sha256": "32b552230e4faa53fe7fe42dfea2c6fe3713b6662bc0e374efff205568a81013"
 }

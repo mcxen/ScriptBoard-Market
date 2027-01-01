@@ -31,14 +31,21 @@
         "did": "1004",
         "name": "米家空调 1.5 匹",
         "model": "xiaomi.aircondition.m1",
-        "isOnline": false,
+        "isOnline": true,
         "home_id": "home-1"
       },
       {
         "did": "1005",
-        "name": "小爱音箱 Pro",
-        "model": "xiaomi.wifispeaker.lx04",
+        "name": "温湿度传感器",
+        "model": "xiaomi.sensor_ht.v1",
         "isOnline": true,
+        "home_id": "home-1"
+      },
+      {
+        "did": "1006",
+        "name": "空气净化器",
+        "model": "zhimi.airpurifier.m1",
+        "isOnline": false,
         "home_id": "home-1"
       }
     ],
@@ -59,7 +66,8 @@
           {
             "name": "书房",
             "dids": [
-              "1003"
+              "1003",
+              "1006"
             ]
           },
           {

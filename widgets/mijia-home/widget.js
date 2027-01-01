@@ -4,7 +4,7 @@
 const MI_API = "https://api.mijia.tech/app";
 const MI_PASSPORT = "https://account.xiaomi.com";
 const STORE_KEY = "mijia.session.v1";
-const SPEC_CACHE_PREFIX = "mijia.spec.v1.";
+const SPEC_CACHE_PREFIX = "mijia.spec.v2.";
 const LANG = "zh_CN";
 
 function randomHex(bytes) {
@@ -100,7 +100,8 @@ function genNonce() {
 }
 
 function getSignedNonce(ssecurityB64, nonceB64) {
-  return crypto.sha256(crypto.concatBase64(ssecurityB64, nonceB64), "base64", "base64");
+  const combinedHex = byteStringToHex(byteStringFromBase64(ssecurityB64) + byteStringFromBase64(nonceB64));
+  return crypto.sha256(combinedHex, "hex", "base64");
 }
 
 function sha1B64(text) {
@@ -331,16 +332,15 @@ class NativeMijiaClient {
     return { status: "waiting", loginUrl: qrData.loginUrl, qr: qrData.qr, expiresAt: Date.now() + 120000 };
   }
 
-  // Non-blocking short poll: Promise.race guarantees a 4.5s ceiling even if the
-  // runtime's AbortSignal only aborts body reads and not pending header reads.
+  // Non-blocking short poll with explicit error reporting for proxy/HTTP blocks.
   async pollQRLogin() {
     this.loadSession();
     const lp = this.session._pendingLP;
     if (!lp) return { status: "idle", loginUrl: this.session._loginUrl || "" };
-    if (Date.now() - (this.session._pendingSince || 0) > 125000) {
+    if (Date.now() - (this.session._pendingSince || 0) > 115000) {
       delete this.session._pendingLP;
       this.saveSession();
-      return { status: "expired", message: "二维码已过期，请刷新" };
+      return { status: "expired", message: "二维码已过期，已为你自动换新" };
     }
     const self = this;
     const ctrl = new AbortController();
@@ -360,10 +360,24 @@ class NativeMijiaClient {
           redirect: "manual",
         });
         const body = cleanMiJSON(await resp.text());
+        if (resp.status === 401 || resp.status === 403 || resp.status === 404) {
+          delete self.session._pendingLP;
+          self.saveSession();
+          return { status: "expired", message: "二维码已失效（HTTP " + resp.status + "）" };
+        }
         if (!body || body === "timeout") return { status: "waiting", loginUrl: self.session._loginUrl || "" };
+        if (!body.startsWith("{")) {
+          // HTML challenge / proxy error page: surface it instead of silently waiting
+          return { status: "error", loginUrl: self.session._loginUrl || "", message: "长轮询返回异常内容（HTTP " + resp.status + "），可能被代理规则拦截，建议将 *.xiaomi.com 设为直连" };
+        }
         const data = JSON.parse(body);
         if (data.code !== undefined && Number(data.code) !== 0 && !data.location) {
-          return { status: "waiting", message: data.desc || data.message || "" };
+          // 70016 / expired ticket etc: report code so user isn't stuck
+          const code = Number(data.code);
+          if (code !== 0 && (data.desc || data.message)) {
+            return { status: "waiting", loginUrl: self.session._loginUrl || "", message: data.desc || data.message };
+          }
+          return { status: "waiting", loginUrl: self.session._loginUrl || "" };
         }
         if (data.userId && data.location) {
           self.session.userId = String(data.userId);
@@ -384,13 +398,17 @@ class NativeMijiaClient {
             self.saveSession();
             await self.tryTokenRefresh(true);
           }
-          if (!self.isAuthenticated()) throw new Error("登录回调未返回 serviceToken");
+          if (!self.isAuthenticated()) {
+            return { status: "error", message: "已扫码但未取得 serviceToken，请重试" };
+          }
           delete self.session._pendingLP;
           self.session.expireTime = Date.now() + 30 * 86400000;
           self.saveSession();
           return { status: "success", userId: self.session.userId };
         }
-      } catch (_) {}
+      } catch (_) {
+        return { status: "waiting", loginUrl: self.session._loginUrl || "" };
+      }
       return { status: "waiting", loginUrl: self.session._loginUrl || "" };
     })();
     try {
@@ -545,7 +563,16 @@ class NativeMijiaClient {
   async getProperties(did, knownDevice = null, onlyNames = null) {
     const spec = await this.specForDevice(did, knownDevice);
     const want = onlyNames ? new Set(onlyNames) : null;
-    const props = (spec.properties || []).filter(p => p.rw.includes("r") && (!want || want.has(p.name) || want.has(p.name.replace(/-/g, "_"))));
+    const seenBase = new Set();
+    const props = (spec.properties || []).filter(p => {
+      if (!p.rw.includes("r")) return false;
+      const baseName = p.name.replace(/-\d+$/, "");
+      if (want && !(want.has(p.name) || want.has(baseName) || want.has(baseName.replace(/-/g, "_")))) return false;
+      // Prefer primary (non-suffixed) property for duplicate names across services
+      if (seenBase.has(baseName)) return false;
+      seenBase.add(baseName);
+      return true;
+    });
     if (!props.length) return [];
     const out = [];
     for (let i = 0; i < props.length; i += 30) {
@@ -558,7 +585,7 @@ class NativeMijiaClient {
         const match = arr.find(r => r && r.did !== undefined && Number(r.siid) === p.siid && Number(r.piid) === p.piid) || arr[j] || {};
         const ok = Number(match.code) === 0;
         out.push({
-          name: p.name, desc: p.desc || p.name, type: p.type, rw: p.rw, range: p.range || null,
+          name: p.name, desc: p.desc || p.name, type: p.type, rw: p.rw, range: p.range || null, list: p.list || null,
           value: ok ? match.value : null,
           error: ok ? "" : ("code " + (match.code != null ? match.code : -1)),
         });
@@ -577,6 +604,15 @@ class NativeMijiaClient {
 
   async setProperty(did, propName, rawValue, knownDevice = null) {
     if (!did) throw new Error("缺少设备 did");
+    // Toggle is resolved client-side by reading the current power state first.
+    if (String(propName).toLowerCase() === "toggle" || String(rawValue).toLowerCase() === "toggle") {
+      const vals = await this.getProperties(did, knownDevice, ["on", "power"]);
+      const cur = vals.find(v => v.name === "on") || vals.find(v => v.name === "power") || vals[0];
+      if (!cur || cur.value === null || cur.value === undefined) throw new Error("无法读取当前开关状态");
+      const on = cur.value === true || cur.value === 1 || cur.value === "true" || cur.value === "1";
+      rawValue = !on;
+      propName = cur.name || "on";
+    }
     const spec = await this.specForDevice(did, knownDevice);
     const prop = this.findProp(spec, propName) || this.findProp(spec, propName === "on" ? "power" : propName === "power" ? "on" : propName);
     if (!prop) throw new Error("设备不支持属性 " + propName);
@@ -647,7 +683,7 @@ function normalizeSpec(raw) {
     return {
       properties: raw.properties.map(p => ({
         name: p.name, desc: p.desc || p.description || p.name, type: String(p.type || "string"),
-        rw: p.rw || "r", range: p.range || null,
+        rw: p.rw || "r", range: p.range || null, list: p.list || null,
         siid: Number(p.siid || 0), piid: Number(p.piid || 0),
       })).filter(p => p.siid && p.piid),
       actions: Array.isArray(raw.actions) ? raw.actions : [],
@@ -663,7 +699,8 @@ function normalizeSpec(raw) {
       if (type.startsWith("uint")) type = "uint"; else if (type.startsWith("int")) type = "int";
       const access = prop.access || [];
       const rw = (access.includes("read") ? "r" : "") + (access.includes("write") ? "w" : "");
-      out.push({ name, desc: prop.description || name, type, rw, range: prop["value-range"] || prop.range || null, siid: Number(svc.iid), piid: Number(prop.iid) });
+      const vlist = Array.isArray(prop["value-list"]) ? prop["value-list"].map(v => [v.value, v.description || String(v.value)]) : null;
+      out.push({ name, desc: prop.description || name, type, rw, range: prop["value-range"] || prop.range || null, list: vlist, siid: Number(svc.iid), piid: Number(prop.iid) });
     }
     for (const a of svc.actions || []) {
       const parts = String(a.type || "").split(":");
@@ -749,7 +786,7 @@ async function loadTopology(force = false, homeFilter = "") {
 export function meta(context) {
   const t = translateOf(context);
   return {
-    version: "3.0.0",
+    version: "3.1.0",
     name: t("米家智控", "Mijia Home"),
     category: "life",
     icon: "house",
@@ -775,7 +812,7 @@ export function meta(context) {
       }
     ],
     sources: {
-      auth: { fetch: "fetchAuth", ttl: 2 },
+      auth: { fetch: "fetchAuth", ttl: 1 },
       homes: { fetch: "fetchHomes", args: { homeId: "{homeId}" }, ttl: 30 },
       devices: { fetch: "fetchDevices", args: { homeId: "{homeId}" }, ttl: 20 },
       scenes: { fetch: "fetchScenes", args: { homeId: "{homeId}" }, ttl: 30 },
@@ -799,19 +836,31 @@ async function clientOrNull() {
 export async function fetchAuth(args, ctx) {
   const client = newClient();
   client.loadSession();
-  const hadPending = Boolean(client.session._pendingLP);
-  let poll = null;
-  const lastPollAt = Number(kv.get("mijia.poll.at") || 0);
-  if (hadPending && Date.now() - lastPollAt >= 4500) {
-    kv.set("mijia.poll.at", String(Date.now()));
-    poll = await client.pollQRLogin();
-  }
   if (client.isAuthenticated()) {
     return { authenticated: true, userId: String(client.session.userId || ""), message: "已登录" };
   }
+  let lastMessage = "";
+  const hadPending = Boolean(client.session._pendingLP);
+  const lastPollAt = Number(kv.get("mijia.poll.at") || 0);
+  if (hadPending && Date.now() - lastPollAt >= 4200) {
+    kv.set("mijia.poll.at", String(Date.now()));
+    const poll = await client.pollQRLogin();
+    client.loadSession();
+    if (client.isAuthenticated() || poll.status === "success") {
+      return { authenticated: true, userId: String(client.session.userId || ""), message: "登录成功" };
+    }
+    if (poll.status === "expired") {
+      delete client.session._pendingLP;
+      client.saveSession();
+    } else if (poll.message && poll.status === "error") {
+      lastMessage = poll.message;
+    }
+  }
+  const since = Number(client.session._pendingSince || 0);
+  const remainMs = client.session._pendingLP ? (since + 115000 - Date.now()) : 0;
   let loginUrl = text(client.session._loginUrl);
-  if (!client.isAuthenticated() && !client.session._pendingLP) {
-    // Generate (or regenerate after expiry) a QR code so the card always shows a scannable QR.
+  // Regenerate when missing, expired or < 20s left so user never scans a stale QR
+  if (!client.session._pendingLP || remainMs < 20000) {
     try {
       const begun = await client.beginQRLogin();
       if (begun.status === "success" || client.isAuthenticated()) {
@@ -822,14 +871,15 @@ export async function fetchAuth(args, ctx) {
       return { authenticated: false, needLogin: true, qrLoginUrl: "", error: "获取登录二维码失败：" + (e && e.message ? e.message : String(e)) };
     }
   }
-  const expiresInSec = client.session._pendingSince ? Math.max(0, Math.round((client.session._pendingSince + 125000 - Date.now()) / 1000)) : 0;
+  const freshSince = Number(client.session._pendingSince || Date.now());
+  const expiresInSec = Math.max(0, Math.round((freshSince + 115000 - Date.now()) / 1000));
   return {
     authenticated: false,
     needLogin: true,
     qrLoginUrl: loginUrl,
     expiresInSec,
-    pollStatus: poll ? poll.status : (hadPending ? "pending" : "idle"),
-    message: loginUrl ? "用米家 App 扫码登录" : "点击下方按钮生成登录二维码"
+    pollStatus: lastMessage ? "error" : (client.session._pendingLP ? "pending" : "idle"),
+    message: lastMessage || (loginUrl ? "用米家 App 扫码登录" : "点击下方按钮生成登录二维码")
   };
 }
 
@@ -847,7 +897,7 @@ export async function fetchDevices(args, ctx) {
   return topo.devices.map(d => ({
     did: String(d.did), name: d.name || String(d.did), model: d.model || "",
     spec_type: d.spec_type || "", isOnline: d.isOnline !== false && d.online !== false,
-    home_id: String(d.home_id || "")
+    home_id: String(d.home_id || ""), room_id: text(d.room_id)
   }));
 }
 
@@ -867,10 +917,13 @@ export async function fetchProps(args, ctx) {
   const filtered = homeId ? devices.filter(d => String(d.home_id) === homeId) : devices;
   let requested = text(args && args.targetDid);
   let selected = requested && requested !== "auto" ? filtered.find(d => String(d.did) === requested) : null;
-  if (!selected) selected = filtered.find(d => (d.isOnline !== false)) || filtered[0];
+  if (!selected) {
+    const isCtrl = d => /light|lamp|plug|switch|aircondition|humidifier|fan|heater|curtain|acpartner|lightbulb/i.test(String(d.model || "") + " " + String(d.name || ""));
+    selected = filtered.find(d => d.isOnline !== false && isCtrl(d)) || filtered.find(d => d.isOnline !== false) || filtered[0];
+  }
   if (!selected) return { did: requested || "auto", values: [] };
   const did = String(selected.did);
-  const values = await c.getProperties(did, selected, ["on", "power", "brightness", "color-temperature", "temperature", "relative-humidity", "mode", "fan-level"]);
+  const values = await c.getProperties(did, selected, ["on", "power", "brightness", "color-temperature", "temperature", "relative-humidity", "target-temperature", "target-humidity", "mode", "fan-level"]);
   return { did, values };
 }
 
@@ -878,7 +931,7 @@ export function data() {
   const field = (key, label, placeholder = "", required = true, type = "string") => ({ key, label, placeholder, required, type });
   return {
     id: "mijia-home",
-    version: "3.0.0",
+    version: "3.1.0",
     mode: "hybrid",
     permissions: ["https://api.mijia.tech", "https://account.xiaomi.com", "https://sts.api.mijia.tech", "https://*.xiaomi.com", "https://miot-spec.org"],
     operations: {
@@ -904,7 +957,7 @@ export function data() {
 
 export async function setProperty(input, context) {
   const did = text((input && input.targetDid) || (context.vars && context.vars.targetDid));
-  const propName = text(input && input.propName) || "on";
+  let propName = text(input && input.propName) || "on";
   if (!did || did === "auto") throw new Error("请先选择具体设备");
   const rawVal = input ? input.propValue : undefined;
   if (rawVal === undefined || rawVal === "") throw new Error("缺少属性值 propValue");
@@ -950,17 +1003,31 @@ function switchState(value) {
   return null;
 }
 
+function enumLabel(key, raw, listItems) {
+  const entry = (listItems || []).find(v => Number(v[0]) === Number(raw));
+  const en = entry ? String(entry[1]) : String(raw);
+  const map = { none: "无", level1: "1档", level2: "2档", level3: "3档", level4: "4档", level5: "5档", auto: "自动", cool: "制冷", dry: "除湿", heat: "制热", fan: "送风", fresh: "新风", warm: "暖风", silent: "静音", sleep: "睡眠", manual: "手动", off: "关闭", low: "低档", medium: "中档", high: "高档", strong: "强劲", favorite: "最爱" };
+  const low = en.toLowerCase().replace(/[^a-z0-9]/g, "");
+  for (const k of Object.keys(map)) {
+    if (low === k || low.includes(k)) return map[k];
+  }
+  return en;
+}
+
 function deviceIcon(device) {
   const kind = text(device.model) + " " + text(device.name);
   if (/台灯|lamp/i.test(kind)) return "lamp";
-  if (/灯|light/i.test(kind)) return "lightbulb";
+  if (/灯|light|ceiling/i.test(kind)) return "lightbulb";
   if (/插座|plug/i.test(kind)) return "plug";
   if (/空调|aircondition|acpartner/i.test(kind)) return "snowflake";
   if (/音箱|speaker/i.test(kind)) return "speaker";
-  if (/风扇|净化|fan|purifier/i.test(kind)) return "wind";
+  if (/风扇|fan/i.test(kind)) return "fan";
+  if (/净化|purifier/i.test(kind)) return "wind";
   if (/窗帘|curtain/i.test(kind)) return "blinds";
-  if (/温度|温湿|sensor/i.test(kind)) return "thermometer";
+  if (/温湿|温湿度/i.test(kind)) return "thermometer";
+  if (/温度|sensor/i.test(kind)) return "thermometer";
   if (/摄像|camera/i.test(kind)) return "camera";
+  if (/扫地|vacuum/i.test(kind)) return "bot";
   return "power";
 }
 
@@ -973,11 +1040,17 @@ function sceneIcon(name) {
 }
 
 function deviceList(sources, t) {
-  const location = new Map();
+  const roomByDid = new Map();
+  const roomById = new Map();
+  const didHome = new Map();
   const homesRaw = sources.homes && sources.homes.list ? sources.homes.list : list(sources.homes, "list");
   for (const home of homesRaw || []) {
     for (const room of home.roomlist || []) {
-      for (const did of room.dids || []) location.set(text(did), text(room.name));
+      if (room.id !== undefined) roomById.set(text(room.id), text(room.name));
+      for (const did of room.dids || []) {
+        roomByDid.set(text(did), text(room.name));
+        didHome.set(text(did), text(home.name));
+      }
     }
   }
   const seen = new Set(), devices = [];
@@ -987,30 +1060,34 @@ function deviceList(sources, t) {
     seen.add(did);
     const online = switchState(item.isOnline ?? item.online);
     const status = online === null ? t("状态未知", "Unknown") : online ? t("在线", "Online") : t("离线", "Offline");
-    devices.push({ did, name: text(item.name) || did, room: location.get(did) || "", online, status, icon: deviceIcon(item) });
+    const rName = (text(item.room_id) && roomById.get(text(item.room_id))) || roomByDid.get(did) || "";
+    devices.push({ did, name: text(item.name) || did, room: rName, home: didHome.get(did) || "", online, status, icon: deviceIcon(item), model: text(item.model) });
   }
   return devices;
 }
 
 function propertyList(raw, t) {
   const names = {
-    on: [t("电源", "Power"), "", "power", "mint"],
-    power: [t("电源", "Power"), "", "power", "mint"],
+    on: [t("电源", "Power"), "", "power", "amber"],
+    power: [t("电源", "Power"), "", "power", "amber"],
     brightness: [t("亮度", "Brightness"), "%", "sun", "amber"],
     "color-temperature": [t("色温", "Color temperature"), " K", "lamp", "lilac"],
     temperature: [t("温度", "Temperature"), "°C", "thermometer", "rose"],
+    "target-temperature": [t("目标温度", "Target temp"), "°C", "thermometer", "sky"],
+    "target-humidity": [t("目标湿度", "Target humidity"), "%", "droplet", "mint"],
     "relative-humidity": [t("湿度", "Humidity"), "%", "droplet", "sky"],
-    mode: [t("模式", "Mode"), "", "sliders", "lilac"]
+    mode: [t("模式", "Mode"), "", "sliders-horizontal", "lilac"],
+    "fan-level": [t("风速档位", "Fan level"), "", "fan", "mint"]
   };
   const properties = new Map();
   for (const item of list(raw, "values")) {
     if (!item || item.error || item.value == null || !item.name) continue;
-    const key = text(item.name).replace(/_/g, "-");
+    const key = text(item.name).replace(/-\d+$/, "").replace(/_/g, "-");
     if (properties.has(key)) continue;
     const [title, unit, icon, tone] = Object.hasOwn(names, key) ? names[key] : [text(item.desc) || key, "", "activity", "sky"];
     const state = typeof item.value === "boolean" || item.type === "bool" ? switchState(item.value) : null;
-    const value = state === null ? text(item.value) + (unit || text(item.unit)) : state ? t("已开启", "On") : t("已关闭", "Off");
-    properties.set(key, { title, value, icon, tone, name: item.name, raw: item.value, range: item.range, writable: item.rw == null || String(item.rw).includes("w") });
+    const value = state === null ? (Array.isArray(item.list) ? enumLabel(key, item.value, item.list) : text(item.value) + (unit || text(item.unit))) : state ? t("已开启", "On") : t("已关闭", "Off");
+    properties.set(key, { title, value, icon, tone, name: item.name, raw: item.value, range: item.range, list: Array.isArray(item.list) ? item.list : null, writable: item.rw == null || String(item.rw).includes("w"), type: item.type });
   }
   return properties;
 }
@@ -1032,84 +1109,130 @@ export function render(context) {
 
   if (!auth.authenticated) {
     const qrUrl = text(auth.qrLoginUrl);
-    const loginAction = { label: t("重新生成二维码", "New QR code"), action: "fabric:self/loginStatus#{}", icon: "qr-code" };
-    // loginStatus is a source op; use refresh for regenerating after expiry via cache-busting not allowed.
-    const reloginAction = { label: t("刷新二维码", "Refresh QR"), action: "refresh", icon: "refresh-cw" };
     const sub = offline ? t("离线模式", "Offline") :
       authError ? authError :
+      (auth.pollStatus === "error" && auth.message) ? text(auth.message) :
       auth.expiresInSec ? t("米家 App 扫码 · 剩余 ", "Scan with Mi Home · ") + auth.expiresInSec + "s" : t("请用米家 App 扫码登录", "Scan with Mi Home App");
-    const menu = [{ label: refresh.label, action: "refresh" }];
-    if (auth.authenticated) {
-      menu.push({ label: t("退出登录", "Sign out"), action: "fabric:self/logout" });
-    }
     return {
       title, icon: "house", layout,
       big: qrUrl ? t("扫码登录", "Scan to sign in") : t("准备登录", "Preparing"),
       sub,
-      qr: qrUrl && features.nativeQR ? { value: qrUrl, label: t("用米家 App 扫一扫", "Scan with Mi Home App"), sub } : undefined,
-      actions: qrUrl ? [reloginAction] : [{ label: t("生成二维码", "Generate QR"), action: "refresh", icon: "qr-code" }],
-      menu,
-      chart: qrUrl ? null : { type: "kv", kv: [{ label: t("登录方式", "Sign-in"), value: t("米家 App 扫码（无密码）", "Mi Home QR scan"), sub: t("凭据保存在 SB 加密保险库，无需 Python 桥接", "Session stored in SB encrypted vault, no Python bridge") }] },
+      qr: qrUrl && features.nativeQR ? { value: qrUrl, label: sub === t("请用米家 App 扫码登录", "Scan with Mi Home App") ? t("用米家 App 扫一扫", "Scan with Mi Home App") : sub, sub } : undefined,
+      actions: qrUrl ? [{ label: t("刷新二维码", "Refresh QR"), action: "refresh", icon: "refresh-cw" }] : [{ label: t("生成二维码", "Generate QR"), action: "refresh", icon: "qr-code" }],
+      menu: [refresh],
+      chart: qrUrl ? null : { type: "kv", kv: [{ label: t("登录方式", "Sign-in"), value: t("米家 App 扫码（无密码）", "Mi Home QR scan") }] },
       menubar: { title: t("未登录", "Sign in"), tooltip: sub, icon: "house" }
     };
   }
 
   const devices = deviceList(sources, t);
   const online = devices.filter(d => d.online).length;
+  const count = online + "/" + devices.length;
+  const sub = stale ? t("缓存数据", "Cached") : count + t(" 台在线", " online");
+  const canWrite = Boolean(features.triggerActions && !stale && auth.authenticated);
+
+  // Select current main accessory for hero / sliders
   const requested = text(vars.targetDid);
   const reported = text(sources.props && sources.props.did);
   const explicit = requested && requested !== "auto";
-  const selected = devices.find(d => d.did === (explicit ? requested : reported)) || devices.find(d => d.online) || devices[0];
+  const isCtrl = d => /light|lamp|plug|switch|aircondition|humidifier|fan|heater|curtain|acpartner|lightbulb/i.test(String(d.model || "") + " " + String(d.name || ""));
+  const selected = devices.find(d => d.did === (explicit ? requested : reported)) || devices.find(d => d.online && isCtrl(d)) || devices.find(d => d.online) || devices[0];
   const validProps = Boolean(selected && (!reported || reported === selected.did));
   const properties = propertyList(validProps && propertiesReady(sources.props) ? sources.props : null, t);
   const propsFresh = Boolean(validProps && propertiesReady(sources.props));
   const power = properties.get("on") || properties.get("power");
   const on = propsFresh && power ? switchState(power.raw) : null;
   const brightness = properties.get("brightness");
-  const temperature = properties.get("color-temperature");
+  const temperatureColor = properties.get("color-temperature");
   const level = propsFresh && brightness && Number.isFinite(Number(brightness.raw)) ? Number(brightness.raw) : null;
-  const count = online + "/" + devices.length;
-  const sub = stale ? t("缓存数据", "Cached") : count + t(" 台在线", " online");
-  const canWrite = Boolean(features.triggerActions && !stale && auth.authenticated);
+  const isLightDevice = selected && (selected.icon === "lightbulb" || selected.icon === "lamp");
   const writable = canWrite && selected && selected.online === true;
-  const propertyAction = (property, value, label) => ({
-    label, action: "fabric:self/setProperty", icon: "power",
-    params: { targetDid: selected.did, propName: property.name, propValue: String(value) }
-  });
-  const powerButton = writable && power && power.writable && on !== null ?
-    propertyAction(power, !on, (on ? t("关闭", "Turn off ") : t("打开", "Turn on ")) + selected.name) : undefined;
 
-  const status = !selected ? "" : !selected.online || on === null ? selected.status : on ? t("已开启", "On") : t("已关闭", "Off");
-  const lit = selected && selected.online && on !== false && level !== null;
+  const toggleDeviceAction = device => {
+    if (!canWrite || device.online === false) return undefined;
+    return {
+      label: t("开关 ", "Toggle ") + device.name,
+      action: "fabric:self/setProperty", icon: "power",
+      params: { targetDid: device.did, propName: "toggle", propValue: "toggle" }
+    };
+  };
+  const selectDeviceAction = device => ({
+    label: t("调节 ", "Adjust ") + device.name, icon: "sliders-horizontal",
+    action: "set_var:targetDid=" + device.did
+  });
+
+  // HomeKit hero: big readout + quick brightness preset pills on the selected accessory
+  const heroTone = selected ? (on === false ? "neutral" : (selected.icon === "lightbulb" || selected.icon === "lamp" ? "amber" : "sky")) : "amber";
+  const tempProp = properties.get("temperature");
+  const modeProp = properties.get("mode");
+  const nonLightValue = modeProp ? modeProp.value : (properties.get("target-temperature") ? properties.get("target-temperature").value : (tempProp && !power ? tempProp.value : (propsFresh && power ? (on ? t("已开启", "On") : t("已关闭", "Off")) : selected.status)));
+  const heroValue = selected ?
+    (on === false ? t("已关闭", "Off") : (isLightDevice && level !== null) ? Math.round(level) + "%" : nonLightValue) :
+    t("暂无设备", "No devices");
+  const heroOptions = [];
+  if (writable && isLightDevice && brightness && brightness.range && on !== false) {
+    const rawB = Number(brightness.raw);
+    for (const preset of [25, 50, 75, 100]) {
+      if (preset < Number(brightness.range[0]) || preset > Number(brightness.range[1])) continue;
+      heroOptions.push({
+        label: preset + "%", checked: Math.abs(rawB - preset) < 8,
+        action: { label: t("亮度设为 ", "Brightness ") + preset + "%", action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: brightness.name, propValue: String(preset) } }
+      });
+    }
+  }
   const hero = selected ? {
-    title: selected.name, icon: selected.icon, tone: !selected.online ? "neutral" : propsFresh && on === false ? "sky" : "amber",
-    value: lit ? brightness.value : !propsFresh && selected.online ? t("读取中…", "Reading…") : status,
-    note: lit ? [status, temperature && temperature.value].filter(Boolean).join("   ") : propsFresh ? selected.room : t("读取电源与亮度", "Reading power & brightness"),
-    progress: lit ? level : undefined, action: powerButton
-  } : {
-    title: devices.length ? t("点选下方设备", "Select a device") : t("暂无设备", "No devices"),
-    icon: "house", value: devices.length ? count : "--", tone: "amber", note: t("在线设备", "Online devices")
+    title: selected.name + (selected.room ? " · " + selected.room : ""),
+    icon: selected.icon, tone: heroTone, value: heroValue,
+    note: [on === true ? t("已开启", "On") : on === false ? t("已关闭", "Off") : "", temperatureColor ? temperatureColor.value : ""].filter(Boolean).join("  "),
+    progress: on !== false && isLightDevice && level !== null ? level : undefined,
+    state: on === true ? "on" : on === false ? "off" : undefined,
+    action: toggleDeviceAction(selected),
+    options: heroOptions
+  } : { title: t("暂无设备", "No devices"), icon: "house", value: "--", tone: "amber" };
+
+  // HomeKit accessory tiles: primary click toggles device; sliders icon selects it for adjustment.
+  const tones = ["amber", "mint", "sky", "lilac", "rose"];
+  const toAccessoryTile = (device, index, selectedAccent) => {
+    const isLight = device.icon === "lightbulb" || device.icon === "lamp";
+    const tone = selectedAccent ? (isLight ? "amber" : tones[index % tones.length]) : "neutral";
+    return {
+      title: device.name,
+      value: device.online === false ? t("离线", "Offline") : (selectedAccent && on !== null ? (on ? t("已开启", "On") : t("已关闭", "Off")) : device.status),
+      note: device.room || "",
+      icon: device.icon,
+      tone,
+      state: device.online === false ? "offline" : (selectedAccent && on !== null ? (on ? "on" : "off") : undefined),
+      action: toggleDeviceAction(device) || selectDeviceAction(device),
+      detail: selectDeviceAction(device)
+    };
   };
 
-  const tones = ["mint", "rose", "sky", "lilac"];
-  const pick = device => ({ label: t("选择 ", "Select ") + device.name, action: "set_var:targetDid=" + device.did });
-  const otherDevices = devices.filter(device => !selected || device.did !== selected.did).map((device, index) => ({
-    title: device.name, value: device.status, note: device.room, icon: device.icon,
-    tone: tones[index % tones.length], action: pick(device)
-  }));
-  const scenes = list(sources.scenes, "scenes").filter(scene => scene && text(scene.scene_id || scene.id)).map((scene, index) => {
+  // Group accessories by room for HomeKit room organization (shown in detail & wide views)
+  const roomOrder = [];
+  const roomMap = new Map();
+  for (const d of devices) {
+    const r = d.room || d.home || t("未分房间", "Other");
+    if (!roomMap.has(r)) { roomMap.set(r, []); roomOrder.push(r); }
+    roomMap.get(r).push(d);
+  }
+  const groups = roomOrder.map((r, idx) => ({
+    title: r, items: roomMap.get(r).map((d, j) => toAccessoryTile(d, j, d.did === (selected && selected.did)))
+  })).filter(g => g.items.length > 0);
+
+  const view = Number(context.view && context.view.view) || 0;
+  const scenes = list(sources.scenes, "scenes").filter(s => s && text(s.scene_id || s.id)).map((scene, index) => {
     const name = text(scene.name || scene.scene_name || scene.scene_id);
-    const action = canWrite ? {
-      label: t("执行 ", "Run ") + name, action: "fabric:self/runScene",
-      params: { sceneId: text(scene.scene_id || scene.id), sceneHomeId: text(scene.home_id) }
-    } : undefined;
-    return { title: name, value: canWrite ? t("轻点运行", "Tap to run") : t("只读", "Read only"), tone: tones[index % tones.length], icon: sceneIcon(name), action };
+    return {
+      title: name, value: canWrite ? t("轻点运行", "Tap to run") : t("只读", "Read only"),
+      tone: tones[index % tones.length], icon: sceneIcon(name),
+      action: canWrite ? { label: t("执行 ", "Run ") + name, action: "fabric:self/runScene", params: { sceneId: text(scene.scene_id || scene.id), sceneHomeId: text(scene.home_id) } } : undefined
+    };
   });
 
+  // Build HomeKit ranges and mode options for the selected accessory
   const ranges = [];
-  const view = Number(context.view && context.view.view) || 0;
   if (writable && on !== false && view !== 1) {
-    for (const property of [brightness, temperature]) {
+    for (const property of [isLightDevice ? brightness : null, temperatureColor, properties.get("target-temperature"), properties.get("target-humidity")]) {
       if (!property || !property.writable) continue;
       const bounds = property.range || (property === brightness ? [1, 100, 1] : null);
       if (!bounds || !Number.isFinite(Number(property.raw))) continue;
@@ -1119,44 +1242,165 @@ export function render(context) {
         label: property.title, min: minB, max: maxB, step,
         value: Math.min(maxB, Math.max(minB, Number(property.raw))),
         unit: property === brightness ? "%" : " K", param: "propValue",
-        action: propertyAction(property, property.raw, t("应用", "Apply ") + property.title)
+        action: { label: t("应用 ", "Apply ") + property.title, action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: property.name } }
       });
     }
   }
 
-  const items = view === 1 ? scenes : view === 2 ? Array.from(properties.values()).map(p => ({
-    title: p.title, value: p.value, icon: p.icon, tone: p.tone, note: ""
-  })) : otherDevices;
-  const shortcuts = view === 0 && selected && canWrite ? scenes.slice(0, 4).map((scene, index) => ({ ...scene, tone: index % 2 ? "green" : "blue" })) : [];
+  // Mode / fan-level discrete presets as HomeKit segmented pills
+  const modeOptions = [];
+  for (const key of ["mode", "fan-level"]) {
+    const mp = properties.get(key);
+    if (!mp || !writable) continue;
+    if (mp.list && mp.list.length) {
+      for (const v of mp.list.slice(0, 6)) {
+        const label = enumLabel(key, v[0], mp.list);
+        modeOptions.push({
+          label: String(label), checked: Number(mp.raw) === Number(v[0]),
+          action: { label: mp.title + "=" + label, action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: mp.name, propValue: String(v[0]) } }
+        });
+      }
+    } else if (mp.range) {
+      const stepL = Number(mp.range[2] || 1);
+      const lo = Number(mp.range[0]), hi = Math.min(Number(mp.range[1]), lo + 8 * stepL);
+      for (let lv = lo; lv <= hi; lv += stepL) {
+        const label = key === "fan-level" ? t("档位 ", "Level ") + lv : lv;
+        modeOptions.push({
+          label: String(label), checked: Number(mp.raw) === lv,
+          action: { label: mp.title + " " + label, action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: mp.name, propValue: String(lv) } }
+        });
+      }
+    }
+  }
+
+  // Temperature & humidity tiles for environmental readings (HomeKit sensor cards)
+  const sensorTiles = [];
+  for (const sKey of ["temperature", "relative-humidity"]) {
+    const sp = properties.get(sKey);
+    if (sp) {
+      sensorTiles.push({
+        title: sp.title, value: sp.value, icon: sp.icon, tone: sp.tone, state: "on",
+        action: selectDeviceAction(selected)
+      });
+    }
+  }
+
+  // View switching:
+  // 0 = HomeKit accessory grid (rooms + quick scenes)
+  // 1 = Scenes (colored scene tiles + hero)
+  // 2 = Detailed accessory control (selected device sliders, mode pills, sensors, switch to other devices)
+  let items = [];
+  let boardGroups = [];
+  let shortcuts = [];
+  let boardRanges = ranges;
+  let boardHero = hero;
 
   if (view === 1) {
-    hero.title = t("手动场景", "Manual scenes");
-    hero.value = sources.scenes && sources.scenes.error ? "--" : String(scenes.length);
-    hero.note = sources.scenes && sources.scenes.error ? t("读取失败", "Unavailable") : t("个场景", "scenes");
-    hero.tone = "lilac";
-    hero.icon = "film";
-    delete hero.action;
-    delete hero.progress;
-  }
-  if (view === 2 && !properties.size) {
-    hero.note = !selected ? t("请先选择设备", "Select a device first") : !propsFresh ? t("正在读取属性…", "Reading properties…") : t("没有可读属性", "No readings");
+    boardHero = { title: t("手动场景", "Manual scenes"), value: String(scenes.length), note: t("个场景，轻点执行", "scenes, tap to run"), icon: "film", tone: "lilac" };
+    items = scenes;
+    boardRanges = [];
+  } else if (view === 2) {
+    boardHero.options = heroOptions;
+    if (modeOptions.length) boardHero.options = modeOptions;
+    // Selected accessory detail + switcher tiles of other devices (tap to make current)
+    items = sensorTiles.length ? sensorTiles : devices.filter(d => d.did !== selected.did).slice(0, 4).map(d => toAccessoryTile(d, 0, false));
+    // Always append other devices so user can switch target inside detail view
+    if (sensorTiles.length) {
+      for (const d of devices.filter(d => d.did !== selected.did).slice(0, 6)) {
+        items.push({ title: d.name, value: d.status, icon: d.icon, tone: "neutral", action: selectDeviceAction(d), detail: toggleDeviceAction(d) });
+      }
+    }
+    boardGroups = [];
+    shortcuts = [];
+  } else {
+    // HomeKit default: accessory cards directly switch power, detail icon selects for sliders.
+    // Use items for top accessories (selected first excluded from duplicate, or show all rooms in groups).
+    const directItems = [];
+    for (let i = 0; i < Math.min(devices.length, 4); i++) {
+      directItems.push(toAccessoryTile(devices[i], i, devices[i].did === (selected && selected.did)));
+    }
+    items = directItems;
+    // When room groups exist and there are > 3 devices, prefer room groups in detail/full view.
+    boardGroups = devices.length > 3 ? groups : [];
+    if (boardGroups.length) items = [];
+    shortcuts = scenes.slice(0, 4).map((s, i) => ({ ...s, tone: i % 2 ? "green" : "blue" }));
   }
 
-  const menu = [
-    { label: refresh.label, action: "refresh" },
-    { label: t("退出米家登录", "Sign out of Mi Home"), action: "fabric:self/logout" }
+  // Rich native multi-level menu for the menu bar dropdown:
+  // 1) Quick power toggle for selected, 2) Rooms -> Devices -> Power / Brightness presets / Select,
+  // 3) Scenes submenu, 4) Open HomeKit floating panel, 5) Open control window.
+  const menu = [];
+  const setMenuBarModeItem = { label: t("打开 HomeKit 配件面板", "Open HomeKit accessory panel"), action: "panel", icon: "layout-grid" };
+  menu.push(setMenuBarModeItem);
+  if (selected) {
+    const pAction = toggleDeviceAction(selected);
+    if (pAction) menu.push({ label: (on ? t("关闭 ", "Turn off ") : t("打开 ", "Turn on ")) + selected.name, action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: "toggle", propValue: "toggle" } });
+  }
+  if (devices.length) {
+    const byRoom = new Map();
+    for (const d of devices) {
+      const key = d.room || d.home || t("其他", "Other");
+      if (!byRoom.has(key)) byRoom.set(key, []);
+      byRoom.get(key).push(d);
+    }
+    const roomMenus = [];
+    for (const [room, listD] of byRoom.entries()) {
+      const devMenus = listD.map(d => {
+        const subItems = [];
+        if (canWrite && d.online !== false) {
+          subItems.push({ label: t("开关切换 (Toggle)", "Toggle Power"), action: "fabric:self/setProperty", params: { targetDid: d.did, propName: "toggle", propValue: "toggle" } });
+          for (const p of [25, 50, 75, 100]) {
+            subItems.push({ label: t("亮度 ", "Brightness ") + p + "%", action: "fabric:self/setProperty", params: { targetDid: d.did, propName: "brightness", propValue: String(p) } });
+          }
+        }
+        subItems.push({ label: t("设为当前调节设备", "Set as active"), action: "set_var:targetDid=" + d.did, checked: Boolean(selected && selected.did === d.did) });
+        subItems.push({ label: t("打开独立调节窗口", "Open detail window"), action: "detail" });
+        return {
+          label: d.name + (d.online === false ? "（离线）" : ""),
+          items: subItems
+        };
+      });
+      roomMenus.push({ label: room + "（" + listD.length + "）", items: devMenus });
+    }
+    menu.push({ label: t("房间与设备", "Rooms & devices"), items: roomMenus });
+  }
+  if (scenes.length && canWrite) {
+    menu.push({
+      label: t("执行场景", "Run scene"),
+      items: scenes.slice(0, 20).map(s => s.action)
+    });
+  }
+  menu.push({ separator: true });
+  menu.push({ label: t("打开米家控制窗口", "Open control window"), action: "detail" });
+  menu.push(refresh);
+  menu.push({ label: t("退出米家登录", "Sign out of Mi Home"), action: "fabric:self/logout" });
+
+  const detailActions = [
+    { label: t("独立窗口调节", "Open detail window"), action: "detail", icon: "maximize-2" },
+    refresh
   ];
-  if (devices.length) menu.unshift({ label: t("选择设备", "Select device"), items: devices.map(device => ({ ...pick(device), label: device.name, checked: Boolean(selected && selected.did === device.did) })) });
-  if (scenes.length && canWrite) menu.unshift({ label: t("执行场景", "Run scene"), items: scenes.map(scene => scene.action) });
-  if (powerButton) menu.unshift(powerButton);
-
-  const fallback = view === 0 ? otherDevices : items;
+  const flatItems = items;
+  const fallback = flatItems.length ? flatItems : scenes;
   const kvItems = fallback.map(item => ({ label: item.title, value: item.value || "", sub: item.note || "" }));
-  const actions = powerButton && view !== 1 ? [powerButton, refresh] : [refresh];
+
   return {
-    title, icon: "house", layout, menu, big: hero.value, sub, actions,
-    tiles: features.tileBoard ? { hero, items, shortcuts, ranges, controls: view === 1 ? actions : undefined } : undefined,
+    title, icon: "house", layout, menu, big: boardHero.value, sub,
+    actions: view === 2 ? detailActions : (writable && power ? [
+      { label: on ? t("关闭当前灯", "Turn off") : t("打开当前灯", "Turn on"), action: "fabric:self/setProperty", icon: "power", params: { targetDid: selected.did, propName: "toggle", propValue: "toggle" } },
+      { label: t("独立窗口调节", "Controls"), action: "detail", icon: "sliders-horizontal" }
+    ] : [refresh]),
+    tiles: features.tileBoard ? {
+      hero: boardHero,
+      items,
+      groups: boardGroups,
+      shortcuts,
+      ranges: boardRanges,
+      controls: detailActions
+    } : undefined,
     chart: kvItems.length ? { type: "kv", kv: kvItems } : null,
-    menubar: { title: count, tooltip: title + "  " + sub, mono: true, click: "menu", icon: "dot", refreshSec: 60 }
+    menubar: {
+      title: count, tooltip: title + "  " + sub, mono: true,
+      click: "panel", icon: "house", refreshSec: 30
+    }
   };
 }
