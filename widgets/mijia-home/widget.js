@@ -1514,7 +1514,7 @@ export function render(context) {
   return {
     title, icon: "house", layout, menu, big: boardHero.value, sub,
     actions: view === 2 ? detailActions : (writable && power ? [
-      { label: on ? t("关闭当前灯", "Turn off") : t("打开当前灯", "Turn on"), action: "fabric:self/setProperty", icon: "power", params: { targetDid: selected.did, propName: "toggle", propValue: "toggle" } },
+      { label: on ? t("关闭当前设备", "Turn off") : t("打开当前设备", "Turn on"), action: "fabric:self/setProperty", icon: "power", params: { targetDid: selected.did, propName: "toggle", propValue: "toggle" } },
       { label: t("独立窗口调节", "Controls"), action: "detail", icon: "sliders-horizontal" }
     ] : [refresh]),
     tiles: features.tileBoard ? {

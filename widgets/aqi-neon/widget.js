@@ -188,10 +188,8 @@ export function render(ctx) {
     progressBar: {
       style: style,
       height: 10,
-      // Near-black track belongs to the neon aesthetic; segmented bars use the
-      // theme chip track so light mode stays Paper & Ink clean.
       track: neon ? "dark" : "neutral",
-      glow: neon ? 1.0 : 0,
+      glow: 0,
       segments: 12,
       items: items,
     },

@@ -17,7 +17,7 @@
     "network"
   ],
   "file": "widget.bar",
-  "sha256": "01ed3252638d6262b247c3f231e1ac3b3349eb163626f409b9d8693688dced36",
+  "sha256": "b3bb81fc4fef9dfe2414b3c437ea68120ae4b35190d687aedabf697f0626ba2c",
   "preview": "preview.png",
   "preview_dark": "preview-dark.png",
   "presentation": {
@@ -29,7 +29,8 @@
       "dock",
       "detail"
     ],
-    "primaryWindow": "panel"
+    "primaryWindow": "panel",
+    "detailLayout": "full"
   },
   "created_at": 1797233796341,
   "updated_at": 1798682850000

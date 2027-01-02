@@ -762,7 +762,7 @@
               columns: Math.min(2, kvItems.length),
               minColumnWidth: 180,
               density: "comfortable",
-              bordered: true
+              bordered: false
             })
           )
         );

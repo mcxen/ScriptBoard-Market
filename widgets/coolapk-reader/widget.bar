@@ -1294,7 +1294,7 @@ function renderStatusBanners(scope) {
     nodes.push($ui.card({ padding: 10, gap: 8 },
       h("Text", { fontSize: 12, fontWeight: 600, textColor: "warning" }, tr("deviceConfirmTitle")),
       h("Text", { fontSize: 11.5, textColor: "textMuted", wrap: true }, tr("deviceConfirmBody")),
-      h("Row", { gap: 8, wrap: true, justify: "start", justifyContent: "flex-start" },
+      h("Row", { gap: 8, wrap: true, justifyContent: "flex-start" },
         h("Button", { key: scope + "-dev-ok", variant: "danger", icon: "kubai:shield-alert", onClick: resetDeviceIdentity }, tr("confirmChange")),
         h("Button", { key: scope + "-dev-cancel", variant: "soft", onClick: () => { confirmDeviceReset = false; $metrix.invalidate(); } }, tr("cancel"))
       )
@@ -1351,7 +1351,7 @@ function renderImageGroup(items, keyPrefix, compact) {
   }
   if (failedUrls.length) {
     nodes.push($ui.card({ padding: [8, 12], gap: 8 },
-      h("Row", { fillWidth: true, alignItems: "center", gap: 8, justify: "start", justifyContent: "flex-start" },
+      h("Row", { fillWidth: true, alignItems: "center", gap: 8, justifyContent: "flex-start" },
         h("Icon", { name: "alert-triangle", fontSize: 15, textColor: "warning" }),
         h("Column", { grow: 1, minWidth: 0, gap: 1 },
           h("Text", { fontSize: 12, fontWeight: 600, textColor: "text" }, tr("imgLoadFailed", { n: failedUrls.length })),
@@ -1467,7 +1467,7 @@ function renderReplies(scope, compact, limit) {
   if (replyError) {
     // 有缓存回复时降级为轻提示；无回复时显示可重试错误卡片（绝不伪装「暂无评论」）
     nodes.push($ui.card({ padding: 10, gap: 8 },
-      h("Row", { fillWidth: true, alignItems: "center", gap: 8, justify: "start", justifyContent: "flex-start" },
+      h("Row", { fillWidth: true, alignItems: "center", gap: 8, justifyContent: "flex-start" },
         h("Icon", { name: "alert-triangle", fontSize: 15, textColor: "warning" }),
         h("Text", { fontSize: 12, textColor: "text", wrap: true, grow: 1, minWidth: 0 }, replyError)
       ),
@@ -1538,7 +1538,7 @@ export default {
           })
         ]
       }),
-      h("Row", { fillWidth: true, gap: 8, alignItems: "center", justify: "start", justifyContent: "flex-start" },
+      h("Row", { fillWidth: true, gap: 8, alignItems: "center", justifyContent: "flex-start" },
         $ui.segmented({
           key: "panel-mode", value: mode, options: modeOptions, wrap: false,
           onChange: async v => { await switchMode(v); }
@@ -1629,7 +1629,7 @@ export default {
           $ui.divider(),
           ...renderReplies("panel", true, 3),
           $ui.divider(),
-          h("Row", { gap: 8, wrap: true, justify: "start", justifyContent: "flex-start" },
+          h("Row", { gap: 8, wrap: true, justifyContent: "flex-start" },
             h("Button", { key: "panel-open-detail", variant: "primary", icon: "kubai:panel-right-open", onClick: () => $metrix.openDetail() }, tr("openDetailBig")),
             h("Button", { key: "panel-open-orig", variant: "soft", icon: "external-link", onClick: () => $metrix.openURL && $metrix.openURL("https://www.coolapk.com/feed/" + detail.id) }, tr("originalPost"))
           )
@@ -1695,7 +1695,7 @@ export default {
           detailError
             ? h("Column", { gap: 10 },
                 $ui.staleError(detailError),
-                h("Row", { gap: 8, wrap: true, justify: "start", justifyContent: "flex-start" },
+                h("Row", { gap: 8, wrap: true, justifyContent: "flex-start" },
                   h("Button", { key: "detail-empty-retry", variant: "primary", icon: "refresh-cw", onClick: () => selectedId ? openPost(selectedId, false, { force: true }) : refreshFeeds(true) }, tr("retry")),
                   h("Button", { key: "detail-empty-login", variant: "soft", icon: "kubai:log-in", onClick: triggerLogin }, tr("detailRetryLogin"))
                 )
@@ -1742,7 +1742,7 @@ export default {
           ...renderStatusBanners("article"),
           detailNotice ? $ui.card({ padding: [8, 12], gap: 4 }, h("Text", { fontSize: 11.5, textColor: "warning", wrap: true }, detailNotice)) : null,
           detailError && !detail ? $ui.staleError(detailError) : null,
-          detailError && !detail && !auth.loggedIn ? h("Row", { gap: 8, wrap: true, justify: "start", justifyContent: "flex-start" },
+          detailError && !detail && !auth.loggedIn ? h("Row", { gap: 8, wrap: true, justifyContent: "flex-start" },
             h("Button", {
               key: "detail-login", variant: "soft", icon: "kubai:log-in", disabled: auth.authenticating,
               onClick: triggerLogin

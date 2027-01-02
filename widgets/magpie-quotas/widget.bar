@@ -716,7 +716,7 @@
           $ui.dot(dotTone, card.last ? "pulse" : "none", 7),
           h("Text", { fontSize: 13, fontWeight: 600, singleLine: true, shrink: 0 }, String(card.name || card.provider || "Provider")),
           card.plan ? h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true, shrink: 0 }, String(card.plan)) : null,
-          card.last ? $ui.badge(uiText(en, "ACTIVE", "当前", "使用中", "АКТИВНО"), "accent", { shrink: 0 }) : null,
+          card.last ? $ui.badge(uiText(en, "Active", "当前", "使用中", "АКТИВНО"), "accent", { shrink: 0 }) : null,
           subWho
             ? h("Text", { fontSize: 11, textColor: "textFaint", singleLine: true, grow: 1, shrink: 1, minWidth: 0, textAlign: "end" }, subWho)
             : h("Spacer"),
@@ -1120,7 +1120,7 @@
             unit: heroUnit,
             fontSize: heroVal.length > 5 ? 32 : 44,
             tone: toneForRemaining(minRem, hasErr),
-            dot: { color: card.last ? "accent" : toneForRemaining(minRem, hasErr), animation: card.last ? "pulse" : "none" },
+            dot: { color: card.last ? "accent" : toneForRemaining(minRem, hasErr), animation: "none" },
             label: cardIdentity(card) || (card.provider || ""),
             secondary: heroSub,
             icon: "gauge",
@@ -1173,7 +1173,7 @@
       const activeReqs = conc && Array.isArray(conc.active) ? conc.active : [];
       const statItems = [
         { label: uiText(en, "Providers / Accounts", "供应商账号", "プロバイダーとアカウント", "Провайдеры и аккаунты"), value: String(quotas.length), icon: "layers", tone: "text" },
-        { label: uiText(en, "Active Requests", "当前并发请求", "処理中のリクエスト", "Активные запросы"), value: String(conc ? (conc.requests || 0) : 0), icon: "activity", tone: activeReqs.length > 0 ? "accent" : "text", dot: activeReqs.length > 0 ? "accent" : "", pulse: activeReqs.length > 0 },
+        { label: uiText(en, "Active Requests", "当前并发请求", "処理中のリクエスト", "Активные запросы"), value: String(conc ? (conc.requests || 0) : 0), icon: "activity", tone: activeReqs.length > 0 ? "accent" : "text", dot: activeReqs.length > 0 ? "accent" : "" },
         { label: uiText(en, "30d Calls", "30 日请求数", "30日間のリクエスト", "Запросы за 30 д."), value: usage && usage.calls != null ? String(usage.calls) : "--", icon: "zap", tone: "text" },
         { label: uiText(en, "30d Est. Cost", "30 日估算成本", "30日間の推定費用", "Оценка затрат за 30 д."), value: usage && typeof usage.cost === "number" ? fmtCost(usage.cost) : "--", icon: "coins", tone: "accent" }
       ];
@@ -1185,7 +1185,7 @@
             $ui.dot(c.last ? "accent" : toneForRemaining(cardMinRemaining(c), !!c.error), c.last ? "pulse" : "none", 8),
             h("Text", { fontSize: 14, fontWeight: 600 }, String(c.name || c.provider)),
             c.plan ? $ui.badge(String(c.plan), "neutral") : null,
-            c.last ? $ui.badge(uiText(en, "ACTIVE", "当前路由", "使用中", "АКТИВНО"), "accent") : null,
+            c.last ? $ui.badge(uiText(en, "Active", "当前路由", "使用中", "АКТИВНО"), "accent") : null,
             h("Spacer"),
             h("Text", { fontSize: 12, textColor: "textMuted" }, cardIdentity(c))
           )

@@ -675,7 +675,7 @@
             radius: 10,
             fit: "cover",
             borderWidth: 1,
-            borderColor: "borderSubtle",
+            borderColor: "border",
             placeholderStatus: true,
             alt: m.title,
             onClick: function () {
@@ -833,7 +833,7 @@
             radius: 10,
             fit: "cover",
             borderWidth: 1,
-            borderColor: "borderSubtle",
+            borderColor: "border",
             placeholderStatus: true,
             alt: m.title
           }),
@@ -1005,7 +1005,7 @@
                 radius: 6,
                 fit: "cover",
                 borderWidth: 1,
-                borderColor: "borderSubtle",
+                borderColor: "border",
                 placeholderStatus: true,
                 alt: item.title
               }),
@@ -1072,7 +1072,7 @@
                 radius: 12,
                 fit: "cover",
                 borderWidth: 1,
-                borderColor: "borderSubtle",
+                borderColor: "border",
                 placeholderStatus: true,
                 alt: m.title
               }),
@@ -1132,7 +1132,7 @@
                   columns: Math.min(2, kvItems.length),
                   minColumnWidth: 180,
                   density: "comfortable",
-                  bordered: true
+                  bordered: false
                 })
               : null,
             $ui.card({ padding: [14, 16], gap: 8 },

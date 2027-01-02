@@ -640,7 +640,7 @@
                   columns: 3,
                   minColumnWidth: 140,
                   density: "compact",
-                  bordered: true
+                  bordered: false
                 }),
                 $ui.divider(),
                 ...activeGroup.domains.map(domain => $ui.card({
@@ -686,10 +686,10 @@
             h("Text", { fontSize: 13, grow: 1, fontWeight: 600 }, "Open SLUM"),
             banner ? $ui.badge(tr("缓存", "Cached", "キャッシュ", "Из кеша"), "warning") : null),
           h("Text", { fontSize: 24, fontWeight: 650, fontFeatures: "tnum", singleLine: true }, domains.length ? ratio : "—"),
-          h("Text", { fontSize: 12, textColor: issues ? "warning" : "textMuted", singleLine: true },
-            domains.length ? tr("可达", "Reachable", "応答あり", "Доступно") + " · " + issues + tr(" 项异常", " incidents", " 件の異常", " инц.") :
+          h("Text", { fontSize: 12, textColor: issues ? "warning" : "textMuted", fontFeatures: "tnum", singleLine: true },
+            domains.length ? tr("可达，", "Reachable, ", "応答あり、", "Доступно, ") + issues + tr(" 项异常", " incidents", " 件の異常", " инц.") :
               problem || (loading ? tr("更新中…", "Updating…", "更新中…", "Обновление…") : tr("暂无数据", "No data", "データなし", "Нет данных"))),
-          expanded && snapshot ? h("Text", { fontSize: 11, singleLine: true, textColor: "textMuted" }, time) : null
+          expanded && snapshot ? h("Text", { fontSize: 11, fontFeatures: "tnum", singleLine: true, textColor: "textMuted" }, time) : null
         );
         return {
           card: coverage(true),
@@ -701,7 +701,7 @@
             tooltip: "Open SLUM：" + (problem || banner || (domains.length ? summary : tr("暂无数据", "No data", "データなし", "Нет данных")))
           },
           panel: $ui.navStack(nav, { overview, group: detail }, {
-            preferredWidth: 336, gap: 11, backLabel: tr("返回", "Back", "戻る", "Назад")
+            preferredWidth: 336, padding: [10, 16, 16, 16], gap: 11, safeArea: true, backLabel: tr("返回", "Back", "戻る", "Назад")
           }),
           detail: splitDetail()
         };

@@ -1,4 +1,4 @@
-<bar protocol-version="0" version="1.1.1" id="v2ex-reader" title="V2EX 阅读器" category="life" icon="bookmark" description="V2EX 公开主题和楼层回复的原生三栏阅读器" surfaces="card,panel,desktop,dock,detail" detail-layout="split" refresh="30m" material="solid">
+<bar protocol-version="0" version="1.1.1" id="v2ex-reader" title="V2EX 阅读器" category="life" icon="bookmark" description="V2EX 公开主题和楼层回复的原生三栏阅读器" surfaces="card,panel,desktop,dock,detail" detail-layout="split" refresh="30m" material="glass">
 <permissions><network origin="https://www.v2ex.com"/><network origin="https://cdn.v2ex.com"/><network origin="https://cdn.v2ex.co"/><network origin="https://i.v2ex.co"/><network origin="https://i.imgur.com"/><storage/></permissions>
 <script><![CDATA[
 // The provider reads two documented public feeds and the ordinary public topic
@@ -7,7 +7,7 @@ const BASE = "https://www.v2ex.com";
 const TTL = 10 * 60 * 1000;
 const channels = [
   ["hot","最热","Hot","flame","人気","Популярное"], ["latest","最新","Latest","layers","最新","Новое"],
-  ["tech","技术","Tech","code","技術","Технологии"], ["creative","创意","Create","sparkles","創作","Творчество"],
+  ["tech","技术","Tech","code","技術","Технологии"], ["creative","创意","Create","lightbulb","創作","Творчество"],
   ["play","好玩","Play","play","趣味","Увлечения"], ["apple","Apple","Apple","cpu","Apple","Apple"],
   ["qna","问与答","Q&A","message-square","質問と回答","Вопросы и ответы"]
 ];
@@ -322,9 +322,9 @@ function rail(env) {
   const entries=channels.map(x=>({id:x[0],title:channelName(env,x),icon:x[3],iconPlain:true,iconColor:"textMuted",chevron:false}));
   return h("Column",{key:"rail",fillHeight:true,fillWidth:true,minHeight:0,padding:[16,10,14,10],gap:12,background:"surfaceSubtle"},
     h("Row",{alignItems:"center",gap:8,padding:[0,6]},h("Icon",{name:"bookmark",fontSize:16,textColor:"accent"}),label("V2EX",19,"text",{fontWeight:700})),
-    label(tr(env,"  频道","  CHANNELS","  チャンネル","  КАНАЛЫ"),11,"textMuted",{fontWeight:600}),
+    label(tr(env,"频道","Channels","チャンネル","Каналы"),11,"textMuted",{fontWeight:600,padding:[0,6]}),
     h("Scroll",{key:"rail-scroll",grow:1,minHeight:0,fillWidth:true},$ui.list(entries,{key:"channel-list",selected:feed,density:"standard",chevron:false,dividers:false,onSelect:selectFeed})),
-    $ui.divider(),label(tr(env,"公开阅读 · 无需登录","Public reader · No sign-in","公開リーダー · ログイン不要","Публичное чтение · без входа"),11,"textMuted",{padding:[0,6]}));
+    $ui.divider(),label(tr(env,"公开阅读，无需登录","Public reader, no sign-in","公開リーダー、ログイン不要","Публичное чтение без входа"),11,"textMuted",{padding:[0,6]}));
 }
 function topicList(env){
   const options=channels.map(x=>({value:x[0],label:channelName(env,x)})),data=rows(),pos=chosen?data.findIndex(x=>x.id===chosen.id):-1;
@@ -334,7 +334,7 @@ function topicList(env){
       h("Select",{key:"feed-picker",value:feed,options:options,grow:1,minWidth:0,onChange:selectFeed}),
       badgeButton("detail-refresh","refresh-cw",tr(env,"刷新主题列表","Refresh topics","トピックを更新","Обновить темы"),()=>{void loadFeed(true);},!!pending["feed:"+feed])),
     h("Row",{fillWidth:true,padding:[0,7],alignItems:"center",gap:3},
-      label(tr(env, `${data.length} 个主题`, `${data.length} ${data.length === 1 ? "topic" : "topics"}`, `${data.length} 件`, `Темы: ${data.length}`),11,"textMuted",{grow:1}),
+      label(tr(env, `${data.length} 个主题`, `${data.length} ${data.length === 1 ? "topic" : "topics"}`, `${data.length} 件`, `Темы: ${data.length}`),11,"textMuted",{grow:1,fontFeatures:"tnum"}),
       badgeButton("topic-previous","chevron-up",tr(env,"上一个主题","Previous topic","前のトピック","Предыдущая тема"),()=>stepTopic(-1),false,pos<=0),
       badgeButton("topic-next","chevron-down",tr(env,"下一个主题","Next topic","次のトピック","Следующая тема"),()=>stepTopic(1),false,pos>=data.length-1)),
     h("Scroll",{key:"topics-"+feed,fillWidth:true,grow:1,minHeight:0},detailRows(env)));
@@ -346,9 +346,9 @@ function replyNode(env,x,author) {
     h("Row",barRow(),avatar(who,26,x.avatar,"reply-avatar:"+chosen.id+":"+page+":"+x.floor),
       h("Column",{grow:1,shrink:1,minWidth:0,gap:2},
         label(who,12.5,"text",{fontWeight:600,wrap:true,fillWidth:true}),
-        date?label(date,10.5,"textMuted",{singleLine:true}):null),
+        date?label(date,10.5,"textMuted",{singleLine:true,fontFeatures:"tnum"}):null),
       who===author?$ui.badge(tr(env,"楼主","OP","投稿者","Автор"),"neutral"):null,
-      label(x.parent?"↳ #"+x.parent+" · #"+x.floor:"#"+x.floor,11,"textMuted",{singleLine:true,noShrink:true})),
+      label(x.parent?"↳ #"+x.parent+" / #"+x.floor:"#"+x.floor,11,"textMuted",{singleLine:true,noShrink:true,fontFeatures:"tnum"})),
     h("Column",{fillWidth:true,padding:[0,0,0,34]},
       ...(x.text||x.media&&x.media.length?readingMedia(env,x,"reply:"+chosen.id+":"+page+":"+x.floor,13.5):[label(tr(env,"无正文","No text","本文なし","Нет текста"),13.5,"text")])));
 }
@@ -362,7 +362,7 @@ function article(env) {
   return h("Column",{key:"reading-shell",fillWidth:true,fillHeight:true,minHeight:0,
     shortcuts:{"Escape":backToList,"CmdOrCtrl+R":refresh,"Alt+Up":()=>stepTopic(-1),"Alt+Down":()=>stepTopic(1)}},
     h("Row",{fillWidth:true,padding:[6,15,6,15],gap:6,alignItems:"center"},
-      label(tr(env,"V2EX  /  主题","V2EX  /  TOPIC","V2EX  /  トピック","V2EX  /  ТЕМА"),11,"textMuted",{fontWeight:600,grow:1}),
+      label(tr(env,"V2EX / 主题","V2EX / Topic","V2EX / トピック","V2EX / Тема"),11,"textMuted",{fontWeight:600,grow:1}),
       badgeButton("topic-refresh","refresh-cw",tr(env,"刷新正文和回复","Refresh article and replies","本文と返信を更新","Обновить текст и ответы"),refresh,busy),
       badgeButton("original","external-link",tr(env,"查看原帖","Open original","元の投稿を開く","Открыть оригинал"),openSource,false)),
     $ui.divider(),

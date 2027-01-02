@@ -41,7 +41,7 @@
       },
       "created_at": 1798780800000,
       "updated_at": 1798799000000,
-      "sha256": "8673bc852f12e9af6db60a8a0401e0070a2fafadc8f9b6bce9d2e6a309d24839"
+      "sha256": "d11f22e3a45d09cd78a281a7bf0f183668735629929b10dd9c9caa9416d05028"
     },
     {
       "format": "scriptboard.package",
@@ -98,7 +98,7 @@
         "network"
       ],
       "file": "widget.js",
-      "sha256": "a4ffb1706d9b9aefe8b94bc69cb78f78cfb6c8d0b2b42db7f106ca208cbbaf20",
+      "sha256": "26c29ff7b30bf55151b92bd31d60398530af9ce039197eb3616e791d5fb07567",
       "presentation": {
         "windows": [
           "home",
@@ -170,7 +170,7 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "cd82f5857a2181c71359204e6ff044a29f268d36fa510b10d6d921f03638fb6b",
+      "sha256": "f2a5df4b73e514fde708a245c52fb77e9f95d521d6e9d34fed846022bc245702",
       "preview": "preview.png",
       "preview_dark": "preview-dark.png",
       "presentation": {
@@ -208,7 +208,7 @@
         "storage"
       ],
       "file": "widget.bar",
-      "sha256": "286ad8ccc192d0a7af5ca24938a0a1a30b5be2a707cfb0637124c001962151e8",
+      "sha256": "bdf02839b25d1e7425da4d8fd2daf50ee76c94ca78210c0805b14e38eaa1cb18",
       "preview": "preview.png",
       "preview_dark": "preview-dark.png",
       "presentation": {
@@ -245,7 +245,7 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "01ed3252638d6262b247c3f231e1ac3b3349eb163626f409b9d8693688dced36",
+      "sha256": "b3bb81fc4fef9dfe2414b3c437ea68120ae4b35190d687aedabf697f0626ba2c",
       "preview": "preview.png",
       "preview_dark": "preview-dark.png",
       "presentation": {
@@ -257,7 +257,8 @@
           "dock",
           "detail"
         ],
-        "primaryWindow": "panel"
+        "primaryWindow": "panel",
+        "detailLayout": "full"
       },
       "created_at": 1797233796341,
       "updated_at": 1798682850000
@@ -283,7 +284,7 @@
         "storage"
       ],
       "file": "widget.bar",
-      "sha256": "dcc7ee8232aa766805049c7cbe3833e1d197ec7a52f6e82be9c0e87d175b7b57",
+      "sha256": "1b46233d0239962597a3054ab8760559ebc8a3a0ecda6ac4538f6b5a2b3b40e9",
       "preview": "preview.png",
       "preview_dark": "preview-dark.png",
       "presentation": {
@@ -321,7 +322,7 @@
         "storage"
       ],
       "file": "widget.bar",
-      "sha256": "fb4e67347b9b159c39f9681bcc554642a9b46a682ef480126e2b5fa7d794f373",
+      "sha256": "0f54c236772e37c15a76d4302feb500009c17f87b9eeb3fea76b83025bd87484",
       "preview": "preview.png",
       "preview_dark": "preview-dark.png",
       "presentation": {
@@ -354,7 +355,7 @@
         "network"
       ],
       "file": "widget.js",
-      "sha256": "8fbee3a75e3d144f25bedaaee500a9b8796fdc1ba73b05be16b3d827337d5d90",
+      "sha256": "5cbe78d69086540361896c8463200dde74db87ee6dcae4d763a0f92f001d7eea",
       "presentation": {
         "windows": [
           "home",
@@ -426,7 +427,7 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "7641bb954319cd0546c39adfa7f7e953cbdfbf349e3a82535a443edfd6d0b809",
+      "sha256": "c2a892ca8c034a937317cf7fdb221acba196c1ee30a7733eed4aff45f93c180b",
       "preview": "preview.png",
       "preview_dark": "preview-dark.png",
       "presentation": {
@@ -534,7 +535,7 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "e723eacaffe18bee5c9c38fdd5ea55208e4438eea4d39d852b330600ee0045dc",
+      "sha256": "0d263c629ddd74892599eac554068dd3f6cfc099804e74f6d6636eabb7f97c9a",
       "preview": "preview.png",
       "preview_dark": "preview-dark.png",
       "presentation": {
@@ -571,7 +572,7 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "24f930de3dcd1b55d7d68b629bb3731e8993c5260d3bfed793c874446fcd0e7a",
+      "sha256": "4199893db307d6b6d3db818f4eeb61c4b1b5374a109d558e43883b5b5a5480fd",
       "preview": "preview.png",
       "preview_dark": "preview-dark.png",
       "presentation": {
@@ -616,7 +617,8 @@
           "dock",
           "detail"
         ],
-        "primaryWindow": "panel"
+        "primaryWindow": "panel",
+        "detailLayout": "centered"
       },
       "created_at": 1796293474251,
       "updated_at": 1798682280000,
@@ -659,7 +661,7 @@
         ],
         "detailLayout": "split"
       },
-      "sha256": "ddba68505d76f191bd0b748685c47d8e95abec36a674df51aa5c3806b1914ce8"
+      "sha256": "02a446d7954c210840a743e6d2f4e88aa27940e5acd7cb75f31720556c109df2"
     },
     {
       "format": "scriptboard.package",
@@ -681,7 +683,7 @@
         "storage"
       ],
       "file": "widget.bar",
-      "sha256": "72f441dad2c9816042a17d5c113c2ab3fcba04b97d0280c22cd6abdca10d3952",
+      "sha256": "a9cc556a1145ba76e56c57ee14c8f0cc9842492ad074bc2b0c4f4babb1b34faf",
       "preview": "preview.png",
       "preview_dark": "preview-dark.png",
       "presentation": {
@@ -718,7 +720,7 @@
         "storage"
       ],
       "file": "widget.bar",
-      "sha256": "885d0529b3d47d763f83338eba03c24c02aa08124e4828ae6114fd69b2b5278d",
+      "sha256": "0b553add349ecfe8aace4822d5235e8b8e88467738ba71c0a3cec45a7956cc89",
       "presentation": {
         "windows": [
           "home",
@@ -753,7 +755,7 @@
       "description": "自动计算年度进度、月底、季末与下个周末倒计时，纯离线可用。",
       "permissions": [],
       "file": "widget.js",
-      "sha256": "de2850bf34dd53cf3b73b8c5ac0a5faef6fc297752dfb527ef747634111f860d",
+      "sha256": "edc4294ccfb160940797a5fbbf316d4fbb70aa293a75aafd9a23120867c2698d",
       "presentation": {
         "windows": [
           "home",
@@ -823,7 +825,7 @@
         "network"
       ],
       "file": "widget.bar",
-      "sha256": "c05ca03b7e9205a210d18a020f1e80d9c5dbfa4086f913ff5c955ee22f1d9680",
+      "sha256": "ff657740df7dcc1202d1960982ca4cd98489c33d2e1504f804a4c220f970bc41",
       "presentation": {
         "windows": [
           "home",
@@ -833,7 +835,8 @@
           "dock",
           "detail"
         ],
-        "primaryWindow": "panel"
+        "primaryWindow": "panel",
+        "detailLayout": "full"
       },
       "created_at": 1796293468105,
       "updated_at": 1798634073593,
@@ -859,7 +862,7 @@
         "shell"
       ],
       "file": "widget.bar",
-      "sha256": "ecbc26ea9432f8ec8dc9f9ebdb2ab581709f6d4265e56031dc7bada202fc4f16",
+      "sha256": "4da6ba2e7df591854236caf1c4808af8fc0e895b62fbd6a46048a78c62bcb9b6",
       "presentation": {
         "windows": [
           "home",
@@ -869,7 +872,8 @@
           "dock",
           "detail"
         ],
-        "primaryWindow": "panel"
+        "primaryWindow": "panel",
+        "detailLayout": "full"
       },
       "created_at": 1796293471125,
       "updated_at": 1798634073586,

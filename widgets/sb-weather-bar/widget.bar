@@ -411,7 +411,7 @@
             h("Text", { width: dayColW, fontSize: 13, fontWeight: i === 0 ? 600 : 500, singleLine: true }, dayText(x.t, i, lang)),
             h("Row", { width: 22, justify: "center" }, iconNode(cond.icon, 16, cond.tint)),
             h("Text", { width: 30, fontSize: 11, fontWeight: 500, textColor: "accent", fontFeatures: "tnum", singleLine: true }, x.rain >= 30 ? Math.round(x.rain) + "%" : ""),
-            h("Text", { width: 28, fontSize: 13, textColor: "textMuted", textAlign: "end", fontFeatures: "tnum", singleLine: true }, fmtDeg(x.lo)),
+            h("Text", { width: 34, fontSize: 13, textColor: "textMuted", textAlign: "end", fontFeatures: "tnum", singleLine: true }, fmtDeg(x.lo)),
             h(
               "Box",
               { grow: 1, height: 4, radius: 2, background: "surfaceHover" },
@@ -425,7 +425,7 @@
                 widthPercent: Math.max(((x.hi - x.lo) / span) * 100, 4),
               })
             ),
-            h("Text", { width: 28, fontSize: 13, fontWeight: 600, textAlign: "end", fontFeatures: "tnum", singleLine: true }, fmtDeg(x.hi))
+            h("Text", { width: 34, fontSize: 13, fontWeight: 600, textAlign: "end", fontFeatures: "tnum", singleLine: true }, fmtDeg(x.hi))
           );
         })
       );

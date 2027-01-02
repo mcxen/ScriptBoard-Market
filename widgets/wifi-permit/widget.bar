@@ -49,7 +49,7 @@
     function uiQrCode(opts) {
       if (ui && typeof ui.qrCode === "function") return ui.qrCode(opts);
       return h("Box", { borderWidth: 1, borderColor: "border", radius: 6, padding: 6 },
-        h("Text", { fontSize: 8, fontFamily: "mono", wrap: true }, (opts && opts.value) || ""));
+        h("Text", { fontSize: 8, font: "mono", wrap: true }, (opts && opts.value) || ""));
     }
     function uiIconButton(opts) {
       if (ui && typeof ui.iconButton === "function") return ui.iconButton(opts);
@@ -388,7 +388,7 @@
       return h("Row", { fillWidth: true, alignItems: "center", gap: 8 },
         h("Column", { shrink: 0, gap: 0 },
           h("Text", { fontSize: 10.5, fontWeight: 600, textColor: "text", singleLine: true }, zh),
-          h("Text", { fontSize: 10, fontFamily: "mono", textColor: "textMuted", singleLine: true }, en)
+          h("Text", { fontSize: 10, font: "mono", textColor: "textMuted", singleLine: true }, en)
         ),
         h("Text", {
           grow: 1,
@@ -397,7 +397,7 @@
           textAlign: "end",
           fontSize: emphasize ? 13 : 11,
           fontWeight: emphasize ? 700 : 600,
-          fontFamily: "mono",
+          font: "mono",
           fontFeatures: "tnum",
           textColor: "text",
           wrap: true
@@ -450,7 +450,7 @@
           borderColor: "border",
           radius: 8,
           padding: [7, 9]
-        }, h("Text", { fontSize: 9.5, fontFamily: "mono", textColor: "textMuted" }, String(lastError).slice(0, 300))) : null,
+        }, h("Text", { fontSize: 10.5, font: "mono", textColor: "textMuted" }, String(lastError).slice(0, 300))) : null,
         h("Button", {
           key: "retryBtn",
           variant: "soft",
@@ -596,9 +596,9 @@
                       },
                         // Authority header (wraps on very narrow panels)
                         h("Column", { fillWidth: true, alignItems: "center", gap: 1 },
-                          h("Text", { fontSize: 10, fontWeight: 700, fontFamily: "mono", letterSpacing: 0.2, textColor: "text", align: "center", wrap: true },
+                          h("Text", { fontSize: 10, fontWeight: 700, font: "mono", letterSpacing: 0.2, textColor: "text", textAlign: "center", wrap: true },
                             "LOCAL AREA NETWORK AUTHORITY"),
-                          h("Text", { fontSize: 9.5, fontWeight: 600, fontFamily: "mono", letterSpacing: 0.2, textColor: "textMuted", align: "center", wrap: true },
+                          h("Text", { fontSize: 10.5, fontWeight: 600, font: "mono", letterSpacing: 0.2, textColor: "textMuted", textAlign: "center", wrap: true },
                             "IEEE 802.11 WIRELESS TERRITORY")
                         ),
 
@@ -611,7 +611,7 @@
                           h("Text", {
                             fontSize: 15.5,
                             fontWeight: 700,
-                            fontFamily: "mono",
+                            font: "mono",
                             letterSpacing: 1.0,
                             textColor: "text",
                             singleLine: true
@@ -636,7 +636,7 @@
                             borderColor: "text",
                             padding: [4, 8, 4, 8]
                           },
-                            h("Text", { fontSize: 10, fontWeight: 700, fontFamily: "mono", fontFeatures: "tnum", textColor: "text", singleLine: true },
+                            h("Text", { fontSize: 10, fontWeight: 700, font: "mono", fontFeatures: "tnum", textColor: "text", singleLine: true },
                               info.gateway ? tr.gwPrefix + " " + info.gateway + (info.iface ? " · " + info.iface : "") : dash(info.iface))
                           )
                         )
@@ -655,18 +655,18 @@
                           h("Row", { alignItems: "center", gap: 6 },
                             h("Icon", { name: "wifi", fontSize: 18, textColor: "surface", shrink: 0 }),
                             h("Column", { grow: 1, shrink: 1, minWidth: 0, gap: 1 },
-                              h("Text", { fontSize: 10, fontWeight: 700, fontFamily: "mono", letterSpacing: 0.5, textColor: "surface", wrap: true },
+                              h("Text", { fontSize: 10, fontWeight: 700, font: "mono", letterSpacing: 0.5, textColor: "surface", wrap: true },
                                 qrMode === "text" ? tr.scanText : tr.scanJoin),
-                              h("Text", { fontSize: 10, fontFamily: "mono", textColor: "textFaint", wrap: true },
+                              h("Text", { fontSize: 10, font: "mono", textColor: "surface", opacity: 0.72, wrap: true },
                                 [info.phy, info.txRate === null ? "" : info.txRate + "M"].filter(Boolean).join(" · ") || "—")
                             )
                           ),
                           h("Column", { gap: 1 },
-                            h("Text", { fontSize: 10, fontFamily: "mono", letterSpacing: 0.6, textColor: "textFaint", singleLine: true },
+                            h("Text", { fontSize: 10, font: "mono", letterSpacing: 0.6, textColor: "surface", opacity: 0.72, singleLine: true },
                               tr.deviceMac),
-                            h("Text", { fontSize: 10.5, fontWeight: 700, fontFamily: "mono", fontFeatures: "tnum", textColor: "surface", wrap: true },
+                            h("Text", { fontSize: 10.5, fontWeight: 700, font: "mono", fontFeatures: "tnum", textColor: "surface", wrap: true },
                               dash(info.mac)),
-                            h("Text", { fontSize: 10, fontFamily: "mono", textColor: "textFaint", singleLine: true },
+                            h("Text", { fontSize: 10, font: "mono", textColor: "surface", opacity: 0.72, singleLine: true },
                               dash(info.host))
                           )
                         ),
@@ -726,7 +726,7 @@
                     radius: 8,
                     padding: [8, 10]
                   },
-                    h("Text", { fontSize: 10.5, fontFamily: "mono", fontFeatures: "tnum", textColor: "text" }, qrPayload)
+                    h("Text", { fontSize: 10.5, font: "mono", fontFeatures: "tnum", textColor: "text" }, qrPayload)
                   )
                 ),
                 uiDivider(),

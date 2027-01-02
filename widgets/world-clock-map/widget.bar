@@ -462,8 +462,7 @@
                       lat: c.lat,
                       lon: c.lon,
                       label: cityName(c),
-                      active: c.id === city.id,
-                      pulse: c.id === city.id
+                      active: c.id === city.id
                     })),
                     onSelect: (id) => { copied = false; navReplace("map", { id }); }
                   }),

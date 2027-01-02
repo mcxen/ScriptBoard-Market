@@ -1299,7 +1299,7 @@
           }, fmtDeg(d.temp))
         ),
         h("Box", { width: 1, height: 74, background: pal.divider, rawColor: true }),
-        h("Column", { grow: 1, shrink: 1, minWidth: 150, gap: 8, paddingRight: 96 },
+        h("Column", { grow: 1, shrink: 1, minWidth: 150, gap: 8, paddingRight: 16 },
           h("Column", { gap: 2 },
             h("Text", { fontSize: 15, fontWeight: 650, textColor: pal.ink, wrap: true, rawColor: true }, comfort),
             h("Text", {

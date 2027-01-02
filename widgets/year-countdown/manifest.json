@@ -15,7 +15,7 @@
   "description": "自动计算年度进度、月底、季末与下个周末倒计时，纯离线可用。",
   "permissions": [],
   "file": "widget.js",
-  "sha256": "de2850bf34dd53cf3b73b8c5ac0a5faef6fc297752dfb527ef747634111f860d",
+  "sha256": "edc4294ccfb160940797a5fbbf316d4fbb70aa293a75aafd9a23120867c2698d",
   "presentation": {
     "windows": [
       "home",

@@ -25,7 +25,8 @@
       "dock",
       "detail"
     ],
-    "primaryWindow": "panel"
+    "primaryWindow": "panel",
+    "detailLayout": "centered"
   },
   "created_at": 1796293474251,
   "updated_at": 1798682280000,

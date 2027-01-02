@@ -308,7 +308,7 @@ export function render(ctx) {
       bento: {
         maskable: true,
         hero: {
-          label: "IPV4",
+          label: "IPv4",
           flag: heroFlag,
           value: heroIP,
           masked: maskIP(heroIP),

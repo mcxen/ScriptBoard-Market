@@ -17,7 +17,7 @@
     "network"
   ],
   "file": "widget.bar",
-  "sha256": "c05ca03b7e9205a210d18a020f1e80d9c5dbfa4086f913ff5c955ee22f1d9680",
+  "sha256": "ff657740df7dcc1202d1960982ca4cd98489c33d2e1504f804a4c220f970bc41",
   "presentation": {
     "windows": [
       "home",
@@ -27,7 +27,8 @@
       "dock",
       "detail"
     ],
-    "primaryWindow": "panel"
+    "primaryWindow": "panel",
+    "detailLayout": "full"
   },
   "created_at": 1796293468105,
   "updated_at": 1798634073593,

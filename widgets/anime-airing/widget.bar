@@ -484,7 +484,7 @@
               columns: 2,
               minColumnWidth: 160,
               density: "comfortable",
-              bordered: true
+              bordered: false
             })
           )
         );

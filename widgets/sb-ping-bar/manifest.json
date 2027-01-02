@@ -17,7 +17,7 @@
     "shell"
   ],
   "file": "widget.bar",
-  "sha256": "ecbc26ea9432f8ec8dc9f9ebdb2ab581709f6d4265e56031dc7bada202fc4f16",
+  "sha256": "4da6ba2e7df591854236caf1c4808af8fc0e895b62fbd6a46048a78c62bcb9b6",
   "presentation": {
     "windows": [
       "home",
@@ -27,7 +27,8 @@
       "dock",
       "detail"
     ],
-    "primaryWindow": "panel"
+    "primaryWindow": "panel",
+    "detailLayout": "full"
   },
   "created_at": 1796293471125,
   "updated_at": 1798634073586,

@@ -449,7 +449,7 @@
               columns: 2,
               minColumnWidth: 160,
               density: "comfortable",
-              bordered: true
+              bordered: false
             })
           )
         );
@@ -497,7 +497,7 @@
           !top ? h("Text", { fontSize: 14 }, loading ? tr("更新中…", "Updating…", "更新中…", "Обновление…") : tr("暂无排行", "No ranking yet", "ランキングはまだありません", "Рейтинг пока пуст")) : null,
           shows.slice(0,limit).map((item, i) =>
             h("Row", { key: "rank-" + item.id, fillWidth: true, alignItems: "center", gap: 8 },
-              h("Text", { fontSize: 13, fontWeight: 700, textColor: i ? "textMuted" : "accent", width: 20 }, String(item.rank).padStart(2, "0")),
+              h("Text", { fontSize: 13, fontWeight: 700, textColor: i ? "textMuted" : "accent", width: 20 }, String(item.rank)),
               h("Text", { fontSize: i ? 13 : 15, fontWeight: i ? 500 : 650, singleLine: true, minWidth: 0, grow: 1 }, item.title),
               h("Text", { fontSize: 12, fontFeatures: "tnum", textColor: "textMuted", shrink: 0 }, item.score ? "★ " + item.score : "—")))
         );

@@ -98,6 +98,7 @@ function fmtDate(y, m, d) {
 export function render(ctx) {
   ctx = ctx || {};
   setLang(ctx.lang);
+  const dark = !!(ctx && ctx.dark);
   const nowMs = typeof ctx.now === "number" && isFinite(ctx.now) ? ctx.now : Date.now();
   const off = localOffsetSeconds(ctx, nowMs);
   const dayNum = Math.floor((nowMs + off * 1000) / 86400000);
@@ -160,10 +161,10 @@ export function render(ctx) {
       chart: {
         type: "countdown",
         countdown: [
-          { label: t("下个周末", "Next weekend", "次の週末", "Ближайшие выходные"), target: nextSat, note: t("周六", "Saturday", "土曜日", "Суббота"), color: "#2A7B62", style: "solid" },
-          { label: t("本月末", "End of month", "今月末", "Конец месяца"), target: nextMonth, start: monthStart, note: fmtDate(cur.y, cur.m, 1).slice(0, 7), color: "#23537A", style: "solid" },
-          { label: t("本季末", "End of quarter", "今期末", "Конец квартала"), target: nextQuarter, start: qStart, note: "Q" + (Math.floor((cur.m - 1) / 3) + 1), color: "#C26D2D", style: "solid" },
-          { label: t(`${cur.y + 1} 新年`, `New Year ${cur.y + 1}`, `${cur.y + 1}年 元日`, `Новый ${cur.y + 1} год`), target: nextYear, start: yearStart, color: "#5B5F97", style: "solid" },
+          { label: t("下个周末", "Next weekend", "次の週末", "Ближайшие выходные"), target: nextSat, note: t("周六", "Saturday", "土曜日", "Суббота"), color: dark ? "#4AA884" : "#2A7B62", style: "solid" },
+          { label: t("本月末", "End of month", "今月末", "Конец месяца"), target: nextMonth, start: monthStart, note: fmtDate(cur.y, cur.m, 1).slice(0, 7), color: dark ? "#5B94CC" : "#23537A", style: "solid" },
+          { label: t("本季末", "End of quarter", "今期末", "Конец квартала"), target: nextQuarter, start: qStart, note: "Q" + (Math.floor((cur.m - 1) / 3) + 1), color: dark ? "#E09A56" : "#C26D2D", style: "solid" },
+          { label: t(`${cur.y + 1} 新年`, `New Year ${cur.y + 1}`, `${cur.y + 1}年 元日`, `Новый ${cur.y + 1} год`), target: nextYear, start: yearStart, color: dark ? "#8D92D1" : "#5B5F97", style: "solid" },
         ],
       },
       layout: { title: "show", legend: "hide", summary: "hide" },
@@ -184,7 +185,7 @@ export function render(ctx) {
           target: nextYear,
           start: yearStart,
           note: t("年度时光进度", "Year progress", "今年の経過", "Прогресс года"),
-          color: "#23537A",
+          color: dark ? "#5B94CC" : "#23537A",
           style: "solid",
         },
       ],
