@@ -2,7 +2,7 @@
 
 # 米家智控
 
-纯内置米家直连（无需 Python）：家庭一键切换、只选指定设备显示、HomeKit 房间磁贴、防全卡联动刷新的单设备独立控制。
+内置纯 JavaScript 米家直连控制（无需 Python 或外部桥接）：支持扫码登录、家庭切换、设备过滤、房间分组磁贴与亮度/色温/温湿度调节。
 
 **[下载盯盯板](https://github.com/mcxen/ScriptBoard/releases/latest)**　 ·　 [打开组件 / 选择系统](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/)　 ·　 [下载 SBA 包](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/mijia-home.sba)　 ·　 [保存二维码海报](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/poster.png)
 
@@ -18,6 +18,6 @@
 
 <img src="https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/preview.png" width="310" alt="Preview"> <img src="https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/preview-dark.png" width="310" alt="Preview">
 
-mcxen · v3.1.1 · [查看组件源码](../widgets/mijia-home/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/en.html)
+mcxen · v3.2.0 · [查看组件源码](../widgets/mijia-home/) · [English](https://b.xpai.uk/ScriptBoard-Market/w/mijia-home/en.html)
 
 </details>
