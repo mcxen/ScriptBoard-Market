@@ -1,8 +1,48 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798853109657,
+  "updated_at": 1798857600000,
   "widgets": [
+    {
+      "format": "scriptboard.package",
+      "formatVersion": 1,
+      "entry": "component.ir.json",
+      "hostApi": {
+        "min": 1
+      },
+      "id": "github-watch",
+      "kind": "bar",
+      "name": "GitHub 追踪",
+      "version": "1.0.0",
+      "author": "ScriptBoard 社区",
+      "category": "dev",
+      "icon": "git-branch",
+      "description": "关注 GitHub 账号开源项目与指定仓库的 Release 发布和 Actions 进度；默认关注 mcxen/ScriptBoard 与 ScriptBoard-Market，支持一键下载安装包、展开 Job/Step 实时进度，可选 Token 提高额度。",
+      "permissions": [
+        "network",
+        "storage",
+        "notifications",
+        "clipboard"
+      ],
+      "file": "widget.bar",
+      "preview": "preview.png",
+      "preview_dark": "preview-dark.png",
+      "presentation": {
+        "windows": [
+          "home",
+          "menuBar",
+          "panel",
+          "desktop",
+          "dock",
+          "detail"
+        ],
+        "primaryWindow": "panel",
+        "detailLayout": "split"
+      },
+      "created_at": 1798857600000,
+      "updated_at": 1798857600000,
+      "sha256": "c46930ab71f35533dcf86a3e53d84b0453b9e5c2f434dcda057af252b7cf2fc7"
+    },
     {
       "format": "scriptboard.package",
       "formatVersion": 1,

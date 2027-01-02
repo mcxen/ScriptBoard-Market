@@ -11,6 +11,7 @@
 - [豆瓣每日海报](./douban-daily-poster.md)
 - [节点健康监控](./edge-health-glass.md)
 - [实时汇率看板](./fx-rates.md)
+- [GitHub 追踪](./github-watch.md)
 - [黄金实时看板](./gold-kv.md)
 - [IP 与网络看板](./ip-dashboard.md)
 - [Magpie 额度](./magpie-quotas.md)

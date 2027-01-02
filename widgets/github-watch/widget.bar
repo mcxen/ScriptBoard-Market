@@ -1,0 +1,2597 @@
+<bar protocol-version="0"
+     version="1.0.0"
+     id="github-watch"
+     title="GitHub 追踪"
+     category="dev"
+     icon="git-branch"
+     description="关注 GitHub 账号开源项目与指定仓库的 Release 发布和 Actions 进度；默认关注 mcxen/ScriptBoard 与 ScriptBoard-Market，支持一键下载安装包、展开 Job/Step 实时进度，可选 Token 提高额度。"
+     homepage="https://github.com/mcxen/ScriptBoard-Market"
+     refresh="2m"
+     material="glass"
+     surfaces="card,panel,desktop,dock,detail"
+     detail-layout="split">
+  <permissions>
+    <network origin="https://api.github.com" />
+    <network origin="https://github.com" />
+    <network origin="https://avatars.githubusercontent.com" />
+    <storage />
+    <notifications />
+    <clipboard />
+  </permissions>
+  <inputs>
+    <input name="username" type="string" label="关注账号 / Account" default="mcxen"
+           help="GitHub 用户名或组织名，用于展示开源项目列表。" />
+    <input name="repos" type="string" label="关注仓库 / Repositories" default="mcxen/ScriptBoard, mcxen/ScriptBoard-Market"
+           help="多个仓库用逗号或换行分隔，支持 owner/repo 或仅填仓库名（默认使用关注账号）。" />
+    <input name="includePrerelease" type="boolean" label="包含预发布 / Pre-releases" default="false"
+           help="开启后同时显示 beta / rc 等预发布版本。" />
+    <input name="preferredAsset" type="select" label="首选安装包 / Preferred asset" default="auto">
+      <option value="auto" label="自动匹配当前系统 / Auto" />
+      <option value="darwin" label="macOS (.dmg)" />
+      <option value="windows-amd64" label="Windows x64 (.exe)" />
+      <option value="windows-arm64" label="Windows ARM64 (.exe)" />
+      <option value="linux-amd64" label="Linux x64 (.deb / .rpm)" />
+      <option value="linux-arm64" label="Linux ARM64 (.deb / .rpm)" />
+      <option value="android" label="Android (.apk)" />
+      <option value="source" label="源码压缩包 / Source" />
+    </input>
+    <input name="trayMode" type="select" label="菜单栏显示 / Menu bar" default="status">
+      <option value="status" label="状态与版本 / Status &amp; version" />
+      <option value="actions" label="仅构建状态 / Actions only" />
+      <option value="icon" label="仅图标 / Icon only" />
+    </input>
+    <input name="token" type="password" label="GitHub Token（可选）" default=""
+           help="仅发送到 api.github.com，不会写入缓存。可将额度从 60/时 提升至 5,000/时，并访问私有仓库。" />
+    <input name="notifyEvents" type="boolean" label="发布与构建提醒 / Alerts" default="false"
+           help="新版本发布或 Actions 完成/失败时推送通知，需授权通知权限。" />
+  </inputs>
+  <script><![CDATA[
+    // Independently implemented Paper & Ink monitor for ScriptBoard.
+    // Interaction concepts inspired by steipete/RepoBar (MIT),
+    // hbourget/Octowatch (MIT), and alejomaf/action-bar (MIT).
+    const API_BASE = "https://api.github.com";
+    const WEB_BASE = "https://github.com";
+    const STORE_KEY = "github_watch_v1";
+    const MAX_STORE_CHARS = 180000;
+    const USER_AGENT = "ScriptBoard-GitHub-Watch/1.0 (+https://github.com/mcxen/ScriptBoard-Market)";
+
+    const TTL_ACCOUNT = 15 * 60 * 1000;
+    const TTL_META = 15 * 60 * 1000;
+    const TTL_RELEASES = 10 * 60 * 1000;
+    const TTL_NO_RELEASES = 30 * 60 * 1000;
+    const TTL_RUNS_ACTIVE = 45 * 1000;
+    const TTL_RUNS_IDLE = 5 * 60 * 1000;
+    const TTL_JOBS_ACTIVE = 20 * 1000;
+    const TTL_JOBS_IDLE = 30 * 60 * 1000;
+
+    const DEFAULT_USER = "mcxen";
+    const DEFAULT_REPOS = ["mcxen/ScriptBoard", "mcxen/ScriptBoard-Market"];
+
+    const SVG_GH = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.9 1.57 2.35 1.12 2.92.85.09-.66.35-1.12.63-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.36 9.36 0 0 1 12 6.84c.85 0 1.7.12 2.5.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.8-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.59.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2z"/></svg>';
+    const SVG_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+    const SVG_BRANCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>';
+    const SVG_LOADER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>';
+    const SVG_X_CIRCLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
+    const SVG_MINUS_CIRCLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="8" y1="12" x2="16" y2="12"/></svg>';
+    const SVG_MAXIMIZE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+
+    // Guard top-level UI helper construction for headless evaluation contexts.
+    const nav = (typeof $ui !== "undefined" && $ui && typeof $ui.createNav === "function")
+      ? $ui.createNav("overview") : null;
+
+    let store = loadStore();
+    let lastEnv = null;
+    let loading = false;
+    let lastRefreshStatus = "";
+    let lastError = "";
+    let limitedUntil = 0;
+    let inFlight = null;
+    const jobInFlight = Object.create(null);
+    const repoInFlight = Object.create(null);
+
+    // UI state (not persisted except customRepos in store)
+    let detailRepo = "";
+    let detailNarrowOpen = false;
+    let detailTab = "releases"; // releases | actions
+    let panelTab = "releases";  // releases | actions
+    let selectedReleaseIdx = 0;
+    let selectedRunId = "";
+    let runFilter = "all";      // all | active | failure | success
+    let expandedJobs = Object.create(null);
+    let showAllAssets = false;
+    let showAddRepo = false;
+    let addRepoDraft = "";
+    let addRepoError = "";
+    let accountSort = "pushed"; // pushed | stars
+    let showAllAccountRepos = false;
+    let copiedMsg = "";
+    let prereleaseOverride = null; // null follows inputs.includePrerelease
+
+    function locale(env) {
+      const raw = (env && env.lang) || (typeof $metrix !== "undefined" && $metrix && $metrix.lang) || "zh";
+      const code = String(raw).toLowerCase().split(/[-_]/)[0];
+      return code === "zh" || code === "ja" || code === "ru" ? code : "en";
+    }
+
+    function tr(env, zh, en, ja, ru) {
+      const l = locale(env);
+      if (l === "zh") return zh;
+      if (l === "ja") return ja || en;
+      if (l === "ru") return ru || en;
+      return en;
+    }
+
+    function emptyStore() {
+      return {
+        v: 1,
+        customRepos: [],
+        rateLimit: null,
+        accounts: Object.create(null),
+        repos: Object.create(null),
+        notified: Object.create(null)
+      };
+    }
+
+    function loadStore() {
+      try {
+        if (typeof $metrix === "undefined" || !$metrix || !$metrix.storage) return emptyStore();
+        const raw = $metrix.storage.get(STORE_KEY) || "";
+        if (!raw) return emptyStore();
+        const parsed = JSON.parse(raw);
+        if (!parsed || parsed.v !== 1 || typeof parsed !== "object") return emptyStore();
+        const out = emptyStore();
+        if (Array.isArray(parsed.customRepos)) {
+          out.customRepos = parsed.customRepos.filter(validOwnerRepo).slice(0, 20);
+        }
+        if (parsed.rateLimit && typeof parsed.rateLimit === "object") {
+          out.rateLimit = {
+            remaining: Number(parsed.rateLimit.remaining) || 0,
+            limit: Number(parsed.rateLimit.limit) || 0,
+            reset: Number(parsed.rateLimit.reset) || 0
+          };
+        }
+        if (parsed.accounts && typeof parsed.accounts === "object") {
+          Object.keys(parsed.accounts).slice(0, 6).forEach(k => {
+            if (validUser(k) && parsed.accounts[k] && typeof parsed.accounts[k] === "object") {
+              out.accounts[k.toLowerCase()] = parsed.accounts[k];
+            }
+          });
+        }
+        if (parsed.repos && typeof parsed.repos === "object") {
+          Object.keys(parsed.repos).slice(0, 24).forEach(k => {
+            if (validOwnerRepo(k) && parsed.repos[k] && typeof parsed.repos[k] === "object") {
+              out.repos[k] = parsed.repos[k];
+            }
+          });
+        }
+        if (parsed.notified && typeof parsed.notified === "object") {
+          out.notified = Object.assign(Object.create(null), parsed.notified);
+        }
+        return out;
+      } catch (_) {
+        return emptyStore();
+      }
+    }
+
+    function saveStore() {
+      try {
+        if (typeof $metrix === "undefined" || !$metrix || !$metrix.storage) return;
+        let text = JSON.stringify(store);
+        if (text.length > MAX_STORE_CHARS) {
+          // Prune cached job steps first, then release markdown bodies.
+          const repoKeys = Object.keys(store.repos);
+          for (let i = 0; i < repoKeys.length && text.length > MAX_STORE_CHARS; i++) {
+            const entry = store.repos[repoKeys[i]];
+            if (entry && entry.jobsByRun) {
+              entry.jobsByRun = Object.create(null);
+            }
+          }
+          text = JSON.stringify(store);
+          for (let i = 0; i < repoKeys.length && text.length > MAX_STORE_CHARS; i++) {
+            const entry = store.repos[repoKeys[i]];
+            if (entry && Array.isArray(entry.releases)) {
+              entry.releases = entry.releases.slice(0, 2).map(r => Object.assign({}, r, { body: String(r.body || "").slice(0, 800) }));
+            }
+          }
+          text = JSON.stringify(store);
+        }
+        if (text.length <= MAX_STORE_CHARS) {
+          $metrix.storage.set(STORE_KEY, text);
+        }
+      } catch (_) {}
+    }
+
+    function validUser(raw) {
+      const s = String(raw || "").trim();
+      return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(s);
+    }
+
+    function validOwnerRepo(raw) {
+      const s = String(raw || "").trim();
+      if (!/^[A-Za-z0-9_.-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/.test(s)) return false;
+      const parts = s.split("/");
+      return parts[0] !== "." && parts[0] !== ".." && parts[1] !== "." && parts[1] !== "..";
+    }
+
+    function getUsername(env) {
+      const raw = String((env && env.inputs && env.inputs.username) || DEFAULT_USER).trim().replace(/^@/, "");
+      return validUser(raw) ? raw : DEFAULT_USER;
+    }
+
+    function getToken(env) {
+      return String((env && env.inputs && env.inputs.token) || "").trim();
+    }
+
+    function getIncludePrerelease(env) {
+      if (prereleaseOverride !== null) return !!prereleaseOverride;
+      return !!(env && env.inputs && env.inputs.includePrerelease);
+    }
+
+    function getPreferredAsset(env) {
+      return String((env && env.inputs && env.inputs.preferredAsset) || "auto").trim() || "auto";
+    }
+
+    function parseInputRepos(env) {
+      const user = getUsername(env);
+      const raw = env && env.inputs && env.inputs.repos != null
+        ? String(env.inputs.repos)
+        : DEFAULT_REPOS.join(", ");
+      const parts = raw.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+      const out = [];
+      const seen = Object.create(null);
+      for (let i = 0; i < parts.length; i++) {
+        let item = parts[i].replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/+$/, "");
+        if (item.indexOf("/") < 0) item = user + "/" + item;
+        if (!validOwnerRepo(item)) continue;
+        const key = item.toLowerCase();
+        if (seen[key]) continue;
+        seen[key] = true;
+        out.push(item);
+      }
+      if (out.length === 0) {
+        if (user.toLowerCase() === DEFAULT_USER.toLowerCase()) return DEFAULT_REPOS.slice();
+        return [];
+      }
+      return out.slice(0, 12);
+    }
+
+    function getWatchedRepos(env) {
+      const configured = parseInputRepos(env);
+      const seen = Object.create(null);
+      const out = [];
+      for (let i = 0; i < configured.length; i++) {
+        const k = configured[i].toLowerCase();
+        if (!seen[k]) { seen[k] = true; out.push(configured[i]); }
+      }
+      const custom = Array.isArray(store.customRepos) ? store.customRepos : [];
+      for (let i = 0; i < custom.length; i++) {
+        if (!validOwnerRepo(custom[i])) continue;
+        const k = custom[i].toLowerCase();
+        if (!seen[k]) { seen[k] = true; out.push(custom[i]); }
+      }
+      return out.slice(0, 16);
+    }
+
+    function isConfiguredRepo(env, fullName) {
+      const target = String(fullName || "").toLowerCase();
+      return parseInputRepos(env).some(r => r.toLowerCase() === target);
+    }
+
+    function isWatchedRepo(env, fullName) {
+      const target = String(fullName || "").toLowerCase();
+      return getWatchedRepos(env).some(r => r.toLowerCase() === target);
+    }
+
+    function repoKey(fullName) {
+      const keys = Object.keys(store.repos);
+      const target = String(fullName || "").toLowerCase();
+      for (let i = 0; i < keys.length; i++) {
+        if (keys[i].toLowerCase() === target) return keys[i];
+      }
+      return fullName;
+    }
+
+    function getRepoCache(fullName) {
+      if (!fullName) return null;
+      return store.repos[repoKey(fullName)] || null;
+    }
+
+    function ensureRepoCache(fullName) {
+      const key = repoKey(fullName);
+      if (!store.repos[key]) {
+        store.repos[key] = {
+          meta: null,
+          metaAt: 0,
+          releases: [],
+          releasesAt: 0,
+          releasesMode: "stable",
+          noReleases: false,
+          runs: [],
+          runsAt: 0,
+          jobsByRun: Object.create(null)
+        };
+      }
+      if (!store.repos[key].jobsByRun) store.repos[key].jobsByRun = Object.create(null);
+      return store.repos[key];
+    }
+
+    function getAccountCache(username) {
+      const k = String(username || "").toLowerCase();
+      return store.accounts[k] || null;
+    }
+
+    function safeGitHubURL(raw) {
+      const s = String(raw || "").trim();
+      const m = /^https:\/\/([a-z0-9.-]+)(\/[^\s]*)?$/i.exec(s);
+      if (!m) return "";
+      const host = m[1].toLowerCase();
+      if (host === "github.com" || host === "www.github.com" ||
+          host === "api.github.com" ||
+          /\.githubusercontent\.com$/.test(host)) {
+        return s;
+      }
+      return "";
+    }
+
+    function safeAvatarURL(raw) {
+      const s = String(raw || "").trim();
+      return /^https:\/\/avatars\.githubusercontent\.com\//i.test(s) ? s : "";
+    }
+
+    function openSafe(url) {
+      const clean = safeGitHubURL(url);
+      if (!clean) return;
+      try { if ($metrix && $metrix.openURL) $metrix.openURL(clean); } catch (_) {}
+    }
+
+    function copySafe(text, env) {
+      try {
+        if ($metrix && $metrix.copy) $metrix.copy(String(text || ""));
+        copiedMsg = tr(env, "已复制", "Copied", "コピー済み", "Скопировано");
+        if ($metrix && $metrix.invalidate) $metrix.invalidate();
+      } catch (_) {}
+    }
+
+    function formatBytes(n) {
+      const v = Number(n);
+      if (!Number.isFinite(v) || v <= 0) return "";
+      if (v < 1024) return v + " B";
+      if (v < 1024 * 1024) return (v / 1024).toFixed(0) + " KiB";
+      if (v < 1024 * 1024 * 1024) return (v / (1024 * 1024)).toFixed(1) + " MiB";
+      return (v / (1024 * 1024 * 1024)).toFixed(2) + " GiB";
+    }
+
+    function formatCount(n) {
+      const v = Number(n);
+      if (!Number.isFinite(v) || v < 0) return "0";
+      if (v >= 1000000) return (v / 1000000).toFixed(1) + "M";
+      if (v >= 10000) return Math.round(v / 1000) + "k";
+      if (v >= 1000) return (v / 1000).toFixed(1) + "k";
+      return String(Math.round(v));
+    }
+
+    function parseISO(iso) {
+      if (!iso) return 0;
+      const ms = Date.parse(String(iso));
+      return Number.isFinite(ms) && ms > 0 ? ms : 0;
+    }
+
+    function formatDuration(ms, env) {
+      const total = Math.max(0, Math.round(Number(ms || 0) / 1000));
+      if (total < 60) return total + "s";
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      if (m < 60) return m + "m " + (s < 10 ? "0" : "") + s + "s";
+      const h = Math.floor(m / 60);
+      const rm = m % 60;
+      return h + "h " + rm + "m";
+    }
+
+    function runDurationMs(startIso, endIso, active) {
+      const s = parseISO(startIso);
+      if (!s) return 0;
+      const e = active ? Date.now() : parseISO(endIso);
+      return e > s ? e - s : 0;
+    }
+
+    function relativeTime(tsOrIso, env) {
+      const ts = typeof tsOrIso === "number" ? tsOrIso : parseISO(tsOrIso);
+      if (!ts) return "";
+      const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      if (diffSec < 60) return tr(env, "刚刚", "just now", "たった今", "только что");
+      const m = Math.floor(diffSec / 60);
+      if (m < 60) return tr(env, m + " 分钟前", m + "m ago", m + "分前", m + " мин назад");
+      const h = Math.floor(m / 60);
+      if (h < 24) return tr(env, h + " 小时前", h + "h ago", h + "時間前", h + " ч назад");
+      const d = Math.floor(h / 24);
+      if (d < 30) return tr(env, d + " 天前", d + "d ago", d + "日前", d + " дн назад");
+      const mo = Math.floor(d / 30);
+      return tr(env, mo + " 个月前", mo + "mo ago", mo + "か月前", mo + " мес назад");
+    }
+
+    function shortDate(tsOrIso) {
+      const ts = typeof tsOrIso === "number" ? tsOrIso : parseISO(tsOrIso);
+      if (!ts) return "";
+      const d = new Date(ts);
+      const p = x => (x < 10 ? "0" : "") + x;
+      return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate());
+    }
+
+    function shortClock(ts) {
+      if (!ts) return "";
+      const d = new Date(ts);
+      const p = x => (x < 10 ? "0" : "") + x;
+      return p(d.getHours()) + ":" + p(d.getMinutes());
+    }
+
+    function shortSHA(sha) {
+      return String(sha || "").slice(0, 7);
+    }
+
+    function repoShort(fullName) {
+      const s = String(fullName || "");
+      const idx = s.indexOf("/");
+      return idx >= 0 ? s.slice(idx + 1) : s;
+    }
+
+    function statusInfo(status, conclusion, env) {
+      const st = String(status || "").toLowerCase();
+      const c = String(conclusion || "").toLowerCase();
+      if (st === "in_progress") {
+        return {
+          key: "running",
+          label: tr(env, "运行中", "Running", "実行中", "Выполняется"),
+          icon: "clock",
+          svg: SVG_LOADER,
+          color: "accent",
+          tone: "accent",
+          active: true,
+          failed: false,
+          ok: false,
+          spin: true
+        };
+      }
+      if (st === "queued" || st === "waiting" || st === "pending" || st === "requested") {
+        return {
+          key: "queued",
+          label: tr(env, "排队中", "Queued", "待機中", "В очереди"),
+          icon: "clock",
+          svg: "",
+          color: "warning",
+          tone: "warning",
+          active: true,
+          failed: false,
+          ok: false,
+          spin: false
+        };
+      }
+      if (c === "success") {
+        return {
+          key: "success",
+          label: tr(env, "通过", "Passed", "成功", "Успех"),
+          icon: "check-circle",
+          svg: "",
+          color: "success",
+          tone: "success",
+          active: false,
+          failed: false,
+          ok: true,
+          spin: false
+        };
+      }
+      if (c === "failure" || c === "timed_out" || c === "action_required" || c === "startup_failure") {
+        return {
+          key: "failure",
+          label: tr(env, "失败", "Failed", "失敗", "Ошибка"),
+          icon: "alert-circle",
+          svg: SVG_X_CIRCLE,
+          color: "danger",
+          tone: "danger",
+          active: false,
+          failed: true,
+          ok: false,
+          spin: false
+        };
+      }
+      if (c === "cancelled" || c === "skipped" || c === "stale" || c === "neutral") {
+        return {
+          key: "cancelled",
+          label: c === "skipped"
+            ? tr(env, "已跳过", "Skipped", "スキップ", "Пропущено")
+            : tr(env, "已取消", "Cancelled", "キャンセル", "Отменено"),
+          icon: "minus",
+          svg: SVG_MINUS_CIRCLE,
+          color: "textFaint",
+          tone: "neutral",
+          active: false,
+          failed: false,
+          ok: false,
+          spin: false
+        };
+      }
+      return {
+        key: "unknown",
+        label: tr(env, "待定", "Pending", "未定", "Ожидание"),
+        icon: "clock",
+        svg: "",
+        color: "textFaint",
+        tone: "neutral",
+        active: false,
+        failed: false,
+        ok: false,
+        spin: false
+      };
+    }
+
+    function statusIcon(info, size) {
+      const sz = size || 14;
+      const props = {
+        width: sz,
+        height: sz,
+        fontSize: sz,
+        shrink: 0,
+        textColor: info.color
+      };
+      if (info.svg) props.svg = info.svg;
+      else props.name = info.icon;
+      if (info.spin) {
+        props.keyframes = {
+          duration: 900,
+          repeat: -1,
+          ease: "linear",
+          frames: [{ at: 0, rotate: 0 }, { at: 1, rotate: 360 }]
+        };
+      }
+      return h("Icon", props);
+    }
+
+    function classifyAsset(name) {
+      const n = String(name || "");
+      const low = n.toLowerCase();
+      let group = "archive";
+      let ext = "";
+      if (/\.delta$/i.test(low) || /^update-.*\.json$/i.test(low) || /sha256sums|checksums|\.sha256$|\.sha512$|\.sig$|\.asc$|\.blockmap$|\.yml$/i.test(low)) {
+        group = "meta";
+      } else if (/\.(dmg|pkg|exe|msi|appimage|deb|rpm|apk|aab|ipa|msix|flatpak)$/i.test(low)) {
+        group = "installer";
+      } else if (/\.(sh|ps1|bat|cmd)$/i.test(low)) {
+        group = "script";
+      } else if (/\.(tar\.gz|tgz|tar\.xz|tar\.bz2|zip|7z)$/i.test(low)) {
+        group = "archive";
+      } else {
+        group = "meta";
+      }
+      const em = /(\.tar\.gz|\.tar\.xz|\.tar\.bz2|\.[a-z0-9]+)$/i.exec(low);
+      if (em) ext = em[1];
+
+      let os = "any";
+      if (/darwin|macos|osx|\.dmg$|\.pkg$/i.test(low)) os = "darwin";
+      else if (/windows|win32|win64|\.exe$|\.msi$|\.ps1$/i.test(low)) os = "windows";
+      else if (/android|\.apk$|\.aab$/i.test(low)) os = "android";
+      else if (/ios|\.ipa$/i.test(low)) os = "ios";
+      else if (/linux|\.deb$|\.rpm$|\.appimage$|\.flatpak$/i.test(low)) os = "linux";
+
+      let arch = "any";
+      if (/universal/i.test(low)) arch = "universal";
+      else if (/arm64|aarch64/i.test(low)) arch = "arm64";
+      else if (/amd64|x86_64|x64/i.test(low)) arch = "amd64";
+
+      let osLabel = "";
+      if (os === "darwin") osLabel = "macOS";
+      else if (os === "windows") osLabel = "Windows";
+      else if (os === "linux") osLabel = "Linux";
+      else if (os === "android") osLabel = "Android";
+      else if (os === "ios") osLabel = "iOS";
+
+      let archLabel = arch === "universal" ? "Universal" : arch === "arm64" ? "ARM64" : arch === "amd64" ? "x64" : "";
+      const tag = [osLabel, archLabel].filter(Boolean).join(" ");
+      return { group: group, ext: ext, os: os, arch: arch, tag: tag };
+    }
+
+    function pickRecommendedAsset(release, env) {
+      if (!release) return null;
+      const assets = Array.isArray(release.assets) ? release.assets : [];
+      const pref = getPreferredAsset(env);
+      const platform = String((env && env.platform) || "darwin").toLowerCase();
+
+      if (pref === "source") {
+        const z = safeGitHubURL(release.zipballUrl);
+        if (z) return { name: release.tagName + ".zip", url: z, size: 0, downloads: 0, shortLabel: tr(env, "源码 .zip", "Source .zip", "ソース .zip", "Исходник .zip"), isSource: true };
+        return release.htmlUrl ? { name: release.tagName, url: release.htmlUrl, size: 0, downloads: 0, shortLabel: tr(env, "打开 Release", "Open Release", "リリースを開く", "Открыть релиз"), isSource: true } : null;
+      }
+
+      let wantOS = platform;
+      let wantArch = "";
+      if (pref === "darwin") wantOS = "darwin";
+      else if (pref === "windows-amd64") { wantOS = "windows"; wantArch = "amd64"; }
+      else if (pref === "windows-arm64") { wantOS = "windows"; wantArch = "arm64"; }
+      else if (pref === "linux-amd64") { wantOS = "linux"; wantArch = "amd64"; }
+      else if (pref === "linux-arm64") { wantOS = "linux"; wantArch = "arm64"; }
+      else if (pref === "android") wantOS = "android";
+
+      let best = null;
+      let bestScore = -1;
+      for (let i = 0; i < assets.length; i++) {
+        const a = assets[i];
+        const info = classifyAsset(a.name);
+        if (info.group === "meta" || info.group === "script") continue;
+        let score = 0;
+        if (info.os === wantOS) score += 100;
+        if (info.group === "installer") score += 40;
+        if (info.group === "archive") score += 10;
+        if (wantArch && info.arch === wantArch) score += 30;
+        else if (!wantArch && wantOS === "windows" && info.arch === "amd64") score += 20;
+        else if (!wantArch && wantOS === "linux" && info.arch === "amd64") score += 20;
+        else if (info.arch === "universal") score += 25;
+        if (/\.dmg$|\.appimage$|\.deb$|\.apk$/i.test(a.name)) score += 12;
+        if (/setup|installer/i.test(a.name)) score += 10;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { asset: a, info: info };
+        }
+      }
+      if (best && bestScore >= 40) {
+        const extLabel = best.info.ext || "";
+        return {
+          name: best.asset.name,
+          url: best.asset.url,
+          size: best.asset.size,
+          downloads: best.asset.downloads,
+          tag: best.info.tag,
+          shortLabel: extLabel ? tr(env, "下载 " + extLabel, "Download " + extLabel, extLabel + " 取得", "Скачать " + extLabel) : tr(env, "下载", "Download", "取得", "Скачать"),
+          isSource: false
+        };
+      }
+      if (assets.length > 0) {
+        const first = assets.find(a => classifyAsset(a.name).group !== "meta") || assets[0];
+        const info = classifyAsset(first.name);
+        return {
+          name: first.name,
+          url: first.url,
+          size: first.size,
+          downloads: first.downloads,
+          tag: info.tag,
+          shortLabel: tr(env, "下载 " + (info.ext || ""), "Download " + (info.ext || ""), "取得", "Скачать").trim(),
+          isSource: false
+        };
+      }
+      const z = safeGitHubURL(release.zipballUrl);
+      if (z) return { name: release.tagName + ".zip", url: z, size: 0, downloads: 0, shortLabel: tr(env, "源码 .zip", "Source .zip", "ソース .zip", "Исходник .zip"), isSource: true };
+      return null;
+    }
+
+    function summarizeJobs(jobs) {
+      const list = Array.isArray(jobs) ? jobs : [];
+      let done = 0, running = 0, failed = 0, queued = 0;
+      let activeJobName = "";
+      let activeStepName = "";
+      for (let i = 0; i < list.length; i++) {
+        const j = list[i];
+        const st = String(j.status || "").toLowerCase();
+        const c = String(j.conclusion || "").toLowerCase();
+        if (st === "completed") {
+          done++;
+          if (c === "failure" || c === "timed_out" || c === "action_required") failed++;
+        } else if (st === "in_progress") {
+          running++;
+          if (!activeJobName) {
+            activeJobName = j.name;
+            const steps = Array.isArray(j.steps) ? j.steps : [];
+            const cur = steps.find(s => String(s.status || "").toLowerCase() === "in_progress");
+            if (cur) activeStepName = cur.name;
+          }
+        } else {
+          queued++;
+        }
+      }
+      const total = list.length;
+      const pct = total > 0 ? Math.round(((done + running * 0.4) / total) * 100) : 0;
+      return {
+        total: total,
+        done: done,
+        running: running,
+        queued: queued,
+        failed: failed,
+        pct: Math.min(100, Math.max(0, pct)),
+        activeJobName: activeJobName,
+        activeStepName: activeStepName
+      };
+    }
+
+    function summarizeSteps(job) {
+      const steps = job && Array.isArray(job.steps) ? job.steps : [];
+      let done = 0;
+      let activeName = "";
+      for (let i = 0; i < steps.length; i++) {
+        if (String(steps[i].status || "").toLowerCase() === "completed") done++;
+        else if (!activeName && String(steps[i].status || "").toLowerCase() === "in_progress") activeName = steps[i].name;
+      }
+      return { total: steps.length, done: done, activeName: activeName, pct: steps.length > 0 ? Math.round((done / steps.length) * 100) : 0 };
+    }
+
+    function latestRun(entry) {
+      if (!entry || !Array.isArray(entry.runs) || entry.runs.length === 0) return null;
+      return entry.runs[0];
+    }
+
+    function latestRelease(entry) {
+      if (!entry || !Array.isArray(entry.releases) || entry.releases.length === 0) return null;
+      return entry.releases[0];
+    }
+
+    function hasActiveRun(env) {
+      const watched = getWatchedRepos(env);
+      for (let i = 0; i < watched.length; i++) {
+        const entry = getRepoCache(watched[i]);
+        const runs = entry && Array.isArray(entry.runs) ? entry.runs : [];
+        for (let j = 0; j < runs.length && j < 4; j++) {
+          const st = String(runs[j].status || "").toLowerCase();
+          if (st === "in_progress" || st === "queued" || st === "waiting") return true;
+        }
+      }
+      return false;
+    }
+
+    function projectAccountProfile(u) {
+      if (!u || typeof u !== "object") return null;
+      return {
+        login: String(u.login || ""),
+        name: String(u.name || u.login || ""),
+        avatarUrl: safeAvatarURL(u.avatar_url),
+        bio: String(u.bio || "").slice(0, 180),
+        publicRepos: Number(u.public_repos) || 0,
+        followers: Number(u.followers) || 0,
+        htmlUrl: safeGitHubURL(u.html_url) || (WEB_BASE + "/" + u.login)
+      };
+    }
+
+    function projectRepoMeta(r) {
+      if (!r || typeof r !== "object") return null;
+      return {
+        fullName: String(r.full_name || ""),
+        name: String(r.name || ""),
+        description: String(r.description || "").slice(0, 220),
+        language: String(r.language || ""),
+        stars: Number(r.stargazers_count) || 0,
+        forks: Number(r.forks_count) || 0,
+        openIssues: Number(r.open_issues_count) || 0,
+        defaultBranch: String(r.default_branch || "main"),
+        pushedAt: String(r.pushed_at || ""),
+        fork: !!r.fork,
+        archived: !!r.archived,
+        private: !!r.private,
+        htmlUrl: safeGitHubURL(r.html_url) || (WEB_BASE + "/" + r.full_name)
+      };
+    }
+
+    function projectRelease(r) {
+      if (!r || typeof r !== "object" || r.draft) return null;
+      const assets = Array.isArray(r.assets) ? r.assets.slice(0, 40).map(a => ({
+        id: String(a.id || a.name || ""),
+        name: String(a.name || ""),
+        size: Number(a.size) || 0,
+        downloads: Number(a.download_count) || 0,
+        url: safeGitHubURL(a.browser_download_url)
+      })).filter(a => a.name && a.url) : [];
+      return {
+        id: String(r.id || r.tag_name || ""),
+        tagName: String(r.tag_name || ""),
+        name: String(r.name || r.tag_name || ""),
+        prerelease: !!r.prerelease,
+        publishedAt: String(r.published_at || r.created_at || ""),
+        htmlUrl: safeGitHubURL(r.html_url),
+        zipballUrl: safeGitHubURL(r.zipball_url),
+        body: String(r.body || "").slice(0, 4000),
+        assets: assets
+      };
+    }
+
+    function projectRun(r) {
+      if (!r || typeof r !== "object") return null;
+      return {
+        id: String(r.id || ""),
+        name: String(r.name || "Workflow"),
+        title: String(r.display_title || r.name || "").slice(0, 120),
+        runNumber: Number(r.run_number) || 0,
+        attempt: Number(r.run_attempt) || 1,
+        status: String(r.status || ""),
+        conclusion: String(r.conclusion || ""),
+        branch: String(r.head_branch || ""),
+        sha: String(r.head_sha || ""),
+        event: String(r.event || ""),
+        actor: String((r.actor && r.actor.login) || ""),
+        startedAt: String(r.run_started_at || r.created_at || ""),
+        updatedAt: String(r.updated_at || ""),
+        htmlUrl: safeGitHubURL(r.html_url)
+      };
+    }
+
+    function projectJob(j) {
+      if (!j || typeof j !== "object") return null;
+      const steps = Array.isArray(j.steps) ? j.steps.slice(0, 32).map(s => ({
+        number: Number(s.number) || 0,
+        name: String(s.name || ""),
+        status: String(s.status || ""),
+        conclusion: String(s.conclusion || ""),
+        startedAt: String(s.started_at || ""),
+        completedAt: String(s.completed_at || "")
+      })) : [];
+      return {
+        id: String(j.id || ""),
+        name: String(j.name || "Job"),
+        status: String(j.status || ""),
+        conclusion: String(j.conclusion || ""),
+        startedAt: String(j.started_at || ""),
+        completedAt: String(j.completed_at || ""),
+        htmlUrl: safeGitHubURL(j.html_url),
+        steps: steps
+      };
+    }
+
+    function readRateLimit(res) {
+      if (!res || !res.headers || typeof res.headers.get !== "function") return null;
+      const rem = res.headers.get("x-ratelimit-remaining");
+      const lim = res.headers.get("x-ratelimit-limit");
+      const rst = res.headers.get("x-ratelimit-reset");
+      if (rem == null && lim == null) return null;
+      const info = {
+        remaining: Number(rem),
+        limit: Number(lim) || 60,
+        reset: Number(rst) || 0
+      };
+      if (!Number.isFinite(info.remaining)) return null;
+      store.rateLimit = info;
+      return info;
+    }
+
+    async function ghFetchJSON(path, env) {
+      const url = API_BASE + path;
+      const headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": USER_AGENT,
+        "X-GitHub-Api-Version": "2022-11-28"
+      };
+      const token = getToken(env);
+      if (token) headers["Authorization"] = "Bearer " + token;
+      try {
+        const res = await fetch(url, { method: "GET", headers: headers });
+        const rl = readRateLimit(res);
+        if (res.status === 404) return { ok: false, status: 404, notFound: true, rateLimited: false, error: "HTTP 404" };
+        if (res.status === 429 || (res.status === 403 && rl && rl.remaining === 0)) {
+          const resetMs = rl && rl.reset ? rl.reset * 1000 : Date.now() + 5 * 60 * 1000;
+          limitedUntil = Math.min(Date.now() + 60 * 60 * 1000, Math.max(Date.now() + 60 * 1000, resetMs));
+          return {
+            ok: false,
+            status: res.status,
+            notFound: false,
+            rateLimited: true,
+            error: tr(env, "已触发 GitHub 接口限流，可配置可选 Token 提高额度", "GitHub API rate limit reached; add an optional token for higher quota", "GitHub API レート制限に達しました（任意トークンで緩和可）", "Достигнут лимит GitHub API; добавьте токен")
+          };
+        }
+        if (res.status === 401) {
+          return {
+            ok: false,
+            status: 401,
+            notFound: false,
+            rateLimited: false,
+            error: tr(env, "GitHub Token 无效或已过期", "Invalid or expired GitHub token", "GitHub トークンが無効か期限切れです", "Недействительный или истекший токен GitHub")
+          };
+        }
+        if (!res.ok) {
+          return { ok: false, status: res.status, notFound: false, rateLimited: false, error: "HTTP " + res.status };
+        }
+        const data = await res.json();
+        return { ok: true, status: res.status, data: data, notFound: false, rateLimited: false, error: "" };
+      } catch (e) {
+        return { ok: false, status: 0, notFound: false, rateLimited: false, error: String((e && e.message) || e || "network error") };
+      }
+    }
+
+    async function maybeNotify(env, repo, prevRelTag, nextRel, prevRunSig, nextRun) {
+      if (!(env && env.inputs && env.inputs.notifyEvents)) return;
+      if (typeof $metrix === "undefined" || !$metrix || typeof $metrix.notify !== "function") return;
+      try {
+        if (nextRel && nextRel.tagName && prevRelTag && prevRelTag !== nextRel.tagName) {
+          await $metrix.notify({
+            id: "rel-" + repo,
+            title: repoShort(repo) + " " + nextRel.tagName,
+            body: tr(env, "发布了新版本 " + nextRel.name, "New release published: " + nextRel.name, "新しいリリース: " + nextRel.name, "Новый релиз: " + nextRel.name),
+            silent: false
+          });
+        }
+        if (nextRun && nextRun.id && prevRunSig) {
+          const prevParts = String(prevRunSig).split(":");
+          const nextSt = String(nextRun.status || "").toLowerCase();
+          if (prevParts[0] === nextRun.id && prevParts[1] !== "completed" && nextSt === "completed") {
+            const info = statusInfo(nextRun.status, nextRun.conclusion, env);
+            await $metrix.notify({
+              id: "run-" + repo,
+              title: repoShort(repo) + " " + nextRun.name,
+              body: "#" + nextRun.runNumber + " " + info.label,
+              silent: info.ok
+            });
+          }
+        }
+      } catch (_) {}
+    }
+
+    async function fetchAccount(username, env, force) {
+      if (!validUser(username)) return false;
+      const key = username.toLowerCase();
+      const cached = store.accounts[key];
+      const now = Date.now();
+      if (!force && cached && cached.fetchedAt && (now - cached.fetchedAt) < TTL_ACCOUNT) return true;
+      if (!force && limitedUntil > now) return false;
+
+      const uRes = await ghFetchJSON("/users/" + encodeURIComponent(username), env);
+      if (uRes.rateLimited || uRes.status === 401) { lastError = uRes.error; return false; }
+      const rRes = await ghFetchJSON("/users/" + encodeURIComponent(username) + "/repos?sort=pushed&per_page=12&type=owner", env);
+      if (rRes.rateLimited || rRes.status === 401) { lastError = rRes.error; return false; }
+
+      if (!uRes.ok && !rRes.ok) {
+        lastError = uRes.error || rRes.error;
+        return false;
+      }
+      const next = {
+        fetchedAt: now,
+        profile: uRes.ok ? projectAccountProfile(uRes.data) : (cached ? cached.profile : null),
+        repos: rRes.ok && Array.isArray(rRes.data)
+          ? rRes.data.map(projectRepoMeta).filter(Boolean).slice(0, 15)
+          : (cached && Array.isArray(cached.repos) ? cached.repos : [])
+      };
+      store.accounts[key] = next;
+      saveStore();
+      return true;
+    }
+
+    async function fetchRunJobs(fullName, runId, env, isActive, force) {
+      if (!validOwnerRepo(fullName) || !runId) return false;
+      const fk = fullName.toLowerCase() + ":" + runId;
+      if (jobInFlight[fk]) return jobInFlight[fk];
+      const entry = ensureRepoCache(fullName);
+      const cached = entry.jobsByRun[runId];
+      const ttl = isActive ? TTL_JOBS_ACTIVE : TTL_JOBS_IDLE;
+      if (!force && cached && cached.at && (Date.now() - cached.at) < ttl) return true;
+      if (!force && limitedUntil > Date.now()) return false;
+
+      const task = (async () => {
+        const res = await ghFetchJSON("/repos/" + fullName + "/actions/runs/" + encodeURIComponent(runId) + "/jobs?per_page=30", env);
+        if (!res.ok) {
+          if (res.rateLimited || res.status === 401) lastError = res.error;
+          return false;
+        }
+        const jobs = res.data && Array.isArray(res.data.jobs) ? res.data.jobs.map(projectJob).filter(Boolean).slice(0, 20) : [];
+        entry.jobsByRun[runId] = { at: Date.now(), jobs: jobs };
+        // Auto-expand first running, queued, or failed job for immediate visibility.
+        const interesting = jobs.find(j => {
+          const st = String(j.status || "").toLowerCase();
+          const c = String(j.conclusion || "").toLowerCase();
+          return st === "in_progress" || st === "queued" || c === "failure" || c === "timed_out";
+        }) || jobs[0];
+        if (interesting && expandedJobs[interesting.id] === undefined) {
+          expandedJobs[interesting.id] = true;
+        }
+        // Keep jobsByRun bounded
+        const jKeys = Object.keys(entry.jobsByRun);
+        if (jKeys.length > 6) {
+          jKeys.sort((a, b) => (entry.jobsByRun[a].at || 0) - (entry.jobsByRun[b].at || 0));
+          for (let i = 0; i < jKeys.length - 6; i++) delete entry.jobsByRun[jKeys[i]];
+        }
+        saveStore();
+        return true;
+      })().finally(() => {
+        delete jobInFlight[fk];
+        if ($metrix && $metrix.invalidate) $metrix.invalidate();
+      });
+      jobInFlight[fk] = task;
+      return task;
+    }
+
+    async function fetchRepoBundle(fullName, env, force, eagerJobs) {
+      if (!validOwnerRepo(fullName)) return false;
+      const rk = fullName.toLowerCase();
+      if (repoInFlight[rk]) return repoInFlight[rk];
+      const now = Date.now();
+      if (!force && limitedUntil > now) return false;
+
+      const task = (async () => {
+        const entry = ensureRepoCache(fullName);
+        const includePre = getIncludePrerelease(env);
+        const mode = includePre ? "all" : "stable";
+        const prevRel = latestRelease(entry);
+        const prevRelTag = prevRel ? prevRel.tagName : "";
+        const prevRun = latestRun(entry);
+        const prevRunSig = prevRun ? (prevRun.id + ":" + String(prevRun.status || "").toLowerCase()) : "";
+        let anyOK = false;
+
+        if (force || !entry.metaAt || (now - entry.metaAt) >= TTL_META) {
+          const mRes = await ghFetchJSON("/repos/" + fullName, env);
+          if (mRes.ok) {
+            entry.meta = projectRepoMeta(mRes.data);
+            entry.metaAt = now;
+            anyOK = true;
+          } else if (mRes.rateLimited || mRes.status === 401) {
+            lastError = mRes.error;
+            return false;
+          } else if (!entry.meta) {
+            lastError = mRes.error;
+          }
+        }
+
+        const relTTL = entry.noReleases ? TTL_NO_RELEASES : TTL_RELEASES;
+        const modeChanged = entry.releasesMode !== mode;
+        if (force || modeChanged || !entry.releasesAt || (now - entry.releasesAt) >= relTTL) {
+          const relPath = includePre
+            ? ("/repos/" + fullName + "/releases?per_page=8")
+            : ("/repos/" + fullName + "/releases/latest");
+          const relRes = await ghFetchJSON(relPath, env);
+          if (relRes.ok) {
+            const list = includePre
+              ? (Array.isArray(relRes.data) ? relRes.data.map(projectRelease).filter(Boolean).slice(0, 6) : [])
+              : (projectRelease(relRes.data) ? [projectRelease(relRes.data)] : []);
+            entry.releases = list;
+            entry.noReleases = list.length === 0;
+            entry.releasesMode = mode;
+            entry.releasesAt = now;
+            anyOK = true;
+          } else if (relRes.notFound) {
+            entry.releases = [];
+            entry.noReleases = true;
+            entry.releasesMode = mode;
+            entry.releasesAt = now;
+            anyOK = true;
+          } else if (relRes.rateLimited || relRes.status === 401) {
+            lastError = relRes.error;
+            return false;
+          } else if (!entry.releasesAt) {
+            lastError = relRes.error;
+          }
+        }
+
+        const runsActive = prevRun && (String(prevRun.status || "").toLowerCase() === "in_progress" || String(prevRun.status || "").toLowerCase() === "queued");
+        const runsTTL = runsActive ? TTL_RUNS_ACTIVE : TTL_RUNS_IDLE;
+        if (force || !entry.runsAt || (now - entry.runsAt) >= runsTTL) {
+          const aRes = await ghFetchJSON("/repos/" + fullName + "/actions/runs?per_page=8", env);
+          if (aRes.ok) {
+            entry.runs = aRes.data && Array.isArray(aRes.data.workflow_runs)
+              ? aRes.data.workflow_runs.map(projectRun).filter(Boolean).slice(0, 8)
+              : [];
+            entry.runsAt = now;
+            anyOK = true;
+          } else if (aRes.notFound) {
+            entry.runs = [];
+            entry.runsAt = now;
+            anyOK = true;
+          } else if (aRes.rateLimited || aRes.status === 401) {
+            lastError = aRes.error;
+            return false;
+          } else if (!entry.runsAt) {
+            lastError = aRes.error;
+          }
+        }
+
+        saveStore();
+        const nextRel = latestRelease(entry);
+        const nextRun = latestRun(entry);
+        await maybeNotify(env, fullName, prevRelTag, nextRel, prevRunSig, nextRun);
+
+        if (eagerJobs && nextRun) {
+          const active = String(nextRun.status || "").toLowerCase() === "in_progress" || String(nextRun.status || "").toLowerCase() === "queued";
+          if (active || force) {
+            await fetchRunJobs(fullName, nextRun.id, env, active, force);
+          }
+        }
+        return anyOK || !!entry.metaAt;
+      })().finally(() => {
+        delete repoInFlight[rk];
+        if ($metrix && $metrix.invalidate) $metrix.invalidate();
+      });
+      repoInFlight[rk] = task;
+      return task;
+    }
+
+    async function refreshAll(env, force) {
+      if (inFlight) return inFlight;
+      if (!force && limitedUntil > Date.now()) return;
+      loading = true;
+      lastRefreshStatus = "loading";
+      if (force) { lastError = ""; copiedMsg = ""; }
+      if ($metrix && $metrix.invalidate) $metrix.invalidate();
+
+      inFlight = (async () => {
+        const username = getUsername(env);
+        const watched = getWatchedRepos(env);
+        let okCount = 0;
+        for (let i = 0; i < watched.length; i++) {
+          const ok = await fetchRepoBundle(watched[i], env, !!force, i === 0);
+          if (ok) okCount++;
+          if (limitedUntil > Date.now() && !force) break;
+        }
+        if (limitedUntil <= Date.now()) {
+          await fetchAccount(username, env, !!force);
+        }
+        if (detailRepo && validOwnerRepo(detailRepo) && !watched.some(r => r.toLowerCase() === detailRepo.toLowerCase())) {
+          await fetchRepoBundle(detailRepo, env, !!force, false);
+        }
+        if (okCount > 0 || watched.length === 0) {
+          if (lastError && limitedUntil <= Date.now()) lastError = "";
+          lastRefreshStatus = "";
+        } else {
+          lastRefreshStatus = "error";
+        }
+      })().finally(() => {
+        loading = false;
+        inFlight = null;
+        if ($metrix && $metrix.invalidate) $metrix.invalidate();
+      });
+      return inFlight;
+    }
+
+    function ensureDetailRepo(env) {
+      const watched = getWatchedRepos(env);
+      if (detailRepo && validOwnerRepo(detailRepo)) return detailRepo;
+      detailRepo = watched[0] || DEFAULT_REPOS[0];
+      return detailRepo;
+    }
+
+    function toggleWatchRepo(fullName, env) {
+      if (!validOwnerRepo(fullName) || isConfiguredRepo(env, fullName)) return;
+      const target = fullName.toLowerCase();
+      const idx = store.customRepos.findIndex(r => r.toLowerCase() === target);
+      if (idx >= 0) {
+        store.customRepos.splice(idx, 1);
+      } else {
+        store.customRepos.unshift(fullName);
+        if (store.customRepos.length > 12) store.customRepos = store.customRepos.slice(0, 12);
+      }
+      saveStore();
+      if ($metrix && $metrix.invalidate) $metrix.invalidate();
+    }
+
+    function submitAddRepo(env) {
+      const user = getUsername(env);
+      let raw = String(addRepoDraft || "").trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/+$/, "");
+      if (!raw) {
+        addRepoError = tr(env, "请输入 owner/repo", "Enter owner/repo", "owner/repo を入力してください", "Введите owner/repo");
+        if ($metrix && $metrix.invalidate) $metrix.invalidate();
+        return;
+      }
+      if (raw.indexOf("/") < 0) raw = user + "/" + raw;
+      if (!validOwnerRepo(raw)) {
+        addRepoError = tr(env, "格式应为 owner/repo", "Use owner/repo format", "owner/repo 形式で入力", "Формат: owner/repo");
+        if ($metrix && $metrix.invalidate) $metrix.invalidate();
+        return;
+      }
+      if (!isWatchedRepo(env, raw)) {
+        store.customRepos.unshift(raw);
+        if (store.customRepos.length > 12) store.customRepos = store.customRepos.slice(0, 12);
+        saveStore();
+      }
+      detailRepo = raw;
+      detailTab = "releases";
+      selectedReleaseIdx = 0;
+      selectedRunId = "";
+      addRepoDraft = "";
+      addRepoError = "";
+      showAddRepo = false;
+      fetchRepoBundle(raw, env, true, true);
+      if ($metrix && $metrix.invalidate) $metrix.invalidate();
+    }
+
+    function selectRepo(fullName, env, pushNav) {
+      detailRepo = fullName;
+      if (!pushNav) detailNarrowOpen = true;
+      selectedReleaseIdx = 0;
+      selectedRunId = "";
+      showAllAssets = false;
+      copiedMsg = "";
+      const entry = getRepoCache(fullName);
+      if (!entry || !entry.releasesAt || !entry.runsAt) {
+        fetchRepoBundle(fullName, env, false, true);
+      }
+      if (pushNav && nav) nav.push("repo", { repo: fullName });
+      else if ($metrix && $metrix.invalidate) $metrix.invalidate();
+    }
+
+    function selectRun(fullName, run, env, pushNav) {
+      if (!run) return;
+      selectedRunId = run.id;
+      const active = String(run.status || "").toLowerCase() === "in_progress" || String(run.status || "").toLowerCase() === "queued";
+      fetchRunJobs(fullName, run.id, env, active, false);
+      if (pushNav && nav) nav.push("run", { repo: fullName, runId: run.id });
+      else if ($metrix && $metrix.invalidate) $metrix.invalidate();
+    }
+
+    function getLatestUpdateTs(env) {
+      let mx = 0;
+      const watched = getWatchedRepos(env);
+      for (let i = 0; i < watched.length; i++) {
+        const e = getRepoCache(watched[i]);
+        if (!e) continue;
+        mx = Math.max(mx, e.releasesAt || 0, e.runsAt || 0, e.metaAt || 0);
+      }
+      const acc = getAccountCache(getUsername(env));
+      if (acc) mx = Math.max(mx, acc.fetchedAt || 0);
+      return mx;
+    }
+
+    function rateLimitText(env) {
+      const rl = store.rateLimit;
+      if (!rl || !rl.limit) return "";
+      return "API " + rl.remaining + "/" + rl.limit;
+    }
+
+    function rateLimitWarn(env) {
+      const rl = store.rateLimit;
+      if (!rl || !rl.limit) return false;
+      return rl.remaining <= 10;
+    }
+
+    function buildTray(env) {
+      const mode = String((env && env.inputs && env.inputs.trayMode) || "status");
+      const watched = getWatchedRepos(env);
+      const primary = watched[0] || DEFAULT_REPOS[0];
+      const pEntry = getRepoCache(primary);
+      const pRel = latestRelease(pEntry);
+
+      let activeCount = 0;
+      let failedCount = 0;
+      for (let i = 0; i < watched.length; i++) {
+        const run = latestRun(getRepoCache(watched[i]));
+        if (!run) continue;
+        const info = statusInfo(run.status, run.conclusion, env);
+        if (info.active) activeCount++;
+        else if (info.failed) failedCount++;
+      }
+
+      let title = "";
+      if (mode === "status") {
+        if (activeCount > 0) title = "CI " + activeCount;
+        else if (failedCount > 0) title = "CI !";
+        else if (pRel && pRel.tagName) title = pRel.tagName.slice(0, 12);
+      } else if (mode === "actions") {
+        if (activeCount > 0) title = tr(env, "运行 " + activeCount, activeCount + " run", "実行 " + activeCount, "Ран " + activeCount);
+        else if (failedCount > 0) title = tr(env, "失败 " + failedCount, failedCount + " fail", "失敗 " + failedCount, "Сбой " + failedCount);
+        else title = "OK";
+      }
+
+      const rec = pickRecommendedAsset(pRel, env);
+      const tipParts = [primary];
+      if (pRel && pRel.tagName) tipParts.push(pRel.tagName);
+      if (activeCount > 0) tipParts.push(tr(env, activeCount + " 个运行中", activeCount + " running", activeCount + " 件実行中", activeCount + " в работе"));
+      else if (failedCount > 0) tipParts.push(tr(env, failedCount + " 个失败", failedCount + " failed", failedCount + " 件失敗", failedCount + " сбоев"));
+
+      const menu = [
+        { label: tr(env, "立即刷新", "Refresh now", "今すぐ更新", "Обновить"), onClick: () => refreshAll(env, true) },
+        { label: tr(env, "打开详情工作台", "Open workspace", "詳細を開く", "Открыть детали"), onClick: () => { if ($metrix && $metrix.openDetail) $metrix.openDetail({ repo: primary }); } }
+      ];
+      if (rec && rec.url) {
+        menu.push({ label: rec.shortLabel + " (" + (pRel ? pRel.tagName : "") + ")", onClick: () => openSafe(rec.url) });
+      }
+      menu.push({ label: tr(env, "打开 GitHub", "Open GitHub", "GitHub を開く", "Открыть GitHub"), onClick: () => openSafe(WEB_BASE + "/" + primary) });
+
+      return {
+        icon: SVG_GH,
+        iconTemplate: true,
+        title: title,
+        tooltip: tipParts.join(" "),
+        menu: menu
+      };
+    }
+
+    function runProgressLine(repo, run, env, keyPrefix, onClick) {
+      const info = statusInfo(run.status, run.conclusion, env);
+      const entry = getRepoCache(repo);
+      const jobCache = entry && entry.jobsByRun && entry.jobsByRun[run.id];
+      const sum = jobCache ? summarizeJobs(jobCache.jobs) : null;
+      const dur = runDurationMs(run.startedAt, run.updatedAt, info.active);
+      const subParts = [info.label];
+      if (sum && sum.total > 0) subParts.push(sum.done + "/" + sum.total + " Jobs");
+      if (dur > 0) subParts.push(formatDuration(dur, env));
+      const subtitle = sum && sum.activeJobName ? (sum.activeJobName + (sum.activeStepName ? " / " + sum.activeStepName : "")) : subParts.join(" ");
+
+      const row = h("Column", {
+        key: keyPrefix + ":run:" + run.id,
+        fillWidth: true,
+        gap: 6,
+        padding: [8, 10, 8, 10],
+        radius: 8,
+        background: "surfaceSubtle",
+        hover: { background: "surfaceHover" },
+        pressed: { background: "surfacePressed" },
+        onClick: onClick
+      },
+        h("Row", { fillWidth: true, alignItems: "center", gap: 7 },
+          statusIcon(info, 13),
+          h("Text", { fontSize: 12, fontWeight: 500, singleLine: true, shrink: 1 }, run.name + (run.branch ? " " + run.branch : "")),
+          h("Spacer"),
+          h("Text", { fontSize: 11, textColor: info.color, fontFeatures: "tnum", shrink: 0 }, sum && sum.total > 0 ? (sum.done + "/" + sum.total) : info.label),
+          h("Icon", { name: "chevron-right", fontSize: 12, textColor: "textFaint", shrink: 0 })
+        ),
+        info.active && sum && sum.total > 0
+          ? h("Progress", { value: sum.pct, max: 100, height: 4, color: "accent", fillWidth: true })
+          : null,
+        info.active && sum && sum.activeJobName
+          ? h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true }, subtitle)
+          : (dur > 0 ? h("Text", { fontSize: 11, textColor: "textFaint", fontFeatures: "tnum", singleLine: true }, subParts.join("  ")) : null)
+      );
+      return row;
+    }
+
+    function buildCard(env) {
+      const watched = getWatchedRepos(env);
+      const primary = watched[0] || DEFAULT_REPOS[0];
+      const pEntry = getRepoCache(primary);
+      const pRel = latestRelease(pEntry);
+      const pRun = latestRun(pEntry);
+      const rec = pickRecommendedAsset(pRel, env);
+      const second = watched[1] || "";
+      const sEntry = second ? getRepoCache(second) : null;
+      const sRun = latestRun(sEntry);
+      const acc = getAccountCache(getUsername(env));
+      const repoCount = acc && acc.profile ? acc.profile.publicRepos : (acc && acc.repos ? acc.repos.length : 0);
+
+      return h("Column", {
+        fillWidth: true,
+        padding: 14,
+        gap: 10
+      },
+        h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
+          h("Icon", { svg: SVG_GH, width: 13, height: 13, fontSize: 13, textColor: "textMuted", shrink: 0 }),
+          h("Text", { fontSize: 12, fontWeight: 500, textColor: "textMuted", singleLine: true, shrink: 1 }, primary),
+          h("Spacer"),
+          $ui.iconButton({
+            key: "card:refresh",
+            icon: "refresh-cw",
+            boxSize: 22,
+            size: 12,
+            status: loading ? "loading" : lastRefreshStatus,
+            tooltip: tr(env, "刷新", "Refresh", "更新", "Обновить"),
+            onClick: () => refreshAll(env, true)
+          })
+        ),
+        h("Row", {
+          fillWidth: true,
+          alignItems: "center",
+          gap: 8
+        },
+          h("Column", {
+            key: "card:hero",
+            gap: 2,
+            grow: 1,
+            minWidth: 0,
+            onClick: () => {
+              detailRepo = primary;
+              detailTab = "releases";
+              if ($metrix && $metrix.openDetail) $metrix.openDetail({ repo: primary });
+            }
+          },
+            h("Text", {
+              fontSize: 28,
+              fontWeight: 350,
+              letterSpacing: -1,
+              fontFeatures: "tnum",
+              singleLine: true,
+              textColor: pRel ? "text" : "textFaint"
+            }, pRel ? pRel.tagName : (loading ? "..." : "--")),
+            h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true },
+              pRel
+                ? (relativeTime(pRel.publishedAt, env) || shortDate(pRel.publishedAt))
+                : (lastError ? lastError : tr(env, "等待加载", "Loading", "読み込み中", "Загрузка")))
+          ),
+          rec && rec.url
+            ? h("Button", {
+                key: "card:dl",
+                variant: "default",
+                onClick: () => openSafe(rec.url)
+              }, rec.shortLabel)
+            : null
+        ),
+        pRun
+          ? runProgressLine(primary, pRun, env, "card", () => {
+              detailRepo = primary;
+              detailTab = "actions";
+              selectedRunId = pRun.id;
+              if ($metrix && $metrix.openDetail) $metrix.openDetail({ repo: primary, runId: pRun.id });
+            })
+          : null,
+        $ui.divider(),
+        h("Row", {
+          key: "card:second",
+          fillWidth: true,
+          alignItems: "center",
+          gap: 8,
+          onClick: () => {
+            detailRepo = second || primary;
+            if ($metrix && $metrix.openDetail) $metrix.openDetail({ repo: detailRepo });
+          }
+        },
+          sRun ? statusIcon(statusInfo(sRun.status, sRun.conclusion, env), 12) : h("Icon", { svg: SVG_BRANCH, width: 12, height: 12, fontSize: 12, textColor: "textFaint", shrink: 0 }),
+          h("Text", { fontSize: 12, singleLine: true, shrink: 1 }, second ? repoShort(second) : ("@" + getUsername(env))),
+          h("Spacer"),
+          h("Text", { fontSize: 11, textColor: "textFaint", fontFeatures: "tnum", shrink: 0 },
+            second
+              ? (latestRelease(sEntry) ? latestRelease(sEntry).tagName : (sRun ? statusInfo(sRun.status, sRun.conclusion, env).label : tr(env, "无发布", "No release", "リリースなし", "Нет релизов")))
+              : (repoCount > 0 ? tr(env, repoCount + " 个项目", repoCount + " repos", repoCount + " 件", repoCount + " реп.") : ""))
+        )
+      );
+    }
+
+    function buildAssetRow(asset, recommended, env, keyPrefix) {
+      const info = classifyAsset(asset.name);
+      const isRec = recommended && recommended.name === asset.name && !recommended.isSource;
+      const metaParts = [];
+      if (info.tag) metaParts.push(info.tag);
+      const sz = formatBytes(asset.size);
+      if (sz) metaParts.push(sz);
+      if (asset.downloads > 0) metaParts.push(formatCount(asset.downloads) + " " + tr(env, "下载", "dl", "DL", "скач."));
+
+      return h("Row", {
+        key: keyPrefix + ":assetwrap:" + asset.id,
+        fillWidth: true,
+        alignItems: "center",
+        gap: 6,
+        padding: [4, 6, 4, 4],
+        radius: 8,
+        background: isRec ? "accentSurface" : "transparent",
+        hover: { background: "surfaceHover" }
+      },
+        h("Row", {
+          key: keyPrefix + ":asset:" + asset.id,
+          grow: 1,
+          minWidth: 0,
+          alignItems: "center",
+          gap: 8,
+          padding: [4, 6, 4, 6],
+          radius: 6,
+          pressed: { background: "surfacePressed" },
+          onClick: () => openSafe(asset.url)
+        },
+          h("Icon", { svg: SVG_DOWNLOAD, width: 13, height: 13, fontSize: 13, textColor: isRec ? "accent" : "textMuted", shrink: 0 }),
+          h("Column", { gap: 1, grow: 1, minWidth: 0 },
+            h("Row", { alignItems: "center", gap: 6 },
+              h("Text", { fontSize: 12, fontWeight: isRec ? 600 : 500, singleLine: true, shrink: 1 }, asset.name),
+              isRec ? $ui.badge(tr(env, "推荐", "Recommended", "推奨", "Для вас"), "accent") : null
+            ),
+            metaParts.length > 0
+              ? h("Text", { fontSize: 11, textColor: "textFaint", fontFeatures: "tnum", singleLine: true }, metaParts.join("   "))
+              : null
+          )
+        ),
+        $ui.iconButton({
+          key: keyPrefix + ":copy:" + asset.id,
+          icon: "copy",
+          boxSize: 24,
+          size: 12,
+          tooltip: tr(env, "复制下载链接", "Copy download URL", "URL をコピー", "Копировать ссылку"),
+          onClick: () => copySafe(asset.url, env)
+        })
+      );
+    }
+
+    function buildRunRow(repo, run, selected, env, keyPrefix, onClick) {
+      const info = statusInfo(run.status, run.conclusion, env);
+      const entry = getRepoCache(repo);
+      const jc = entry && entry.jobsByRun && entry.jobsByRun[run.id];
+      const sum = jc ? summarizeJobs(jc.jobs) : null;
+      const dur = runDurationMs(run.startedAt, run.updatedAt, info.active);
+      const metaParts = [];
+      if (run.branch) metaParts.push(run.branch);
+      if (run.sha) metaParts.push(shortSHA(run.sha));
+      if (run.actor) metaParts.push("@" + run.actor);
+      if (run.updatedAt || run.startedAt) metaParts.push(relativeTime(run.updatedAt || run.startedAt, env));
+
+      return h("Column", {
+        key: keyPrefix + ":runrow:" + run.id,
+        fillWidth: true,
+        gap: 5,
+        padding: [9, 10, 9, 10],
+        radius: 8,
+        background: selected ? "surfaceSubtle" : "transparent",
+        hover: { background: "surfaceHover" },
+        pressed: { background: "surfacePressed" },
+        onClick: onClick
+      },
+        h("Row", { fillWidth: true, alignItems: "center", gap: 8 },
+          statusIcon(info, 14),
+          h("Column", { gap: 2, grow: 1, minWidth: 0 },
+            h("Text", { fontSize: 12.5, fontWeight: 500, singleLine: true }, run.title || run.name),
+            h("Text", { fontSize: 11, textColor: "textFaint", fontFeatures: "tnum", singleLine: true }, metaParts.join("   "))
+          ),
+          h("Column", { alignItems: "end", gap: 2, shrink: 0 },
+            h("Text", { fontSize: 11, fontWeight: 500, textColor: info.color, fontFeatures: "tnum" },
+              sum && sum.total > 0 ? (sum.done + "/" + sum.total) : info.label),
+            dur > 0 ? h("Text", { fontSize: 11, textColor: "textFaint", fontFeatures: "tnum" }, formatDuration(dur, env)) : null
+          ),
+          h("Icon", { name: "chevron-right", fontSize: 12, textColor: "textFaint", shrink: 0 })
+        ),
+        info.active && sum && sum.total > 0
+          ? h("Progress", { value: sum.pct, max: 100, height: 3, color: "accent", fillWidth: true })
+          : null
+      );
+    }
+
+    function buildJobsSection(repo, run, env, keyPrefix, compact) {
+      const entry = getRepoCache(repo);
+      const jobCache = entry && entry.jobsByRun && entry.jobsByRun[run.id];
+      const jobs = jobCache && Array.isArray(jobCache.jobs) ? jobCache.jobs : [];
+      const sum = summarizeJobs(jobs);
+      const runInfo = statusInfo(run.status, run.conclusion, env);
+      const runDur = runDurationMs(run.startedAt, run.updatedAt, runInfo.active);
+      const busyJobs = !!jobInFlight[repo.toLowerCase() + ":" + run.id];
+
+      const header = h("Column", { fillWidth: true, gap: 6 },
+        h("Row", { fillWidth: true, alignItems: "center", gap: 8 },
+          statusIcon(runInfo, 16),
+          h("Column", { gap: 1, grow: 1, minWidth: 0 },
+            h("Text", { fontSize: compact ? 13 : 15, fontWeight: 600, singleLine: true }, run.name + " #" + run.runNumber),
+            h("Text", { fontSize: 11, textColor: "textMuted", fontFeatures: "tnum", singleLine: true },
+              [run.branch, shortSHA(run.sha), compact ? "" : run.event, runDur > 0 ? formatDuration(runDur, env) : ""].filter(Boolean).join("   "))
+          ),
+          $ui.iconButton({
+            key: keyPrefix + ":jobext",
+            icon: "external-link",
+            boxSize: 26,
+            size: 13,
+            tooltip: tr(env, "打开 GitHub 日志", "Open logs on GitHub", "GitHub でログを開く", "Открыть логи на GitHub"),
+            onClick: () => openSafe(run.htmlUrl)
+          }),
+          $ui.iconButton({
+            key: keyPrefix + ":jobref",
+            icon: "refresh-cw",
+            boxSize: 26,
+            size: 13,
+            status: busyJobs ? "loading" : "",
+            tooltip: tr(env, "刷新任务进度", "Refresh jobs", "ジョブを更新", "Обновить задачи"),
+            onClick: () => fetchRunJobs(repo, run.id, env, true, true)
+          })
+        ),
+        run.title && run.title !== run.name
+          ? h("Text", { fontSize: 12, textColor: "textMuted" }, run.title)
+          : null,
+        sum.total > 0
+          ? h("Column", { fillWidth: true, gap: 4 },
+              h("Row", { fillWidth: true, alignItems: "center" },
+                h("Text", { fontSize: 11, textColor: "textMuted", fontFeatures: "tnum" },
+                  tr(env, sum.done + " / " + sum.total + " 任务完成", sum.done + " / " + sum.total + " jobs done", sum.done + " / " + sum.total + " ジョブ完了", sum.done + " / " + sum.total + " задач готово")),
+                h("Spacer"),
+                h("Text", { fontSize: 11, fontWeight: 500, textColor: runInfo.color, fontFeatures: "tnum" }, sum.pct + "%")
+              ),
+              h("Progress", { value: sum.pct, max: 100, height: 4, color: runInfo.failed ? "danger" : (runInfo.ok ? "success" : "accent"), fillWidth: true })
+            )
+          : null
+      );
+
+      if (jobs.length === 0) {
+        return h("Column", { fillWidth: true, gap: 10 },
+          header,
+          $ui.divider(),
+          busyJobs
+            ? $ui.skeleton({ variant: "lines", count: 4 })
+            : $ui.emptyState({
+                key: keyPrefix + ":nojobs",
+                icon: "clock",
+                compact: true,
+                title: tr(env, "暂无任务明细", "No job details yet", "ジョブ詳細がありません", "Нет деталей задач"),
+                description: tr(env, "点击刷新从 GitHub 获取 Jobs 与 Steps 进度", "Refresh to fetch Jobs and Steps from GitHub", "更新してジョブとステップを取得", "Обновите, чтобы загрузить задачи и шаги"),
+                actionLabel: tr(env, "获取进度", "Load jobs", "取得", "Загрузить"),
+                onAction: () => fetchRunJobs(repo, run.id, env, runInfo.active, true)
+              })
+        );
+      }
+
+      const orderedJobs = jobs.slice().sort((a, b) => {
+        const rank = j => {
+          const st = String(j.status || "").toLowerCase();
+          const c = String(j.conclusion || "").toLowerCase();
+          if (st === "in_progress") return 0;
+          if (c === "failure" || c === "timed_out" || c === "action_required") return 1;
+          if (st === "queued" || st === "waiting" || st === "pending") return 2;
+          return 3;
+        };
+        return rank(a) - rank(b);
+      });
+      const jobNodes = orderedJobs.map(j => {
+        const jInfo = statusInfo(j.status, j.conclusion, env);
+        const jDur = runDurationMs(j.startedAt, j.completedAt, jInfo.active);
+        const sSum = summarizeSteps(j);
+        const isOpen = !!expandedJobs[j.id];
+        const steps = Array.isArray(j.steps) ? j.steps : [];
+
+        return h("Column", {
+          key: keyPrefix + ":job:" + j.id,
+          fillWidth: true,
+          gap: 4
+        },
+          h("Row", {
+            fillWidth: true,
+            alignItems: "center",
+            gap: 4,
+            padding: [3, 4, 3, 2],
+            radius: 7,
+            background: jInfo.active ? "accentSurface" : "transparent",
+            hover: { background: "surfaceHover" }
+          },
+            h("Row", {
+              key: keyPrefix + ":jobhdr:" + j.id,
+              grow: 1,
+              minWidth: 0,
+              alignItems: "center",
+              gap: 7,
+              padding: [4, 6, 4, 6],
+              radius: 6,
+              onClick: () => {
+                expandedJobs[j.id] = !isOpen;
+                if ($metrix && $metrix.invalidate) $metrix.invalidate();
+              }
+            },
+              h("Icon", { name: isOpen ? "chevron-down" : "chevron-right", fontSize: 12, textColor: "textFaint", shrink: 0 }),
+              statusIcon(jInfo, 13),
+              h("Column", { gap: 1, grow: 1, minWidth: 0 },
+                h("Text", { fontSize: 12, fontWeight: 500, singleLine: true }, j.name),
+                jInfo.active && sSum.activeName
+                  ? h("Text", { fontSize: 11, textColor: "accent", singleLine: true }, sSum.activeName)
+                  : null
+              ),
+              sSum.total > 0
+                ? h("Text", { fontSize: 11, textColor: "textFaint", fontFeatures: "tnum", shrink: 0 }, sSum.done + "/" + sSum.total)
+                : null,
+              jDur > 0
+                ? h("Text", { fontSize: 11, textColor: "textMuted", fontFeatures: "tnum", shrink: 0 }, formatDuration(jDur, env))
+                : null
+            ),
+            j.htmlUrl
+              ? $ui.iconButton({
+                  key: keyPrefix + ":joburl:" + j.id,
+                  icon: "external-link",
+                  boxSize: 22,
+                  size: 11,
+                  tooltip: tr(env, "查看此任务日志", "Open job logs", "ログを開く", "Открыть логи задачи"),
+                  onClick: () => openSafe(j.htmlUrl)
+                })
+              : null
+          ),
+          jInfo.active && sSum.total > 0
+            ? h("Row", { fillWidth: true, padding: [0, 8, 0, 26] },
+                h("Progress", { value: sSum.pct, max: 100, height: 3, color: "accent", fillWidth: true })
+              )
+            : null,
+          isOpen && steps.length > 0
+            ? h("Column", { fillWidth: true, gap: 2, padding: [2, 6, 6, 26] },
+                ...steps.map(st => {
+                  const stInfo = statusInfo(st.status, st.conclusion, env);
+                  const stDur = runDurationMs(st.startedAt, st.completedAt, stInfo.active);
+                  return h("Row", {
+                    key: keyPrefix + ":step:" + j.id + ":" + st.number,
+                    fillWidth: true,
+                    alignItems: "center",
+                    gap: 7,
+                    padding: [3, 4, 3, 4]
+                  },
+                    statusIcon(stInfo, 11),
+                    h("Text", {
+                      fontSize: 11.5,
+                      textColor: stInfo.active ? "text" : (stInfo.failed ? "danger" : (stInfo.ok ? "textMuted" : "textFaint")),
+                      singleLine: true,
+                      shrink: 1
+                    }, st.name),
+                    h("Spacer"),
+                    stDur > 0
+                      ? h("Text", { fontSize: 11, textColor: "textFaint", fontFeatures: "tnum", shrink: 0 }, formatDuration(stDur, env))
+                      : null
+                  );
+                })
+              )
+            : null
+        );
+      });
+
+      return h("Column", { fillWidth: true, gap: 8 }, header, $ui.divider(), h("Column", { fillWidth: true, gap: 2 }, ...jobNodes));
+    }
+
+    function buildErrorNotice(env) {
+      if (!lastError) return null;
+      return h("Row", {
+        fillWidth: true,
+        alignItems: "center",
+        gap: 6,
+        padding: [6, 8, 6, 8],
+        radius: 7,
+        background: "warningSurface"
+      },
+        h("Icon", { name: "alert-triangle", fontSize: 12, textColor: "warning", shrink: 0 }),
+        h("Text", { fontSize: 11, textColor: "warning", shrink: 1 }, lastError)
+      );
+    }
+
+    function buildPanelOverview(env) {
+      const username = getUsername(env);
+      const watched = getWatchedRepos(env);
+      const primary = watched[0] || DEFAULT_REPOS[0];
+      const pEntry = getRepoCache(primary);
+      const pRel = latestRelease(pEntry);
+      const pRun = latestRun(pEntry);
+      const rec = pickRecommendedAsset(pRel, env);
+      const acc = getAccountCache(username);
+      const accRepos = acc && Array.isArray(acc.repos) ? acc.repos : [];
+      const updated = getLatestUpdateTs(env);
+      const rlText = rateLimitText(env);
+
+      const repoRows = watched.map(repo => {
+        const entry = getRepoCache(repo);
+        const rel = latestRelease(entry);
+        const run = latestRun(entry);
+        const info = run ? statusInfo(run.status, run.conclusion, env) : statusInfo("", "", env);
+        const subParts = [];
+        if (run) subParts.push(run.name + " " + info.label);
+        else if (!rel && entry && entry.noReleases) subParts.push(tr(env, "暂无发布", "No release", "リリースなし", "Нет релизов"));
+
+        return h("Row", {
+          key: "panel:repo:" + repo,
+          fillWidth: true,
+          alignItems: "center",
+          gap: 8,
+          padding: [7, 6, 7, 6],
+          radius: 7,
+          hover: { background: "surfaceHover" },
+          pressed: { background: "surfacePressed" },
+          onClick: () => selectRepo(repo, env, true)
+        },
+          run ? statusIcon(info, 13) : h("Icon", { svg: SVG_BRANCH, width: 13, height: 13, fontSize: 13, textColor: "textFaint", shrink: 0 }),
+          h("Column", { gap: 1, grow: 1, minWidth: 0 },
+            h("Text", { fontSize: 12.5, fontWeight: 500, singleLine: true }, repoShort(repo)),
+            h("Text", { fontSize: 11, textColor: "textFaint", fontFeatures: "tnum", singleLine: true }, subParts.join("   ") || repo)
+          ),
+          rel
+            ? h("Text", { fontSize: 11.5, textColor: "textMuted", fontFeatures: "tnum", shrink: 0 }, rel.tagName)
+            : null,
+          h("Icon", { name: "chevron-right", fontSize: 12, textColor: "textFaint", shrink: 0 })
+        );
+      });
+
+      return h("Column", { fillWidth: true, gap: 10 },
+        $ui.topBar({
+          svg: SVG_GH,
+          title: "GitHub",
+          subtitle: "@" + username,
+          refreshStatus: loading ? "loading" : lastRefreshStatus,
+          refreshTip: tr(env, "刷新全部", "Refresh all", "すべて更新", "Обновить всё"),
+          onRefresh: () => refreshAll(env, true),
+          actions: [
+            $ui.iconButton({
+              key: "panel:detail",
+              svg: SVG_MAXIMIZE,
+              boxSize: 26,
+              size: 13,
+              tooltip: tr(env, "打开详情工作台", "Open full workspace", "詳細を開く", "Открыть детали"),
+              onClick: () => { if ($metrix && $metrix.openDetail) $metrix.openDetail({ repo: primary }); }
+            }),
+            $ui.iconButton({
+              key: "panel:ext",
+              icon: "external-link",
+              boxSize: 26,
+              size: 13,
+              tooltip: WEB_BASE + "/" + primary,
+              onClick: () => openSafe(WEB_BASE + "/" + primary)
+            })
+          ]
+        }),
+        buildErrorNotice(env),
+        h("Row", {
+          fillWidth: true,
+          alignItems: "center",
+          gap: 10
+        },
+          h("Column", {
+            key: "panel:hero",
+            gap: 2,
+            grow: 1,
+            minWidth: 0,
+            onClick: () => selectRepo(primary, env, true)
+          },
+            h("Text", {
+              fontSize: 34,
+              fontWeight: 300,
+              letterSpacing: -1.2,
+              fontFeatures: "tnum",
+              singleLine: true,
+              textColor: pRel ? "text" : "textFaint"
+            }, pRel ? pRel.tagName : (loading ? "..." : "--")),
+            h("Text", { fontSize: 11.5, textColor: "textMuted", singleLine: true },
+              primary + (pRel ? "  " + (relativeTime(pRel.publishedAt, env) || shortDate(pRel.publishedAt)) : ""))
+          ),
+          rec && rec.url
+            ? h("Button", {
+                key: "panel:hero:dl",
+                variant: "primary",
+                onClick: () => openSafe(rec.url)
+              }, rec.shortLabel)
+            : null
+        ),
+        pRun
+          ? runProgressLine(primary, pRun, env, "panelhero", () => {
+              detailRepo = primary;
+              selectRun(primary, pRun, env, true);
+            })
+          : null,
+        $ui.divider(),
+        h("Column", { fillWidth: true, gap: 2 },
+          h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, tr(env, "关注仓库", "Watched", "フォロー中", "Отслеживаемые")),
+          ...repoRows
+        ),
+        accRepos.length > 0
+          ? h("Column", { fillWidth: true, gap: 4 },
+              $ui.divider(),
+              h("Row", {
+                key: "panel:account",
+                fillWidth: true,
+                alignItems: "center",
+                gap: 8,
+                padding: [6, 6, 6, 6],
+                radius: 7,
+                hover: { background: "surfaceHover" },
+                onClick: () => nav && nav.push("account", { username: username })
+              },
+                h("Icon", { name: "user", fontSize: 13, textColor: "textMuted", shrink: 0 }),
+                h("Text", { fontSize: 12.5, fontWeight: 500, singleLine: true, shrink: 1 },
+                  tr(env, "@" + username + " 的开源项目", "@" + username + " open source", "@" + username + " のリポジトリ", "Проекты @" + username)),
+                h("Spacer"),
+                h("Text", { fontSize: 11, textColor: "textFaint", fontFeatures: "tnum", shrink: 0 },
+                  String(acc && acc.profile ? acc.profile.publicRepos : accRepos.length)),
+                h("Icon", { name: "chevron-right", fontSize: 12, textColor: "textFaint", shrink: 0 })
+              )
+            )
+          : null,
+        $ui.divider(),
+        h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
+          h("Text", { fontSize: 11, textColor: "textFaint", fontFeatures: "tnum" },
+            updated ? tr(env, "更新于 " + shortClock(updated), "Updated " + shortClock(updated), "更新 " + shortClock(updated), "Обн. " + shortClock(updated))
+              : (copiedMsg || tr(env, "尚未获取数据", "Not loaded yet", "未取得", "Нет данных"))),
+          h("Spacer"),
+          rlText
+            ? h("Text", { fontSize: 11, textColor: rateLimitWarn(env) ? "warning" : "textFaint", fontFeatures: "tnum" }, rlText)
+            : null
+        )
+      );
+    }
+
+    function buildPanelRepoRoute(params, env) {
+      const repo = (params && params.repo) || ensureDetailRepo(env);
+      const entry = getRepoCache(repo);
+      const releases = entry && Array.isArray(entry.releases) ? entry.releases : [];
+      const rel = releases[Math.min(selectedReleaseIdx, Math.max(0, releases.length - 1))] || null;
+      const rec = pickRecommendedAsset(rel, env);
+      const runs = entry && Array.isArray(entry.runs) ? entry.runs : [];
+      const configured = isConfiguredRepo(env, repo);
+      const watched = isWatchedRepo(env, repo);
+      const busy = !!repoInFlight[repo.toLowerCase()];
+
+      let body = [];
+      body.push($ui.textSegmented({
+        key: "panel:repotab",
+        value: panelTab,
+        fillWidth: true,
+        options: [
+          { value: "releases", label: tr(env, "发布", "Releases", "リリース", "Релизы") },
+          { value: "actions", label: "Actions" }
+        ],
+        onChange: next => { panelTab = next; if ($metrix && $metrix.invalidate) $metrix.invalidate(); }
+      }));
+
+      if (panelTab === "releases") {
+        if (!rel) {
+          body.push(entry && entry.noReleases
+            ? $ui.emptyState({
+                key: "panel:norel",
+                icon: "info",
+                compact: true,
+                title: tr(env, "暂无发布版本", "No releases yet", "リリースはありません", "Релизов пока нет"),
+                description: tr(env, "可前往 GitHub 查看源码或启用预发布", "Check GitHub source or enable pre-releases", "GitHub で確認するかプレリリースを有効化", "Откройте GitHub или включите пререлизы"),
+                actionLabel: tr(env, "打开仓库", "Open repo", "開く", "Открыть"),
+                onAction: () => openSafe(WEB_BASE + "/" + repo)
+              })
+            : $ui.skeleton({ variant: "lines", count: 4 }));
+        } else {
+          const allAssets = Array.isArray(rel.assets) ? rel.assets : [];
+          const primaryAssets = allAssets.filter(a => classifyAsset(a.name).group !== "meta");
+          const shownAssets = (showAllAssets ? allAssets : primaryAssets).slice(0, showAllAssets ? 24 : 8);
+          if (rec && !rec.isSource) {
+            const rIdx = shownAssets.findIndex(a => a.name === rec.name);
+            if (rIdx > 0) { const item = shownAssets.splice(rIdx, 1)[0]; shownAssets.unshift(item); }
+          }
+          body.push(h("Row", { fillWidth: true, alignItems: "center", gap: 8 },
+            h("Column", { gap: 1, grow: 1, minWidth: 0 },
+              h("Row", { alignItems: "center", gap: 6 },
+                h("Text", { fontSize: 22, fontWeight: 400, fontFeatures: "tnum" }, rel.tagName),
+                rel.prerelease ? $ui.badge(tr(env, "预发布", "Pre", "Pre", "Pre"), "warning") : null
+              ),
+              h("Text", { fontSize: 11, textColor: "textMuted", fontFeatures: "tnum" }, shortDate(rel.publishedAt))
+            ),
+            rec && rec.url
+              ? h("Button", {
+                  key: "panel:rel:dl",
+                  variant: "primary",
+                  onClick: () => openSafe(rec.url)
+                }, rec.shortLabel)
+              : null
+          ));
+          body.push($ui.divider());
+          if (shownAssets.length > 0) {
+            body.push(h("Column", { fillWidth: true, gap: 2 },
+              ...shownAssets.map(a => buildAssetRow(a, rec, env, "panel"))
+            ));
+          }
+          if (allAssets.length > primaryAssets.length || primaryAssets.length > 8) {
+            body.push(h("Button", {
+              key: "panel:moreassets",
+              variant: "ghost",
+              onClick: () => { showAllAssets = !showAllAssets; if ($metrix && $metrix.invalidate) $metrix.invalidate(); }
+            }, showAllAssets
+              ? tr(env, "收起校验与增量文件", "Hide extra files", "その他を隠す", "Скрыть лишнее")
+              : tr(env, "展开全部文件 (" + allAssets.length + ")", "Show all files (" + allAssets.length + ")", "すべて表示 (" + allAssets.length + ")", "Все файлы (" + allAssets.length + ")")));
+          }
+        }
+      } else {
+        if (runs.length === 0) {
+          body.push(busy
+            ? $ui.skeleton({ variant: "lines", count: 4 })
+            : $ui.emptyState({
+                key: "panel:noruns",
+                icon: "clock",
+                compact: true,
+                title: tr(env, "暂无 Actions 记录", "No workflow runs", "実行履歴はありません", "Нет запусков Actions")
+              }));
+        } else {
+          body.push(h("Column", { fillWidth: true, gap: 2 },
+            ...runs.slice(0, 7).map(r => buildRunRow(repo, r, selectedRunId === r.id, env, "panel", () => selectRun(repo, r, env, true)))
+          ));
+        }
+      }
+
+      const actions = [];
+      if (!configured) {
+        actions.push($ui.iconButton({
+          key: "panel:pin",
+          icon: "pin",
+          color: watched ? "accent" : "textMuted",
+          background: watched ? "accentSurface" : "",
+          tooltip: watched ? tr(env, "取消关注", "Unfollow", "フォロー解除", "Отписаться") : tr(env, "加入关注", "Follow repo", "フォロー", "Отслеживать"),
+          onClick: () => toggleWatchRepo(repo, env)
+        }));
+      }
+      actions.push($ui.iconButton({
+        key: "panel:repoext",
+        icon: "external-link",
+        tooltip: WEB_BASE + "/" + repo,
+        onClick: () => openSafe(WEB_BASE + "/" + repo)
+      }));
+      actions.push($ui.iconButton({
+        key: "panel:reporef",
+        icon: "refresh-cw",
+        status: busy ? "loading" : "",
+        tooltip: tr(env, "刷新仓库", "Refresh repository", "リポジトリ更新", "Обновить репозиторий"),
+        onClick: () => fetchRepoBundle(repo, env, true, true)
+      }));
+
+      return {
+        title: repoShort(repo),
+        subtitle: repo.split("/")[0],
+        backLabel: tr(env, "返回", "Back", "戻る", "Назад"),
+        actions: actions,
+        body: body
+      };
+    }
+
+    function buildPanelRunRoute(params, env) {
+      const repo = (params && params.repo) || ensureDetailRepo(env);
+      const runId = (params && params.runId) || selectedRunId;
+      const entry = getRepoCache(repo);
+      const run = (entry && Array.isArray(entry.runs) ? entry.runs.find(r => r.id === runId) : null) || null;
+      return {
+        title: run ? run.name : "Actions",
+        subtitle: repoShort(repo),
+        backLabel: tr(env, "返回", "Back", "戻る", "Назад"),
+        actions: [],
+        body: run
+          ? [buildJobsSection(repo, run, env, "paneljob", true)]
+          : [$ui.emptyState({ key: "panel:runmiss", icon: "info", compact: true, title: tr(env, "未找到此运行记录", "Workflow run not found", "見つかりません", "Запуск не найден") })]
+      };
+    }
+
+    function buildPanelAccountRoute(params, env) {
+      const username = (params && params.username) || getUsername(env);
+      const acc = getAccountCache(username);
+      const repos = acc && Array.isArray(acc.repos) ? acc.repos.slice() : [];
+      if (accountSort === "stars") repos.sort((a, b) => (b.stars || 0) - (a.stars || 0));
+      else repos.sort((a, b) => parseISO(b.pushedAt) - parseISO(a.pushedAt));
+
+      const body = [];
+      if (acc && acc.profile) {
+        const p = acc.profile;
+        body.push(h("Row", { fillWidth: true, alignItems: "center", gap: 10 },
+          p.avatarUrl
+            ? h("Image", { src: p.avatarUrl, width: 36, height: 36, radius: 18, fit: "cover", shrink: 0 })
+            : h("Icon", { svg: SVG_GH, width: 28, height: 28, fontSize: 28, textColor: "textMuted", shrink: 0 }),
+          h("Column", { gap: 1, grow: 1, minWidth: 0 },
+            h("Text", { fontSize: 13.5, fontWeight: 600, singleLine: true }, p.name || p.login),
+            h("Text", { fontSize: 11, textColor: "textFaint", fontFeatures: "tnum", singleLine: true },
+              tr(env, p.publicRepos + " 仓库   " + p.followers + " 关注", p.publicRepos + " repos   " + p.followers + " followers", p.publicRepos + " 件   " + p.followers + " フォロワー", p.publicRepos + " реп.   " + p.followers + " подп."))
+          )
+        ));
+        if (p.bio) body.push(h("Text", { fontSize: 11.5, textColor: "textMuted" }, p.bio));
+      }
+      body.push($ui.textSegmented({
+        key: "panel:accsort",
+        value: accountSort,
+        options: [
+          { value: "pushed", label: tr(env, "最近更新", "Recent", "更新順", "Недавние") },
+          { value: "stars", label: tr(env, "星标", "Stars", "スター順", "Звёзды") }
+        ],
+        onChange: next => { accountSort = next; if ($metrix && $metrix.invalidate) $metrix.invalidate(); }
+      }));
+      body.push(h("Column", { fillWidth: true, gap: 2 },
+        ...repos.slice(0, 10).map(r => h("Row", {
+          key: "panel:acc:" + r.fullName,
+          fillWidth: true,
+          alignItems: "center",
+          gap: 8,
+          padding: [6, 6, 6, 6],
+          radius: 7,
+          hover: { background: "surfaceHover" },
+          onClick: () => selectRepo(r.fullName, env, true)
+        },
+          h("Column", { gap: 1, grow: 1, minWidth: 0 },
+            h("Text", { fontSize: 12.5, fontWeight: 500, singleLine: true }, r.name),
+            r.description ? h("Text", { fontSize: 11, textColor: "textFaint", singleLine: true }, r.description) : null
+          ),
+          h("Text", { fontSize: 11, textColor: "textMuted", fontFeatures: "tnum", shrink: 0 }, "★ " + formatCount(r.stars)),
+          h("Icon", { name: "chevron-right", fontSize: 12, textColor: "textFaint", shrink: 0 })
+        ))
+      ));
+
+      return {
+        title: "@" + username,
+        subtitle: tr(env, "开源项目", "Repositories", "リポジトリ", "Репозитории"),
+        backLabel: tr(env, "返回", "Back", "戻る", "Назад"),
+        actions: [
+          $ui.iconButton({
+            key: "panel:accext",
+            icon: "external-link",
+            tooltip: WEB_BASE + "/" + username,
+            onClick: () => openSafe(WEB_BASE + "/" + username)
+          }),
+          $ui.iconButton({
+            key: "panel:accref",
+            icon: "refresh-cw",
+            status: loading ? "loading" : "",
+            tooltip: tr(env, "刷新", "Refresh", "更新", "Обновить"),
+            onClick: () => fetchAccount(username, env, true)
+          })
+        ],
+        body: body
+      };
+    }
+
+    function buildPanel(env) {
+      if (!nav) return buildPanelOverview(env);
+      return $ui.navStack(nav, {
+        overview: () => buildPanelOverview(env),
+        repo: params => buildPanelRepoRoute(params, env),
+        run: params => buildPanelRunRoute(params, env),
+        account: params => buildPanelAccountRoute(params, env)
+      }, {
+        preferredWidth: 344,
+        dynamicHeight: true,
+        minHeight: 220,
+        maxHeight: 520,
+        padding: [10, 14, 14, 14],
+        gap: 10,
+        safeArea: true
+      });
+    }
+
+    function buildDetailSidebar(env, activeRepo) {
+      const username = getUsername(env);
+      const watched = getWatchedRepos(env);
+      const acc = getAccountCache(username);
+      const rawAccRepos = acc && Array.isArray(acc.repos) ? acc.repos.slice() : [];
+      if (accountSort === "stars") rawAccRepos.sort((a, b) => (b.stars || 0) - (a.stars || 0));
+      else rawAccRepos.sort((a, b) => parseISO(b.pushedAt) - parseISO(a.pushedAt));
+      const accRepos = showAllAccountRepos ? rawAccRepos : rawAccRepos.slice(0, 6);
+      const includePre = getIncludePrerelease(env);
+      const rlText = rateLimitText(env);
+
+      const watchedItems = watched.map(repo => {
+        const entry = getRepoCache(repo);
+        const rel = latestRelease(entry);
+        const run = latestRun(entry);
+        const info = run ? statusInfo(run.status, run.conclusion, env) : statusInfo("", "", env);
+        const selected = repo.toLowerCase() === activeRepo.toLowerCase();
+
+        return h("Row", {
+          key: "det:w:" + repo,
+          fillWidth: true,
+          alignItems: "center",
+          gap: 8,
+          padding: [7, 10, 7, 10],
+          radius: 8,
+          background: selected ? "surfaceSubtle" : "transparent",
+          hover: { background: "surfaceHover" },
+          onClick: () => selectRepo(repo, env, false)
+        },
+          run ? statusIcon(info, 13) : h("Icon", { svg: SVG_BRANCH, width: 13, height: 13, fontSize: 13, textColor: "textFaint", shrink: 0 }),
+          h("Column", { gap: 1, grow: 1, minWidth: 0 },
+            h("Text", { fontSize: 12.5, fontWeight: 500, singleLine: true }, repoShort(repo)),
+            h("Text", { fontSize: 11, textColor: "textFaint", singleLine: true }, repo.split("/")[0])
+          ),
+          rel
+            ? h("Text", { fontSize: 11, textColor: "textMuted", fontFeatures: "tnum", shrink: 0 }, rel.tagName)
+            : (run && info.active ? h("Text", { fontSize: 11, textColor: "accent", shrink: 0 }, info.label) : null)
+        );
+      });
+
+      const accountRows = accRepos.map(r => {
+        const isWatched = isWatchedRepo(env, r.fullName);
+        const selected = !isWatched && r.fullName.toLowerCase() === activeRepo.toLowerCase();
+        return h("Row", {
+          key: "det:a:" + r.fullName,
+          fillWidth: true,
+          alignItems: "center",
+          gap: 8,
+          padding: [6, 10, 6, 10],
+          radius: 8,
+          background: selected ? "surfaceSubtle" : "transparent",
+          hover: { background: "surfaceHover" },
+          onClick: () => selectRepo(r.fullName, env, false)
+        },
+          h("Column", { gap: 1, grow: 1, minWidth: 0 },
+            h("Text", { fontSize: 12, fontWeight: 500, textColor: isWatched ? "textMuted" : "text", singleLine: true }, r.name),
+            r.language ? h("Text", { fontSize: 11, textColor: "textFaint", singleLine: true }, r.language) : null
+          ),
+          h("Text", { fontSize: 11, textColor: "textFaint", fontFeatures: "tnum", shrink: 0 }, "★ " + formatCount(r.stars))
+        );
+      });
+
+      return h("Scroll", { key: "det:sidebar:scroll", fillHeight: true, fillWidth: true },
+        h("Column", { fillWidth: true, padding: 14, gap: 12 },
+          h("Row", { fillWidth: true, alignItems: "center", gap: 8 },
+            acc && acc.profile && acc.profile.avatarUrl
+              ? h("Image", { src: acc.profile.avatarUrl, width: 28, height: 28, radius: 14, fit: "cover", shrink: 0 })
+              : h("Icon", { svg: SVG_GH, width: 20, height: 20, fontSize: 20, textColor: "text", shrink: 0 }),
+            h("Column", { gap: 0, grow: 1, minWidth: 0 },
+              h("Text", { fontSize: 13.5, fontWeight: 600, singleLine: true }, "GitHub"),
+              h("Text", { fontSize: 11, textColor: "textMuted", singleLine: true }, "@" + username)
+            ),
+            $ui.iconButton({
+              key: "det:refreshall",
+              icon: "refresh-cw",
+              boxSize: 26,
+              size: 13,
+              status: loading ? "loading" : lastRefreshStatus,
+              tooltip: tr(env, "刷新全部", "Refresh all", "すべて更新", "Обновить всё"),
+              onClick: () => refreshAll(env, true)
+            })
+          ),
+          $ui.divider(),
+          h("Column", { fillWidth: true, gap: 4 },
+            h("Row", { fillWidth: true, alignItems: "center", gap: 4 },
+              h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted" }, tr(env, "关注仓库", "Watched", "フォロー中", "Отслеживаемые")),
+              h("Spacer"),
+              $ui.iconButton({
+                key: "det:toggleadd",
+                icon: showAddRepo ? "minus" : "plus",
+                boxSize: 22,
+                size: 12,
+                tooltip: tr(env, "添加仓库", "Add repository", "リポジトリ追加", "Добавить репозиторий"),
+                onClick: () => {
+                  showAddRepo = !showAddRepo;
+                  addRepoError = "";
+                  if ($metrix && $metrix.invalidate) $metrix.invalidate();
+                }
+              })
+            ),
+            showAddRepo
+              ? h("Column", { fillWidth: true, gap: 6, padding: [4, 0, 6, 0] },
+                  $ui.input({
+                    key: "det:addinput",
+                    value: addRepoDraft,
+                    placeholder: "owner/repo",
+                    onChange: txt => { addRepoDraft = txt; addRepoError = ""; },
+                    onSubmit: txt => { addRepoDraft = txt; submitAddRepo(env); }
+                  }),
+                  addRepoError ? h("Text", { fontSize: 11, textColor: "danger" }, addRepoError) : null,
+                  h("Button", {
+                    key: "det:addbtn",
+                    variant: "default",
+                    fillWidth: true,
+                    onClick: () => submitAddRepo(env)
+                  }, tr(env, "添加关注", "Add repository", "追加", "Добавить"))
+                )
+              : null,
+            ...watchedItems
+          ),
+          $ui.divider(),
+          h("Column", { fillWidth: true, gap: 4 },
+            h("Row", { fillWidth: true, alignItems: "center", gap: 6 },
+              h("Text", { fontSize: 11, fontWeight: 600, textColor: "textMuted", singleLine: true, shrink: 1 },
+                tr(env, "开源项目", "Open source", "オープンソース", "Проекты")),
+              h("Spacer"),
+              $ui.textSegmented({
+                key: "det:accsort",
+                value: accountSort,
+                options: [
+                  { value: "pushed", label: tr(env, "最近", "New", "新着", "Новые") },
+                  { value: "stars", label: tr(env, "星标", "Stars", "Star", "Звёзды") }
+                ],
+                onChange: next => { accountSort = next; if ($metrix && $metrix.invalidate) $metrix.invalidate(); }
+              })
+            ),
+            rawAccRepos.length > 0
+              ? h("Column", { fillWidth: true, gap: 2 }, ...accountRows)
+              : h("Text", { fontSize: 11.5, textColor: "textFaint", padding: [4, 10, 4, 10] },
+                  loading ? tr(env, "加载中...", "Loading...", "読込中...", "Загрузка...") : tr(env, "暂无公开仓库", "No public repos", "公開リポジトリなし", "Нет публичных реп.")),
+            rawAccRepos.length > 6
+              ? h("Button", {
+                  key: "det:showallacc",
+                  variant: "ghost",
+                  onClick: () => { showAllAccountRepos = !showAllAccountRepos; if ($metrix && $metrix.invalidate) $metrix.invalidate(); }
+                }, showAllAccountRepos
+                  ? tr(env, "收起", "Show less", "折りたたむ", "Свернуть")
+                  : tr(env, "展开全部 (" + rawAccRepos.length + ")", "Show all (" + rawAccRepos.length + ")", "すべて表示 (" + rawAccRepos.length + ")", "Показать все (" + rawAccRepos.length + ")"))
+              : null
+          ),
+          $ui.divider(),
+          $ui.switch({
+            key: "det:pretoggle",
+            checked: includePre,
+            label: tr(env, "包含预发布版本", "Include pre-releases", "プレリリースを含む", "Включать пререлизы"),
+            onChange: next => {
+              prereleaseOverride = !!next;
+              selectedReleaseIdx = 0;
+              fetchRepoBundle(activeRepo, env, true, false);
+              if ($metrix && $metrix.invalidate) $metrix.invalidate();
+            }
+          }),
+          rlText
+            ? h("Row", { fillWidth: true, alignItems: "center" },
+                h("Text", { fontSize: 11, textColor: "textFaint" }, tr(env, "接口额度", "Rate limit", "API 残量", "Лимит API")),
+                h("Spacer"),
+                h("Text", { fontSize: 11, textColor: rateLimitWarn(env) ? "warning" : "textFaint", fontFeatures: "tnum" }, rlText)
+              )
+            : null
+        )
+      );
+    }
+
+    function buildDetailReleases(repo, entry, env) {
+      const releases = entry && Array.isArray(entry.releases) ? entry.releases : [];
+      if (releases.length === 0) {
+        if (entry && entry.noReleases) {
+          return $ui.emptyState({
+            key: "det:norel",
+            icon: "info",
+            title: tr(env, "该仓库暂无发布版本", "No releases published yet", "リリースはまだありません", "Релизов пока нет"),
+            description: tr(env, "你可以前往 GitHub 查看代码，或在 Actions 进度中查看构建记录。", "Browse code on GitHub or check workflow runs in Actions.", "GitHub で確認するか Actions を開いてください。", "Откройте GitHub или вкладку Actions."),
+            actionLabel: tr(env, "打开 GitHub", "Open GitHub", "GitHub を開く", "Открыть GitHub"),
+            onAction: () => openSafe(WEB_BASE + "/" + repo)
+          });
+        }
+        return $ui.skeleton({ variant: "lines", count: 6 });
+      }
+
+      const safeIdx = Math.min(selectedReleaseIdx, releases.length - 1);
+      const rel = releases[safeIdx];
+      const rec = pickRecommendedAsset(rel, env);
+      const allAssets = Array.isArray(rel.assets) ? rel.assets : [];
+      const installers = allAssets.filter(a => classifyAsset(a.name).group === "installer");
+      if (rec && !rec.isSource) {
+        const idx = installers.findIndex(a => a.name === rec.name);
+        if (idx > 0) { const item = installers.splice(idx, 1)[0]; installers.unshift(item); }
+      }
+      const archives = allAssets.filter(a => {
+        const g = classifyAsset(a.name).group;
+        return g === "archive" || g === "script";
+      });
+      const metaFiles = allAssets.filter(a => classifyAsset(a.name).group === "meta");
+
+      const parts = [];
+      if (releases.length > 1) {
+        parts.push($ui.segmented({
+          key: "det:relpick",
+          value: String(safeIdx),
+          wrap: true,
+          options: releases.map((r, i) => ({
+            value: String(i),
+            label: r.tagName + (r.prerelease ? " (pre)" : "")
+          })),
+          onChange: next => {
+            selectedReleaseIdx = Number(next) || 0;
+            showAllAssets = false;
+            if ($metrix && $metrix.invalidate) $metrix.invalidate();
+          }
+        }));
+      }
+
+      parts.push(h("Row", { fillWidth: true, alignItems: "center", gap: 14, wrap: true },
+        h("Column", { gap: 3, grow: 1, minWidth: 200 },
+          h("Row", { alignItems: "center", gap: 8 },
+            h("Text", { fontSize: 28, fontWeight: 350, letterSpacing: -1, fontFeatures: "tnum" }, rel.tagName),
+            rel.prerelease ? $ui.badge(tr(env, "预发布", "Pre-release", "プレリリース", "Пререлиз"), "warning") : null
+          ),
+          h("Text", { fontSize: 12, textColor: "textMuted", fontFeatures: "tnum" },
+            [rel.name && rel.name !== rel.tagName ? rel.name : "", shortDate(rel.publishedAt), relativeTime(rel.publishedAt, env)].filter(Boolean).join("   "))
+        ),
+        h("Row", { alignItems: "center", gap: 8, wrap: true, shrink: 0 },
+          rec && rec.url
+            ? h("Button", {
+                key: "det:rel:dl",
+                variant: "primary",
+                onClick: () => openSafe(rec.url)
+              }, rec.shortLabel + (rec.size ? " (" + formatBytes(rec.size) + ")" : ""))
+            : null,
+          rel.htmlUrl
+            ? h("Button", {
+                key: "det:rel:open",
+                variant: "default",
+                onClick: () => openSafe(rel.htmlUrl)
+              }, tr(env, "打开 Release", "Open release", "リリースを開く", "Открыть релиз"))
+            : null,
+          rec && rec.url
+            ? $ui.iconButton({
+                key: "det:rel:copy",
+                icon: "copy",
+                boxSize: 32,
+                size: 14,
+                tooltip: tr(env, "复制下载链接", "Copy download URL", "ダウンロード URL をコピー", "Копировать ссылку"),
+                onClick: () => copySafe(rec.url, env)
+              })
+            : null
+        )
+      ));
+
+      if (copiedMsg) {
+        parts.push(h("Text", { fontSize: 11.5, textColor: "success" }, copiedMsg));
+      }
+
+      if (installers.length > 0) {
+        parts.push($ui.divider());
+        parts.push(h("Column", { fillWidth: true, gap: 4 },
+          h("Text", { fontSize: 12, fontWeight: 600, textColor: "textMuted" }, tr(env, "安装包", "Installers", "インストーラー", "Установщики")),
+          ...installers.map(a => buildAssetRow(a, rec, env, "det:i"))
+        ));
+      }
+
+      if (archives.length > 0) {
+        parts.push($ui.divider());
+        parts.push(h("Column", { fillWidth: true, gap: 4 },
+          h("Text", { fontSize: 12, fontWeight: 600, textColor: "textMuted" }, tr(env, "压缩包与脚本", "Archives & scripts", "アーカイブ・スクリプト", "Архивы и скрипты")),
+          ...archives.map(a => buildAssetRow(a, rec, env, "det:a"))
+        ));
+      }
+
+      if (metaFiles.length > 0) {
+        parts.push(h("Column", { fillWidth: true, gap: 4 },
+          h("Button", {
+            key: "det:togglemeta",
+            variant: "ghost",
+            onClick: () => { showAllAssets = !showAllAssets; if ($metrix && $metrix.invalidate) $metrix.invalidate(); }
+          }, showAllAssets
+            ? tr(env, "收起增量更新与校验文件", "Hide delta updates & checksums", "差分・チェックサムを隠す", "Скрыть дельты и чексуммы")
+            : tr(env, "显示增量更新与校验文件 (" + metaFiles.length + ")", "Show delta updates & checksums (" + metaFiles.length + ")", "差分・チェックサムを表示 (" + metaFiles.length + ")", "Показать дельты и чексуммы (" + metaFiles.length + ")")),
+          showAllAssets ? h("Column", { fillWidth: true, gap: 2 }, ...metaFiles.map(a => buildAssetRow(a, rec, env, "det:m"))) : null
+        ));
+      }
+
+      if (rel.body && rel.body.trim()) {
+        parts.push($ui.divider());
+        parts.push(h("Column", { fillWidth: true, gap: 8 },
+          h("Text", { fontSize: 12, fontWeight: 600, textColor: "textMuted" }, tr(env, "更新说明", "Release notes", "リリースノート", "Описание релиза")),
+          $ui.markdown(rel.body, { fontSize: 13 })
+        ));
+      }
+
+      return h("Column", { fillWidth: true, gap: 14 }, ...parts);
+    }
+
+    function buildDetailActions(repo, entry, env) {
+      const runs = entry && Array.isArray(entry.runs) ? entry.runs : [];
+      const busy = !!repoInFlight[repo.toLowerCase()];
+      if (runs.length === 0) {
+        return busy
+          ? $ui.skeleton({ variant: "lines", count: 5 })
+          : $ui.emptyState({
+              key: "det:noruns",
+              icon: "clock",
+              title: tr(env, "暂无 Actions 运行记录", "No workflow runs yet", "ワークフロー実行履歴なし", "Нет запусков Actions"),
+              actionLabel: tr(env, "刷新", "Refresh", "更新", "Обновить"),
+              onAction: () => fetchRepoBundle(repo, env, true, true)
+            });
+      }
+
+      const filtered = runs.filter(r => {
+        if (runFilter === "all") return true;
+        const info = statusInfo(r.status, r.conclusion, env);
+        if (runFilter === "active") return info.active;
+        if (runFilter === "failure") return info.failed;
+        if (runFilter === "success") return info.ok;
+        return true;
+      });
+      const activeRun = filtered.find(r => r.id === selectedRunId) || filtered[0] || runs[0];
+
+      return h("Column", { fillWidth: true, gap: 14 },
+        h("Row", { fillWidth: true, alignItems: "center", gap: 8, wrap: true },
+          $ui.textSegmented({
+            key: "det:runfilter",
+            value: runFilter,
+            options: [
+              { value: "all", label: tr(env, "全部", "All", "すべて", "Все") },
+              { value: "active", label: tr(env, "运行中", "Active", "実行中", "Активные") },
+              { value: "failure", label: tr(env, "失败", "Failed", "失敗", "Сбои") },
+              { value: "success", label: tr(env, "通过", "Passed", "成功", "Успех") }
+            ],
+            onChange: next => { runFilter = next; if ($metrix && $metrix.invalidate) $metrix.invalidate(); }
+          }),
+          h("Spacer"),
+          h("Button", {
+            key: "det:allruns",
+            variant: "ghost",
+            onClick: () => openSafe(WEB_BASE + "/" + repo + "/actions")
+          }, tr(env, "打开 Actions 页面", "Open Actions", "Actions を開く", "Открыть Actions"))
+        ),
+        filtered.length > 0
+          ? h("Column", { fillWidth: true, gap: 2 },
+              ...filtered.map(r => buildRunRow(repo, r, activeRun && activeRun.id === r.id, env, "det", () => selectRun(repo, r, env, false)))
+            )
+          : h("Text", { fontSize: 12, textColor: "textFaint", padding: [8, 0, 8, 0] },
+              tr(env, "当前筛选条件下没有运行记录", "No runs match this filter", "一致する履歴がありません", "Нет подходящих запусков")),
+        activeRun
+          ? h("Column", { fillWidth: true, gap: 10 },
+              $ui.divider(),
+              buildJobsSection(repo, activeRun, env, "detjob", false)
+            )
+          : null
+      );
+    }
+
+    function buildDetailPane(env, repo) {
+      const entry = getRepoCache(repo);
+      const meta = entry && entry.meta ? entry.meta : null;
+      const configured = isConfiguredRepo(env, repo);
+      const watched = isWatchedRepo(env, repo);
+      const busy = !!repoInFlight[repo.toLowerCase()];
+
+      const stats = [];
+      if (meta && meta.language) stats.push(meta.language);
+      if (meta) stats.push("★ " + formatCount(meta.stars));
+      if (meta && meta.forks > 0) stats.push(formatCount(meta.forks) + " forks");
+      if (meta && meta.openIssues > 0) stats.push(meta.openIssues + " issues");
+
+      return h("Scroll", { key: "det:main:scroll:" + repo, fillHeight: true, fillWidth: true },
+        h("Column", { fillWidth: true, padding: 22, gap: 14 },
+          buildErrorNotice(env),
+          h("Row", { fillWidth: true, alignItems: "start", gap: 12, wrap: true },
+            h("Column", { gap: 4, grow: 1, minWidth: 200 },
+              h("Text", { fontSize: 22, fontWeight: 600, letterSpacing: -0.4 }, repo),
+              meta && meta.description
+                ? h("Text", { fontSize: 13, textColor: "textMuted" }, meta.description)
+                : null,
+              stats.length > 0
+                ? h("Text", { fontSize: 11.5, textColor: "textFaint", fontFeatures: "tnum" }, stats.join("   "))
+                : null
+            ),
+            h("Row", { alignItems: "center", gap: 8, shrink: 0 },
+              !configured
+                ? h("Button", {
+                    key: "det:follow",
+                    variant: "default",
+                    icon: watched ? "check" : "pin",
+                    onClick: () => toggleWatchRepo(repo, env)
+                  }, watched ? tr(env, "已关注", "Following", "フォロー中", "Отслеживается") : tr(env, "关注仓库", "Follow", "フォロー", "Отслеживать"))
+                : null,
+              h("Button", {
+                key: "det:openrepo",
+                variant: "default",
+                icon: "external-link",
+                onClick: () => openSafe(WEB_BASE + "/" + repo)
+              }, tr(env, "打开仓库", "Open repo", "開く", "Открыть")),
+              $ui.iconButton({
+                key: "det:reporef",
+                icon: "refresh-cw",
+                boxSize: 32,
+                size: 14,
+                status: busy ? "loading" : "",
+                tooltip: tr(env, "刷新此仓库", "Refresh repository", "リポジトリ更新", "Обновить репозиторий"),
+                onClick: () => fetchRepoBundle(repo, env, true, true)
+              })
+            )
+          ),
+          $ui.textSegmented({
+            key: "det:maintab",
+            value: detailTab,
+            options: [
+              { value: "releases", label: tr(env, "发布版本", "Releases", "リリース", "Релизы") },
+              { value: "actions", label: tr(env, "Actions 进度", "Actions", "Actions", "Actions") }
+            ],
+            onChange: next => {
+              detailTab = next;
+              if (next === "actions") {
+                const first = latestRun(entry);
+                if (first && !selectedRunId) {
+                  selectedRunId = first.id;
+                  const active = String(first.status || "").toLowerCase() === "in_progress" || String(first.status || "").toLowerCase() === "queued";
+                  fetchRunJobs(repo, first.id, env, active, false);
+                }
+              }
+              if ($metrix && $metrix.invalidate) $metrix.invalidate();
+            }
+          }),
+          $ui.divider(),
+          detailTab === "releases"
+            ? buildDetailReleases(repo, entry, env)
+            : buildDetailActions(repo, entry, env)
+        )
+      );
+    }
+
+    function buildDetail(env) {
+      const activeRepo = ensureDetailRepo(env);
+      const sidebar = buildDetailSidebar(env, activeRepo);
+      const pane = buildDetailPane(env, activeRepo);
+      if ($ui && typeof $ui.masterDetail === "function") {
+        return $ui.masterDetail({
+          key: "det:split",
+          layout: "split",
+          sidebarWidth: 276,
+          collapseWidth: 680,
+          activeDetail: detailNarrowOpen,
+          backLabel: tr(env, "返回列表", "Repositories", "一覧に戻る", "К списку"),
+          onBack: () => {
+            detailNarrowOpen = false;
+            if ($metrix && $metrix.invalidate) $metrix.invalidate();
+          },
+          sidebar: sidebar,
+          detail: pane
+        });
+      }
+      return h("Row", { fillWidth: true, fillHeight: true }, sidebar, pane);
+    }
+
+    export default {
+      async scheduled(env) {
+        lastEnv = env;
+        const active = hasActiveRun(env);
+        await refreshAll(env, false);
+        if (active && detailRepo && selectedRunId) {
+          const entry = getRepoCache(detailRepo);
+          const run = entry && Array.isArray(entry.runs) ? entry.runs.find(r => r.id === selectedRunId) : null;
+          if (run) {
+            const st = String(run.status || "").toLowerCase();
+            if (st === "in_progress" || st === "queued") {
+              await fetchRunJobs(detailRepo, run.id, env, true, false);
+            }
+          }
+        }
+      },
+
+      render(env) {
+        lastEnv = env;
+        if (env && env.detailParams && typeof env.detailParams === "object") {
+          if (env.detailParams.repo && validOwnerRepo(env.detailParams.repo)) {
+            detailRepo = env.detailParams.repo;
+            detailNarrowOpen = true;
+          }
+          if (env.detailParams.runId) {
+            selectedRunId = String(env.detailParams.runId);
+            detailTab = "actions";
+          }
+        }
+        return {
+          tray: buildTray(env),
+          card: buildCard(env),
+          panel: buildPanel(env),
+          detail: buildDetail(env)
+        };
+      }
+    };
+  ]]></script>
+</bar>

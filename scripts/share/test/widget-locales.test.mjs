@@ -50,6 +50,7 @@ const barCases = [
   ["anime-trending", {}, ["今期の人気作", "Популярное в сезоне", "本季热度榜", "Trending This Season"]],
   ["douban-daily-poster", {}, ["Douban 日替わりポスター", "Постер дня Douban", "豆瓣每日海报", "Douban Daily Poster"]],
   ["edge-health-glass", {}, ["サンプルデータ", "Пример данных", "示例数据", "Sample data"]],
+  ["github-watch", {}, ["フォロー中", "Отслеживаемые", "关注仓库", "Watched"]],
   ["weather-pastel-cards", { demo: true }, ["7日間予報", "Прогноз на 7 дней", "未来 7 日预报", "7-day forecast"]],
   ["world-clock-map", {}, ["世界時計", "Мировые часы", "世界时钟", "World Clock"]],
 ];

@@ -12,6 +12,7 @@ export const englishWidgetCopy = Object.freeze({
   "douban-daily-poster": ["Douban Daily Poster", "Browse random picks from Douban's Top 250, hidden gems, and trending films. Open a poster to read the synopsis and credits."],
   "edge-health-glass": ["Edge Health", "A glass-style edge status layout using built-in sample data, not live monitoring."],
   "fx-rates": ["Live Exchange Rates", "Track CNY against ten major currencies in either direction, with intraday and historical views."],
+  "github-watch": ["GitHub Watch", "Follow a GitHub account's open-source repositories, latest releases, and Actions progress. Defaults to mcxen/ScriptBoard and ScriptBoard-Market, with one-click installer downloads, expandable job and step progress, and an optional token."],
   "gold-kv": ["Live Gold Prices", "See live JD Finance quotes and retail gold prices from six brands on Home or in the menu bar."],
   "ip-dashboard": ["IP and Network Dashboard", "Show public IPv4, location, and connectivity across six sites, with an optional privacy mask."],
   "magpie-quotas": ["Magpie Quotas", "See provider subscription quotas, balances, reset times, concurrency, and seven-day trends from a Magpie gateway."],
