@@ -642,11 +642,6 @@ class NativeMijiaClient {
   async runAction(did, actionName, actionParams, knownDevice = null) {
     const spec = await this.specForDevice(did, knownDevice);
     const low = String(actionName).toLowerCase();
-    const actions = [];
-    for (const svc of spec.rawServices || []) {
-      for (const a of svc.actions || []) actions.push(a);
-    }
-    // Flatten normalized action list if present
     const act = (spec.actions || []).find(a => a.name.toLowerCase() === low || a.name.toLowerCase().endsWith("-" + low));
     if (act) {
       let args = actionParams || [];
@@ -726,7 +721,7 @@ function dedupByDid(list) {
 
 
 // ---------------------------------------------------------------------------
-// Card data sources, Fabric operations and pastel tile rendering (pure JS).
+// Card data sources, Fabric operations and Paper & Ink tile rendering (pure JS).
 // ---------------------------------------------------------------------------
 
 const CACHE_DEVICES_KEY = "mijia.cache.devices.v1";
@@ -786,13 +781,13 @@ async function loadTopology(force = false, homeFilter = "") {
 export function meta(context) {
   const t = translateOf(context);
   return {
-    version: "3.1.1",
+    version: "3.2.0",
     name: t("米家智控", "Mijia Home"),
     category: "life",
     icon: "house",
     description: t(
-      "纯内置米家直连：米家 App 扫码登录（SB 原生二维码），无需 Python 或外部桥接服务；柔和色彩卡片、设备磁贴、亮度/色温滑块与场景控制。非小米官方。",
-      "Built-in pure JS Mi Home control. Scan with Mi Home App (native QR); no Python or external bridge. Pastel tiles, lighting sliders and scenes. Unofficial."
+      "内置纯 JavaScript 米家直连控制：支持米家 App 扫码登录，按房间展示设备磁贴、一键执行场景，以及亮度、色温和温湿度调节。非小米官方。",
+      "Built-in pure JS Mi Home control: QR sign-in with the Mi Home app, room-grouped device tiles, one-tap scenes, and brightness, color temperature, and climate controls. Unofficial."
     ),
     defaultSize: "large",
     platforms: ["desktop", "mobile"],
@@ -916,7 +911,7 @@ export async function fetchDevices(args, ctx) {
       did: String(d.did), name: nm, model: d.model || "",
       spec_type: d.spec_type || "", isOnline: isOn,
       home_id: String(d.home_id || ""), room_id: text(d.room_id),
-      label: (isOn ? "" : "[离线] ") + (rn ? rn + " · " : "") + nm
+      label: (isOn ? "" : "[离线] ") + (rn ? rn + " " : "") + nm
     };
   });
 }
@@ -954,7 +949,7 @@ export function data() {
   const field = (key, label, placeholder = "", required = true, type = "string") => ({ key, label, placeholder, required, type });
   return {
     id: "mijia-home",
-    version: "3.1.1",
+    version: "3.2.0",
     mode: "hybrid",
     permissions: ["https://api.mijia.tech", "https://account.xiaomi.com", "https://sts.api.mijia.tech", "https://*.xiaomi.com", "https://miot-spec.org"],
     operations: {
@@ -1160,7 +1155,384 @@ function propertyList(raw, t) {
   return properties;
 }
 
-function propertiesReady(raw) { return Array.isArray(raw) || Boolean(raw && Array.isArray(raw.values)); }
+function isControllableDevice(d) {
+  return /light|lamp|plug|switch|aircondition|humidifier|fan|heater|curtain|acpartner|lightbulb/i.test(String(d.model || "") + " " + String(d.name || ""));
+}
+
+function toggleDeviceAction(t, canWrite, device) {
+  if (!canWrite || !device || device.online === false) return undefined;
+  return {
+    label: t("开关 ", "Toggle ") + device.name,
+    action: "fabric:self/setProperty",
+    icon: "power",
+    params: { targetDid: device.did, propName: "toggle", propValue: "toggle" }
+  };
+}
+
+function selectDeviceAction(t, device) {
+  return {
+    label: t("调节 ", "Adjust ") + device.name,
+    icon: "sliders-horizontal",
+    action: "set_var:targetDid=" + device.did
+  };
+}
+
+function toAccessoryTile(t, canWrite, device, selected, selectedOn) {
+  const isSelected = Boolean(selected && device.did === selected.did);
+  const isLight = device.icon === "lightbulb" || device.icon === "lamp";
+  const optMap = readOptimisticMap(device.did);
+  const optPower = optMap.on !== undefined ? switchState(optMap.on) : (optMap.power !== undefined ? switchState(optMap.power) : null);
+  const tileOn = isSelected && selectedOn !== null ? selectedOn : optPower;
+
+  let tone = "neutral";
+  if (device.online !== false) {
+    if (isSelected) {
+      tone = tileOn === false ? "neutral" : (isLight ? "amber" : "sky");
+    } else if (tileOn === true) {
+      tone = "amber";
+    }
+  }
+
+  return {
+    title: device.name,
+    value: device.online === false ? t("离线", "Offline") : (tileOn !== null ? (tileOn ? t("已开启", "On") : t("已关闭", "Off")) : device.status),
+    note: device.room || "",
+    icon: device.icon,
+    tone,
+    state: device.online === false ? "offline" : (tileOn !== null ? (tileOn ? "on" : "off") : undefined),
+    action: toggleDeviceAction(t, canWrite, device) || selectDeviceAction(t, device),
+    detail: selectDeviceAction(t, device)
+  };
+}
+
+function buildStatusSub(t, stale, devices, online, homeLabel, pickedSet, showOffline) {
+  if (stale) return t("缓存数据", "Cached");
+  if (pickedSet.size > 0) {
+    const countText = t("已选 ", "Selected ") + devices.length + t(" 台设备", " devices");
+    return homeLabel ? homeLabel + "  " + countText : countText;
+  }
+  const countText = (showOffline || online < devices.length)
+    ? online + "/" + devices.length + t(" 台在线", " online")
+    : online + t(" 台在线", " online");
+  return homeLabel ? homeLabel + "  " + countText : countText;
+}
+
+function buildFilterChips({ t, allHomes, activeHome, vars, allDevices, showOffline, pickedSet, toggleDidInVars }) {
+  const isOpen = String(vars.showFilter || "") === "true";
+  if (allHomes.length <= 1 && !isOpen && pickedSet.size === 0) {
+    return [];
+  }
+  const chips = [];
+  if (allHomes.length > 1) {
+    chips.push({
+      label: t("全部", "All"),
+      checked: !activeHome,
+      action: { label: t("显示全部家庭", "All homes"), action: "set_vars", params: { homeId: "", targetDid: "auto" } }
+    });
+    for (const h of allHomes.slice(0, 5)) {
+      const shortName = /^\d+$/.test(h.name.replace(/的家$/, "")) ? t("我的家", "My Home") : h.name.replace(/的家庭$|的家$/, "");
+      chips.push({
+        label: shortName,
+        checked: activeHome === h.id,
+        action: { label: t("只看家庭：", "Home: ") + h.name, action: "set_vars", params: { homeId: h.id, visibleDids: "", targetDid: "auto" } }
+      });
+    }
+  }
+  chips.push({
+    label: (isOpen || pickedSet.size > 0 ? "✓ " : "") + t("筛选设备", "Filter devices") + (pickedSet.size > 0 ? "(" + pickedSet.size + ")" : ""),
+    checked: isOpen || pickedSet.size > 0,
+    action: { label: t("展开或收起筛选", "Toggle filter"), action: "set_var:showFilter=" + (isOpen ? "false" : "true") }
+  });
+  if (isOpen) {
+    if (pickedSet.size > 0) {
+      chips.push({
+        label: t("重置为全部在线", "Reset to all"),
+        checked: false,
+        action: { label: t("清空筛选", "Clear filter"), action: "set_var:visibleDids=" }
+      });
+    }
+    for (const d of allDevices) {
+      if (!showOffline && d.online === false && !pickedSet.has(d.did)) continue;
+      chips.push({
+        label: d.name,
+        checked: pickedSet.size === 0 || pickedSet.has(d.did),
+        action: { label: t("切换显示 ", "Toggle ") + d.name, action: "set_var:visibleDids=" + toggleDidInVars(d.did) }
+      });
+    }
+  }
+  return chips.slice(0, isOpen ? 10 : 6);
+}
+
+function buildHero({ t, canWrite, selected, properties, propsFresh, on, level, isLightDevice }) {
+  if (!selected) {
+    return { title: t("暂无设备", "No devices"), icon: "house", value: "--", tone: "neutral" };
+  }
+  const power = properties.get("on") || properties.get("power");
+  const temperatureColor = properties.get("color-temperature");
+  const tempProp = properties.get("temperature");
+  const modeProp = properties.get("mode");
+  const targetTempProp = properties.get("target-temperature");
+  const nonLightValue = modeProp ? modeProp.value
+    : targetTempProp ? targetTempProp.value
+    : (tempProp && !power) ? tempProp.value
+    : (propsFresh && power) ? (on ? t("已开启", "On") : t("已关闭", "Off"))
+    : selected.status;
+
+  const heroTone = on === false ? "neutral" : (isLightDevice ? "amber" : "sky");
+  const heroValue = on === false
+    ? t("已关闭", "Off")
+    : (isLightDevice && level !== null) ? Math.round(level) + "%" : nonLightValue;
+
+  const noteParts = [];
+  if (selected.room) noteParts.push(selected.room);
+  if (on !== false && temperatureColor) {
+    noteParts.push(temperatureColor.value);
+  } else if (on === true && isLightDevice && level === null) {
+    noteParts.push(t("已开启", "On"));
+  }
+
+  return {
+    title: selected.name,
+    icon: selected.icon,
+    tone: heroTone,
+    value: heroValue,
+    note: noteParts.join("  "),
+    progress: on !== false && isLightDevice && level !== null ? level : undefined,
+    state: on === true ? "on" : on === false ? "off" : undefined,
+    action: toggleDeviceAction(t, canWrite, selected),
+    options: []
+  };
+}
+
+function buildHeroOptions({ t, selected, properties, writable, on, isLightDevice }) {
+  if (!selected || !writable) return [];
+  const modeOptions = [];
+  for (const key of ["mode", "fan-level"]) {
+    const mp = properties.get(key);
+    if (!mp) continue;
+    if (mp.list && mp.list.length) {
+      for (const v of mp.list.slice(0, 6)) {
+        const label = enumLabel(key, v[0], mp.list);
+        modeOptions.push({
+          label: String(label),
+          checked: Number(mp.raw) === Number(v[0]),
+          action: { label: mp.title + " " + label, action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: mp.name, propValue: String(v[0]) } }
+        });
+      }
+    } else if (mp.range) {
+      const stepL = Number(mp.range[2] || 1);
+      const lo = Number(mp.range[0]), hi = Math.min(Number(mp.range[1]), lo + 8 * stepL);
+      for (let lv = lo; lv <= hi; lv += stepL) {
+        const label = key === "fan-level" ? t("档位 ", "Level ") + lv : lv;
+        modeOptions.push({
+          label: String(label),
+          checked: Number(mp.raw) === lv,
+          action: { label: mp.title + " " + label, action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: mp.name, propValue: String(lv) } }
+        });
+      }
+    }
+  }
+  if (modeOptions.length) return modeOptions;
+
+  const brightness = properties.get("brightness");
+  const lightOptions = [];
+  if (isLightDevice && brightness && brightness.range && on !== false) {
+    const rawB = Number(brightness.raw);
+    for (const preset of [25, 50, 75, 100]) {
+      if (preset < Number(brightness.range[0]) || preset > Number(brightness.range[1])) continue;
+      lightOptions.push({
+        label: preset + "%",
+        checked: Math.abs(rawB - preset) <= 3,
+        action: { label: t("亮度设为 ", "Brightness ") + preset + "%", action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: brightness.name, propValue: String(preset) } }
+      });
+    }
+  }
+  return lightOptions;
+}
+
+function buildRanges({ t, selected, properties, writable, on, isLightDevice }) {
+  if (!selected || !writable || on === false) return [];
+  const brightness = properties.get("brightness");
+  const temperatureColor = properties.get("color-temperature");
+  const targetTemp = properties.get("target-temperature");
+  const targetHumid = properties.get("target-humidity");
+  const candidates = [
+    [isLightDevice ? brightness : null, "sun"],
+    [temperatureColor, "sun"],
+    [targetTemp, "thermometer"],
+    [targetHumid, "droplet"]
+  ];
+  const ranges = [];
+  for (const [property, icon] of candidates) {
+    if (!property || !property.writable) continue;
+    const bounds = property.range || (property === brightness ? [1, 100, 1] : null);
+    if (!bounds || !Number.isFinite(Number(property.raw))) continue;
+    const minB = Number(bounds[0]), maxB = Number(bounds[1]), step = Number(bounds[2] || 1);
+    if (!(maxB > minB && step > 0)) continue;
+    ranges.push({
+      label: property.title,
+      icon,
+      min: minB,
+      max: maxB,
+      step,
+      value: Math.min(maxB, Math.max(minB, Number(property.raw))),
+      unit: property.unit || (property === brightness ? "%" : ""),
+      param: "propValue",
+      action: { label: t("应用 ", "Apply ") + property.title, action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: property.name } }
+    });
+  }
+  return ranges;
+}
+
+function buildDevicesView({ t, canWrite, devices, selected, on, baseHero, scenes }) {
+  const roomOrder = [];
+  const roomMap = new Map();
+  for (const d of devices) {
+    const r = d.room || d.home || t("未分房间", "Other");
+    if (!roomMap.has(r)) { roomMap.set(r, []); roomOrder.push(r); }
+    roomMap.get(r).push(d);
+  }
+  const groups = roomOrder.map(r => ({
+    title: r,
+    items: roomMap.get(r).map(d => toAccessoryTile(t, canWrite, d, selected, on))
+  })).filter(g => g.items.length > 0);
+
+  const items = groups.length ? [] : devices.slice(0, 6).map(d => toAccessoryTile(t, canWrite, d, selected, on));
+  const shortcuts = scenes.slice(0, 4).map((s, i) => ({ ...s, tone: i % 2 ? "green" : "blue" }));
+
+  return {
+    hero: baseHero,
+    items,
+    groups,
+    shortcuts,
+    ranges: []
+  };
+}
+
+function buildScenesView({ t, scenes }) {
+  return {
+    hero: {
+      title: t("手动场景", "Manual scenes"),
+      value: String(scenes.length),
+      note: scenes.length ? t("轻点执行", "Tap to run") : t("暂无场景", "No scenes"),
+      icon: "play",
+      tone: "lilac"
+    },
+    items: scenes,
+    groups: [],
+    shortcuts: [],
+    ranges: []
+  };
+}
+
+function buildControlsView({ t, canWrite, devices, selected, properties, writable, on, isLightDevice, baseHero }) {
+  const hero = {
+    ...baseHero,
+    options: buildHeroOptions({ t, selected, properties, writable, on, isLightDevice })
+  };
+  const ranges = buildRanges({ t, selected, properties, writable, on, isLightDevice });
+  const items = [];
+  for (const sKey of ["temperature", "relative-humidity"]) {
+    const sp = properties.get(sKey);
+    if (sp && selected) {
+      items.push({
+        title: sp.title,
+        value: sp.value,
+        note: selected.room || "",
+        icon: sp.icon,
+        tone: sKey === "temperature" ? "rose" : "sky",
+        action: selectDeviceAction(t, selected)
+      });
+    }
+  }
+  const others = devices.filter(d => !selected || d.did !== selected.did).slice(0, 6);
+  for (const d of others) {
+    items.push({
+      title: d.name,
+      value: d.status,
+      note: d.room || "",
+      icon: d.icon,
+      tone: "neutral",
+      state: d.online === false ? "offline" : undefined,
+      action: selectDeviceAction(t, d),
+      detail: toggleDeviceAction(t, canWrite, d)
+    });
+  }
+  return {
+    hero,
+    items,
+    groups: [],
+    shortcuts: [],
+    ranges
+  };
+}
+
+function buildNativeMenu({ t, canWrite, devices, allDevices, selected, on, scenes, vars, showOffline, pickedSet, toggleDidInVars, refresh }) {
+  const menu = [];
+  menu.push({ label: t("打开 HomeKit 配件面板", "Open HomeKit accessory panel"), action: "panel", icon: "layout-grid" });
+  if (selected) {
+    const pAction = toggleDeviceAction(t, canWrite, selected);
+    if (pAction) {
+      menu.push({
+        label: (on ? t("关闭 ", "Turn off ") : t("打开 ", "Turn on ")) + selected.name,
+        action: "fabric:self/setProperty",
+        params: { targetDid: selected.did, propName: "toggle", propValue: "toggle" }
+      });
+    }
+  }
+  if (devices.length) {
+    const byRoom = new Map();
+    for (const d of devices) {
+      const key = d.room || d.home || t("其他", "Other");
+      if (!byRoom.has(key)) byRoom.set(key, []);
+      byRoom.get(key).push(d);
+    }
+    const roomMenus = [];
+    for (const [room, listD] of byRoom.entries()) {
+      const devMenus = listD.map(d => {
+        const subItems = [];
+        if (canWrite && d.online !== false) {
+          subItems.push({ label: t("开关切换", "Toggle Power"), action: "fabric:self/setProperty", params: { targetDid: d.did, propName: "toggle", propValue: "toggle" } });
+          for (const p of [25, 50, 75, 100]) {
+            subItems.push({ label: t("亮度 ", "Brightness ") + p + "%", action: "fabric:self/setProperty", params: { targetDid: d.did, propName: "brightness", propValue: String(p) } });
+          }
+        }
+        subItems.push({ label: t("设为当前调节设备", "Set as active"), action: "set_var:targetDid=" + d.did, checked: Boolean(selected && selected.did === d.did) });
+        subItems.push({ label: t("打开独立调节窗口", "Open detail window"), action: "detail" });
+        return {
+          label: d.name + (d.online === false ? t("（离线）", " (Offline)") : ""),
+          items: subItems
+        };
+      });
+      roomMenus.push({ label: room + "（" + listD.length + "）", items: devMenus });
+    }
+    menu.push({ label: t("房间与设备", "Rooms & devices"), items: roomMenus });
+  }
+  if (allDevices.length) {
+    const filterSubmenu = allDevices.map(d => ({
+      label: (d.online === false ? "[离线] " : "") + (d.room ? d.room + " " : "") + d.name,
+      action: "set_var:visibleDids=" + toggleDidInVars(d.did),
+      checked: pickedSet.size > 0 && pickedSet.has(d.did)
+    }));
+    menu.push({ label: t("只显示选中的设备", "Only show selected devices"), items: filterSubmenu });
+  }
+  if (scenes.length && canWrite) {
+    menu.push({
+      label: t("执行场景", "Run scene"),
+      items: scenes.slice(0, 20).map(s => s.action)
+    });
+  }
+  menu.push({ separator: true });
+  menu.push({ label: (showOffline ? "✓ " : "") + t("显示离线设备", "Show offline devices"), action: "set_var:showOffline=" + (showOffline ? "false" : "true") });
+  menu.push({ label: (String(vars.showFilter || "") === "true" ? "✓ " : "") + t("在卡片上显示设备筛选胶囊", "Show filter chips on card"), action: "set_var:showFilter=" + (String(vars.showFilter || "") === "true" ? "false" : "true") });
+  if (pickedSet.size > 0) {
+    menu.push({ label: t("清空已选设备过滤", "Clear device filter"), action: "set_var:visibleDids=" });
+  }
+  menu.push({ label: t("打开米家控制窗口", "Open control window"), action: "detail" });
+  menu.push(refresh);
+  menu.push({ label: t("退出米家登录", "Sign out of Mi Home"), action: "fabric:self/logout" });
+  return menu;
+}
 
 export function render(context) {
   const t = translateOf(context);
@@ -1180,7 +1552,7 @@ export function render(context) {
     const sub = offline ? t("离线模式", "Offline") :
       authError ? authError :
       (auth.pollStatus === "error" && auth.message) ? text(auth.message) :
-      auth.expiresInSec ? t("米家 App 扫码 · 剩余 ", "Scan with Mi Home · ") + auth.expiresInSec + "s" : t("请用米家 App 扫码登录", "Scan with Mi Home App");
+      auth.expiresInSec ? t("米家 App 扫码  剩余 ", "Scan with Mi Home  ") + auth.expiresInSec + "s" : t("请用米家 App 扫码登录", "Scan with Mi Home App");
     return {
       title, icon: "house", layout,
       big: qrUrl ? t("扫码登录", "Scan to sign in") : t("准备登录", "Preparing"),
@@ -1195,373 +1567,131 @@ export function render(context) {
 
   const homesList = list(sources.homes && sources.homes.list ? sources.homes.list : sources.homes, "list");
   const allHomes = [];
+  const homeNameById = new Map();
   const seenHome = new Set();
   for (const h of homesList) {
     const hid = text(h && h.id);
     if (!hid || seenHome.has(hid)) continue;
     seenHome.add(hid);
-    allHomes.push({ id: hid, name: text(h.name) || hid });
+    const hName = text(h.name) || hid;
+    allHomes.push({ id: hid, name: hName });
+    homeNameById.set(hid, hName);
   }
-  const activeHome = text(vars.homeId); // "" = all homes
+
+  const activeHome = text(vars.homeId);
   const allDevices = deviceList(sources, t);
   const showOffline = String(vars.showOffline || "false") === "true";
   const pickedRaw = text(vars.visibleDids);
-  function toggleDidInVarsFn(did) {
-    const cur = new Set(text(vars.visibleDids) ? String(vars.visibleDids).split(",").map(s => s.trim()).filter(Boolean) : []);
-    if (cur.has(did)) { cur.delete(did); } else { cur.add(did); }
-    const ordered = [];
-    for (const d of allDevices) { if (cur.has(d.did)) ordered.push(d.did); }
-    return ordered.join(",");
-  }
-
   const pickedSet = new Set(pickedRaw ? pickedRaw.split(",").map(s => s.trim()).filter(Boolean) : []);
+  const toggleDidInVars = did => {
+    const cur = new Set(pickedRaw ? pickedRaw.split(",").map(s => s.trim()).filter(Boolean) : []);
+    if (cur.has(did)) cur.delete(did); else cur.add(did);
+    const ordered = [];
+    for (const d of allDevices) {
+      if (cur.has(d.did)) ordered.push(d.did);
+    }
+    return ordered.join(",");
+  };
+
   const devices = allDevices.filter(d => {
     if (activeHome && String(d.home_id) !== activeHome) return false;
     if (!showOffline && d.online === false) return false;
     if (pickedSet.size > 0 && !pickedSet.has(d.did)) return false;
     return true;
   });
+
   const online = devices.filter(d => d.online).length;
-  const count = online + "/" + devices.length;
   const homeObj = activeHome ? allHomes.find(h => h.id === activeHome) : null;
   const homeLabel = homeObj ? homeObj.name : (allHomes.length > 1 ? t("全部家庭", "All homes") : "");
-  const sub = stale ? t("缓存数据", "Cached") : (pickedSet.size > 0 ? homeLabel + " · " + t("已选 ", "Selected ") + devices.length + t(" 台设备", " devices") : online + "/" + devices.length + t(" 台在线", " online") + (homeLabel ? " · " + homeLabel : (showOffline ? "" : " · 已隐藏离线")));
+  const sub = buildStatusSub(t, stale, devices, online, homeLabel, pickedSet, showOffline);
   const canWrite = Boolean(features.triggerActions && !stale && auth.authenticated);
 
-  // Select current main accessory for hero / sliders
   const requested = text(vars.targetDid);
   const reported = text(sources.props && sources.props.did);
   const explicit = requested && requested !== "auto";
-  const isCtrl = d => /light|lamp|plug|switch|aircondition|humidifier|fan|heater|curtain|acpartner|lightbulb/i.test(String(d.model || "") + " " + String(d.name || ""));
-  const selected = devices.find(d => d.did === (explicit ? requested : reported)) || devices.find(d => d.online && isCtrl(d)) || devices.find(d => d.online) || devices[0] || allDevices.find(d => d.did === explicit);
-  const basePropsRaw = (validPropsForSel(sources.props, selected)) ? sources.props : { did: selected ? selected.did : "", values: [] };
+  const selected = devices.find(d => d.did === (explicit ? requested : reported))
+    || devices.find(d => d.online && isControllableDevice(d))
+    || devices.find(d => d.online)
+    || devices[0]
+    || allDevices.find(d => d.did === explicit);
+
+  const basePropsRaw = validPropsForSel(sources.props, selected) ? sources.props : { did: selected ? selected.did : "", values: [] };
   const propsWithOpt = selected ? applyOptimisticToProps(basePropsRaw, selected.did) : basePropsRaw;
-  const validProps = Boolean(selected);
   const properties = propertyList(propsWithOpt, t);
   const propsFresh = Boolean(selected && properties.size > 0);
   const power = properties.get("on") || properties.get("power");
   const on = propsFresh && power ? switchState(power.raw) : null;
   const brightness = properties.get("brightness");
-  const temperatureColor = properties.get("color-temperature");
   const level = propsFresh && brightness && Number.isFinite(Number(brightness.raw)) ? Number(brightness.raw) : null;
-  const isLightDevice = selected && (selected.icon === "lightbulb" || selected.icon === "lamp");
-  const writable = canWrite && selected && selected.online === true;
+  const isLightDevice = Boolean(selected && (selected.icon === "lightbulb" || selected.icon === "lamp"));
+  const writable = Boolean(canWrite && selected && selected.online === true);
 
-  const toggleDeviceAction = device => {
-    if (!canWrite || device.online === false) return undefined;
-    return {
-      label: t("开关 ", "Toggle ") + device.name,
-      action: "fabric:self/setProperty", icon: "power",
-      params: { targetDid: device.did, propName: "toggle", propValue: "toggle" }
-    };
-  };
-  const selectDeviceAction = device => ({
-    label: t("调节 ", "Adjust ") + device.name, icon: "sliders-horizontal",
-    action: "set_var:targetDid=" + device.did
-  });
-
-  // HomeKit hero: big readout + quick brightness preset pills on the selected accessory
-  const heroTone = selected ? (on === false ? "neutral" : (selected.icon === "lightbulb" || selected.icon === "lamp" ? "amber" : "sky")) : "amber";
-  const tempProp = properties.get("temperature");
-  const modeProp = properties.get("mode");
-  const nonLightValue = modeProp ? modeProp.value : (properties.get("target-temperature") ? properties.get("target-temperature").value : (tempProp && !power ? tempProp.value : (propsFresh && power ? (on ? t("已开启", "On") : t("已关闭", "Off")) : selected.status)));
-  const heroValue = selected ?
-    (on === false ? t("已关闭", "Off") : (isLightDevice && level !== null) ? Math.round(level) + "%" : nonLightValue) :
-    t("暂无设备", "No devices");
-  const heroOptions = [];
-  if (writable && isLightDevice && brightness && brightness.range && on !== false) {
-    const rawB = Number(brightness.raw);
-    for (const preset of [25, 50, 75, 100]) {
-      if (preset < Number(brightness.range[0]) || preset > Number(brightness.range[1])) continue;
-      heroOptions.push({
-        label: preset + "%", checked: Math.abs(rawB - preset) < 8,
-        action: { label: t("亮度设为 ", "Brightness ") + preset + "%", action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: brightness.name, propValue: String(preset) } }
-      });
-    }
-  }
-  const hero = selected ? {
-    title: selected.name + (selected.room ? " · " + selected.room : ""),
-    icon: selected.icon, tone: heroTone, value: heroValue,
-    note: [on === true ? t("已开启", "On") : on === false ? t("已关闭", "Off") : "", temperatureColor ? temperatureColor.value : ""].filter(Boolean).join("  "),
-    progress: on !== false && isLightDevice && level !== null ? level : undefined,
-    state: on === true ? "on" : on === false ? "off" : undefined,
-    action: toggleDeviceAction(selected),
-    options: heroOptions
-  } : { title: t("暂无设备", "No devices"), icon: "house", value: "--", tone: "amber" };
-
-  // HomeKit accessory tiles: primary click toggles device; sliders icon selects it for adjustment.
-  const tones = ["amber", "mint", "sky", "lilac", "rose"];
-  const toAccessoryTile = (device, index, selectedAccent) => {
-    const isLight = device.icon === "lightbulb" || device.icon === "lamp";
-    const tone = selectedAccent ? (isLight ? "amber" : tones[index % tones.length]) : "neutral";
-    const optMap = readOptimisticMap(device.did);
-    const optPower = optMap.on !== undefined ? switchState(optMap.on) : (optMap.power !== undefined ? switchState(optMap.power) : null);
-    const tileOn = selectedAccent && on !== null ? on : optPower;
-    return {
-      title: device.name,
-      value: device.online === false ? t("离线", "Offline") : (tileOn !== null ? (tileOn ? t("已开启", "On") : t("已关闭", "Off")) : device.status),
-      note: device.room || "",
-      icon: device.icon,
-      tone: device.online !== false && tileOn === true && tone === "neutral" ? "amber" : tone,
-      state: device.online === false ? "offline" : (tileOn !== null ? (tileOn ? "on" : "off") : undefined),
-      action: toggleDeviceAction(device) || selectDeviceAction(device),
-      detail: selectDeviceAction(device)
-    };
-  };
-
-  // Group accessories by room for HomeKit room organization (shown in detail & wide views)
-  const roomOrder = [];
-  const roomMap = new Map();
-  for (const d of devices) {
-    const r = d.room || d.home || t("未分房间", "Other");
-    if (!roomMap.has(r)) { roomMap.set(r, []); roomOrder.push(r); }
-    roomMap.get(r).push(d);
-  }
-  const groups = roomOrder.map((r, idx) => ({
-    title: r, items: roomMap.get(r).map((d, j) => toAccessoryTile(d, j, d.did === (selected && selected.did)))
-  })).filter(g => g.items.length > 0);
+  const allSceneItems = list(sources.scenes, "scenes").filter(s => s && text(s.scene_id || s.id));
+  const scenes = allSceneItems
+    .filter(s => !activeHome || !s.home_id || String(s.home_id) === activeHome)
+    .map(scene => {
+      const name = text(scene.name || scene.scene_name || scene.scene_id);
+      const hid = text(scene.home_id);
+      const sceneHome = !activeHome && allHomes.length > 1 && hid ? (homeNameById.get(hid) || "") : "";
+      return {
+        title: name,
+        value: sceneHome,
+        tone: "neutral",
+        icon: sceneIcon(name),
+        action: canWrite ? {
+          label: t("执行 ", "Run ") + name,
+          action: "fabric:self/runScene",
+          params: { sceneId: text(scene.scene_id || scene.id), sceneHomeId: hid }
+        } : undefined
+      };
+    });
 
   const view = Number(context.view && context.view.view) || 0;
-  const allSceneItems = list(sources.scenes, "scenes").filter(s => s && text(s.scene_id || s.id));
-  const scenes = allSceneItems.filter(s => !activeHome || !s.home_id || String(s.home_id) === activeHome).map((scene, index) => {
-    const name = text(scene.name || scene.scene_name || scene.scene_id);
-    return {
-      title: name, value: canWrite ? t("轻点运行", "Tap to run") : t("只读", "Read only"),
-      tone: tones[index % tones.length], icon: sceneIcon(name),
-      action: canWrite ? { label: t("执行 ", "Run ") + name, action: "fabric:self/runScene", params: { sceneId: text(scene.scene_id || scene.id), sceneHomeId: text(scene.home_id) } } : undefined
-    };
-  });
+  const baseHero = buildHero({ t, canWrite, selected, properties, propsFresh, on, level, isLightDevice });
+  const viewBoard = view === 1
+    ? buildScenesView({ t, scenes })
+    : view === 2
+      ? buildControlsView({ t, canWrite, devices, selected, properties, writable, on, isLightDevice, baseHero })
+      : buildDevicesView({ t, canWrite, devices, selected, on, baseHero, scenes });
 
-  // Build HomeKit ranges and mode options for the selected accessory
-  const ranges = [];
-  if (writable && on !== false && view !== 1) {
-    for (const property of [isLightDevice ? brightness : null, temperatureColor, properties.get("target-temperature"), properties.get("target-humidity")]) {
-      if (!property || !property.writable) continue;
-      const bounds = property.range || (property === brightness ? [1, 100, 1] : null);
-      if (!bounds || !Number.isFinite(Number(property.raw))) continue;
-      const minB = Number(bounds[0]), maxB = Number(bounds[1]), step = Number(bounds[2] || 1);
-      if (!(maxB > minB && step > 0)) continue;
-      ranges.push({
-        label: property.title, min: minB, max: maxB, step,
-        value: Math.min(maxB, Math.max(minB, Number(property.raw))),
-        unit: property.unit || (property === brightness ? "%" : ""), param: "propValue",
-        action: { label: t("应用 ", "Apply ") + property.title, action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: property.name } }
-      });
-    }
-  }
-
-  // Mode / fan-level discrete presets as HomeKit segmented pills
-  const modeOptions = [];
-  for (const key of ["mode", "fan-level"]) {
-    const mp = properties.get(key);
-    if (!mp || !writable) continue;
-    if (mp.list && mp.list.length) {
-      for (const v of mp.list.slice(0, 6)) {
-        const label = enumLabel(key, v[0], mp.list);
-        modeOptions.push({
-          label: String(label), checked: Number(mp.raw) === Number(v[0]),
-          action: { label: mp.title + "=" + label, action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: mp.name, propValue: String(v[0]) } }
-        });
-      }
-    } else if (mp.range) {
-      const stepL = Number(mp.range[2] || 1);
-      const lo = Number(mp.range[0]), hi = Math.min(Number(mp.range[1]), lo + 8 * stepL);
-      for (let lv = lo; lv <= hi; lv += stepL) {
-        const label = key === "fan-level" ? t("档位 ", "Level ") + lv : lv;
-        modeOptions.push({
-          label: String(label), checked: Number(mp.raw) === lv,
-          action: { label: mp.title + " " + label, action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: mp.name, propValue: String(lv) } }
-        });
-      }
-    }
-  }
-
-  // Temperature & humidity tiles for environmental readings (HomeKit sensor cards)
-  const sensorTiles = [];
-  for (const sKey of ["temperature", "relative-humidity"]) {
-    const sp = properties.get(sKey);
-    if (sp) {
-      sensorTiles.push({
-        title: sp.title, value: sp.value, icon: sp.icon, tone: sp.tone, state: "on",
-        action: selectDeviceAction(selected)
-      });
-    }
-  }
-
-  // View switching:
-  // 0 = HomeKit accessory grid (rooms + quick scenes)
-  // 1 = Scenes (colored scene tiles + hero)
-  // 2 = Detailed accessory control (selected device sliders, mode pills, sensors, switch to other devices)
-  let items = [];
-  let boardGroups = [];
-  let shortcuts = [];
-  let boardRanges = ranges;
-  let boardHero = hero;
-
-  if (view === 1) {
-    boardHero = { title: t("手动场景", "Manual scenes"), value: String(scenes.length), note: t("个场景，轻点执行", "scenes, tap to run"), icon: "film", tone: "lilac" };
-    items = scenes;
-    boardRanges = [];
-  } else if (view === 2) {
-    boardHero.options = heroOptions;
-    if (modeOptions.length) boardHero.options = modeOptions;
-    // Selected accessory detail + switcher tiles of other devices (tap to make current)
-    items = sensorTiles.length ? sensorTiles : devices.filter(d => d.did !== selected.did).slice(0, 4).map(d => toAccessoryTile(d, 0, false));
-    // Always append other devices so user can switch target inside detail view
-    if (sensorTiles.length) {
-      for (const d of devices.filter(d => d.did !== selected.did).slice(0, 6)) {
-        items.push({ title: d.name, value: d.status, icon: d.icon, tone: "neutral", action: selectDeviceAction(d), detail: toggleDeviceAction(d) });
-      }
-    }
-    boardGroups = [];
-    shortcuts = [];
-  } else {
-    // HomeKit default: accessory cards directly switch power, detail icon selects for sliders.
-    // Use items for top accessories (selected first excluded from duplicate, or show all rooms in groups).
-    const directItems = [];
-    for (let i = 0; i < Math.min(devices.length, 4); i++) {
-      directItems.push(toAccessoryTile(devices[i], i, devices[i].did === (selected && selected.did)));
-    }
-    items = directItems;
-    // When room groups exist and there are > 3 devices, prefer room groups in detail/full view.
-    boardGroups = devices.length > 3 ? groups : [];
-    if (boardGroups.length) items = [];
-    shortcuts = scenes.slice(0, 4).map((s, i) => ({ ...s, tone: i % 2 ? "green" : "blue" }));
-  }
-
-  // Rich native multi-level menu for the menu bar dropdown:
-  // 1) Quick power toggle for selected, 2) Rooms -> Devices -> Power / Brightness presets / Select,
-  // 3) Scenes submenu, 4) Open HomeKit floating panel, 5) Open control window.
-  const menu = [];
-  const setMenuBarModeItem = { label: t("打开 HomeKit 配件面板", "Open HomeKit accessory panel"), action: "panel", icon: "layout-grid" };
-  menu.push(setMenuBarModeItem);
-  if (selected) {
-    const pAction = toggleDeviceAction(selected);
-    if (pAction) menu.push({ label: (on ? t("关闭 ", "Turn off ") : t("打开 ", "Turn on ")) + selected.name, action: "fabric:self/setProperty", params: { targetDid: selected.did, propName: "toggle", propValue: "toggle" } });
-  }
-  if (devices.length) {
-    const byRoom = new Map();
-    for (const d of devices) {
-      const key = d.room || d.home || t("其他", "Other");
-      if (!byRoom.has(key)) byRoom.set(key, []);
-      byRoom.get(key).push(d);
-    }
-    const roomMenus = [];
-    for (const [room, listD] of byRoom.entries()) {
-      const devMenus = listD.map(d => {
-        const subItems = [];
-        if (canWrite && d.online !== false) {
-          subItems.push({ label: t("开关切换 (Toggle)", "Toggle Power"), action: "fabric:self/setProperty", params: { targetDid: d.did, propName: "toggle", propValue: "toggle" } });
-          for (const p of [25, 50, 75, 100]) {
-            subItems.push({ label: t("亮度 ", "Brightness ") + p + "%", action: "fabric:self/setProperty", params: { targetDid: d.did, propName: "brightness", propValue: String(p) } });
-          }
-        }
-        subItems.push({ label: t("设为当前调节设备", "Set as active"), action: "set_var:targetDid=" + d.did, checked: Boolean(selected && selected.did === d.did) });
-        subItems.push({ label: t("打开独立调节窗口", "Open detail window"), action: "detail" });
-        return {
-          label: d.name + (d.online === false ? "（离线）" : ""),
-          items: subItems
-        };
-      });
-      roomMenus.push({ label: room + "（" + listD.length + "）", items: devMenus });
-    }
-    menu.push({ label: t("房间与设备", "Rooms & devices"), items: roomMenus });
-  }
-
-
-
-
-  // Interactive device filter submenu in native menubar dropdown: checkboxes toggle each device immediately.
-  const visibleForFilter = allDevices.filter(d => showOffline || d.online !== false);
-  const filterSubmenu = [];
-  for (const d of allDevices) {
-    const isPicked = pickedSet.size > 0 ? pickedSet.has(d.did) : false;
-    filterSubmenu.push({
-      label: (d.online === false ? "[离线] " : "") + (d.room ? d.room + " · " : "") + d.name,
-      action: "set_var:visibleDids=" + toggleDidInVarsFn(d.did),
-      checked: isPicked
-    });
-  }
-  if (allDevices.length) {
-    menu.push({ label: t("只显示选中的设备（勾选）", "Only show selected devices"), items: filterSubmenu });
-  }
-
-  if (scenes.length && canWrite) {
-    menu.push({
-      label: t("执行场景", "Run scene"),
-      items: scenes.slice(0, 20).map(s => s.action)
-    });
-  }
-  menu.push({ separator: true });
-  // Inline filter controls (work even when host auto-var menu isn't shown)
-  menu.push({ label: (showOffline ? "✓ " : "") + t("显示离线设备", "Show offline devices"), action: "set_var:showOffline=" + (showOffline ? "false" : "true") });
-  menu.push({ label: (String(vars.showFilter || "") === "true" ? "✓ " : "") + t("在卡片上显示设备筛选胶囊", "Show filter chips on card"), action: "set_var:showFilter=" + (String(vars.showFilter || "") === "true" ? "false" : "true") });
-  if (pickedSet.size > 0) {
-    menu.push({ label: t("清空已选设备过滤（恢复显示全部）", "Clear device filter"), action: "set_var:visibleDids=" });
-  }
-  menu.push({ label: t("打开米家控制窗口", "Open control window"), action: "detail" });
-  menu.push(refresh);
-  menu.push({ label: t("退出米家登录", "Sign out of Mi Home"), action: "fabric:self/logout" });
-
+  const filters = buildFilterChips({ t, allHomes, activeHome, vars, allDevices, showOffline, pickedSet, toggleDidInVars });
   const detailActions = [
     { label: t("独立窗口调节", "Open detail window"), action: "detail", icon: "maximize-2" },
     refresh
   ];
-  const flatItems = items;
-  const fallback = flatItems.length ? flatItems : scenes;
+  const menu = buildNativeMenu({ t, canWrite, devices, allDevices, selected, on, scenes, vars, showOffline, pickedSet, toggleDidInVars, refresh });
+
+  const fallback = viewBoard.items.length ? viewBoard.items : (viewBoard.groups.flatMap(g => g.items).length ? viewBoard.groups.flatMap(g => g.items) : scenes);
   const kvItems = fallback.map(item => ({ label: item.title, value: item.value || "", sub: item.note || "" }));
 
   return {
-    title, icon: "house", layout, menu, big: boardHero.value, sub,
+    title,
+    icon: "house",
+    layout,
+    menu,
+    big: viewBoard.hero.value,
+    sub,
     actions: view === 2 ? detailActions : (writable && power ? [
       { label: on ? t("关闭当前设备", "Turn off") : t("打开当前设备", "Turn on"), action: "fabric:self/setProperty", icon: "power", params: { targetDid: selected.did, propName: "toggle", propValue: "toggle" } },
       { label: t("独立窗口调节", "Controls"), action: "detail", icon: "sliders-horizontal" }
     ] : [refresh]),
     tiles: features.tileBoard ? {
-      hero: boardHero,
-      items,
-      groups: boardGroups,
-      shortcuts,
-      ranges: boardRanges,
-      filters: (() => {
-        const chips = [];
-        // Home selector pills at the very start (tap a home to show only that home's devices & scenes)
-        if (allHomes.length > 1) {
-          chips.push({
-            label: t("全部", "All"), checked: !activeHome,
-            action: { label: t("显示全部家庭", "All homes"), action: "set_vars", params: { homeId: "", targetDid: "auto" } }
-          });
-          for (const h of allHomes.slice(0, 5)) {
-            chips.push({
-              label: /^\d+$/.test(h.name.replace(/的家$/, "")) ? "我的家" : h.name.replace(/的家庭$|的家$/, ""), checked: activeHome === h.id,
-              action: { label: t("只看家庭：", "Home: ") + h.name, action: "set_vars", params: { homeId: h.id, visibleDids: "", targetDid: "auto" } }
-            });
-          }
-        }
-        const isOpen = String(vars.showFilter || "") === "true";
-        // Persistent compact filter toggle chip row (always 1 row on card!)
-        chips.push({
-          label: (isOpen || pickedSet.size > 0 ? "✓ " : "") + t("筛选设备", "Filter devices") + (pickedSet.size > 0 ? "(" + pickedSet.size + ")" : ""),
-          checked: isOpen || pickedSet.size > 0,
-          action: { label: t("展开或收起筛选", "Toggle filter"), action: "set_var:showFilter=" + (isOpen ? "false" : "true") }
-        });
-        if (isOpen) {
-          if (pickedSet.size > 0) {
-            chips.push({ label: t("重置为全部在线", "Reset to all"), checked: false, action: { label: t("清空筛选", "Clear filter"), action: "set_var:visibleDids=" } });
-          }
-          for (const d of allDevices) {
-            if (!showOffline && d.online === false && !pickedSet.has(d.did)) continue;
-            chips.push({ label: d.name, checked: pickedSet.size === 0 || pickedSet.has(d.did), action: { label: t("切换显示 ", "Toggle ") + d.name, action: "set_var:visibleDids=" + toggleDidInVarsFn(d.did) } });
-          }
-        }
-        return chips.slice(0, isOpen ? 10 : 4);
-      })(),
+      hero: viewBoard.hero,
+      items: viewBoard.items,
+      groups: viewBoard.groups,
+      shortcuts: viewBoard.shortcuts,
+      ranges: viewBoard.ranges,
+      filters,
       controls: detailActions
     } : undefined,
     chart: kvItems.length ? { type: "kv", kv: kvItems } : null,
     menubar: {
-      title: online + "/" + devices.length, tooltip: title + "  " + sub, mono: true,
-      click: "menu", icon: "house", refreshSec: 30
+      title: online + "/" + devices.length,
+      tooltip: title + "  " + sub,
+      mono: true,
+      click: "menu",
+      icon: "house",
+      refreshSec: 30
     }
   };
 }

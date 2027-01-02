@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repo": "mcxen/ScriptBoard-Market",
-  "updated_at": 1798799000000,
+  "updated_at": 1798853109657,
   "widgets": [
     {
       "format": "scriptboard.package",
@@ -13,11 +13,12 @@
       "id": "mijia-home",
       "kind": "js",
       "name": "米家智控",
-      "version": "3.1.1",
+      "version": "3.2.0",
+      "minAppVersion": "0.3.17-beta.2",
       "author": "mcxen",
       "category": "life",
       "icon": "house",
-      "description": "纯内置米家直连（无需 Python）：家庭一键切换、只选指定设备显示、HomeKit 房间磁贴、防全卡联动刷新的单设备独立控制。",
+      "description": "内置纯 JavaScript 米家直连控制（无需 Python 或外部桥接）：支持扫码登录、家庭切换、设备过滤、房间分组磁贴与亮度/色温/温湿度调节。",
       "permissions": [
         "network"
       ],
@@ -40,8 +41,8 @@
         "detailLayout": "full"
       },
       "created_at": 1798780800000,
-      "updated_at": 1798799000000,
-      "sha256": "d11f22e3a45d09cd78a281a7bf0f183668735629929b10dd9c9caa9416d05028"
+      "updated_at": 1798853109657,
+      "sha256": "d41f5186fb24f2397bd92fce02384cd6bfafa8d8ee7d2b3c3e850301d0cb68fc"
     },
     {
       "format": "scriptboard.package",

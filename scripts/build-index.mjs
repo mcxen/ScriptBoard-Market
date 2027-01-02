@@ -46,6 +46,9 @@ for (const dir of entries) {
   if (!manifest.hostApi || manifest.hostApi.min !== 1) {
     throw new Error(`Widget ${id} must declare hostApi.min === 1`);
   }
+  if (manifest.minAppVersion != null && !/^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/.test(String(manifest.minAppVersion).trim())) {
+    throw new Error(`Widget ${id} has invalid minAppVersion: ${manifest.minAppVersion}`);
+  }
   const file = manifest.file || (manifest.kind === "bar" ? "widget.bar" : "widget.js");
   const srcPath = path.join(widgetsDir, id, file);
   if (!fs.existsSync(srcPath)) {
